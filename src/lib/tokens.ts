@@ -18,6 +18,7 @@ export interface Token {
   linha: number;
   faccao: Faccao;
   oculto: boolean;
+  biblioteca_id?: string | null;
   criado_em: string;
   atualizado_em: string;
 }
@@ -248,7 +249,7 @@ function proximoNome(nome: string, existentes: string[]) {
   return `${base} ${n}`;
 }
 
-async function reduzirComTransparencia(arquivo: File, lado: number) {
+export async function reduzirComTransparencia(arquivo: Blob, lado: number) {
   const bitmap = await createImageBitmap(arquivo);
   const r = recorteVisivel(bitmap);
   const f = Math.min(1, lado / Math.max(r.w, r.h));

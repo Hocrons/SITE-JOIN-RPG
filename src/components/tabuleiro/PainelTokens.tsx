@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { nomeVariante, trocarVariante, type DadosBiblioteca } from "@/lib/biblioteca";
 import type { Cena } from "@/lib/cenas";
 import { corFaccao, FACCOES, type DadosTokens, type Faccao, type Token } from "@/lib/tokens";
 import type { Personagem } from "@/lib/tipos";
@@ -16,10 +18,11 @@ const TAMANHOS = [
 
 /** Tokens da cena: colocar agentes, criar NPCs, mostrar/esconder e editar. */
 export function PainelTokens({
-  cena, dt, personagens, selecionado, onSelecionar, centro,
+  cena, dt, personagens, selecionado, onSelecionar, centro, bib,
 }: {
   cena: Cena;
   dt: DadosTokens;
+  bib?: DadosBiblioteca;
   personagens: Personagem[];
   selecionado: string | null;
   onSelecionar: (id: string | null) => void;
@@ -47,7 +50,7 @@ export function PainelTokens({
 
   return (
     <div className="grid gap-5">
-      {sel && <EditorToken key={sel.id} t={sel} dt={dt} personagens={personagens} onFechar={() => onSelecionar(null)} />}
+      {sel && <EditorToken key={sel.id} t={sel} dt={dt} personagens={personagens} bib={bib} onFechar={() => onSelecionar(null)} />}
 
       <section className="grid gap-2">
         <h3 className="titulo text-ouro-claro">Agentes</h3>
@@ -227,7 +230,14 @@ function NovoToken({
   );
 }
 
-function EditorToken({ t, dt, personagens, onFechar }: { t: Token; dt: DadosTokens; personagens: Personagem[]; onFechar: () => void }) {
+function EditorToken({ t, dt, personagens, bib, onFechar }: { t: Token; dt: DadosTokens; personagens: Personagem[]; bib?: DadosBiblioteca; onFechar: () => void }) {
+  // variantes do mesmo personagem na biblioteca (ferido, caído…)
+  const origem = bib?.itens.find((i) => i.id === t.biblioteca_id);
+  const variantes = bib
+    ? bib.itens.filter((i) =>
+        origem ? i.nome === origem.nome && i.grupo === origem.grupo : !!t.personagem_id && i.personagem_id === t.personagem_id,
+      )
+    : [];
   const [nome, setNome] = useState(t.nome);
   const [enviando, setEnviando] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
@@ -293,7 +303,36 @@ function EditorToken({ t, dt, personagens, onFechar }: { t: Token; dt: DadosToke
           }}
         />
       </div>
+      {variantes.length > 1 && (
+        <div className="grid gap-1">
+          <span className="text-sm text-nevoa/70">Variante</span>
+          <div className="flex flex-wrap gap-1.5">
+            {variantes.map((v) => (
+              <button
+                key={v.id}
+                onClick={() => trocarVariante(t, v, dt)}
+                aria-pressed={t.biblioteca_id === v.id}
+                title={nomeVariante(v.variante)}
+                className={`grid w-14 gap-0.5 rounded-sm border p-0.5 text-[0.7rem] ${t.biblioteca_id === v.id ? "border-ouro bg-ouro/15 text-nevoa" : "border-ouro/20 text-nevoa/60 hover:border-ouro/60"}`}
+              >
+                {v.imagem_caminho && bib?.urls[v.imagem_caminho] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={bib.urls[v.imagem_caminho]} alt="" className="h-14 w-full object-contain" />
+                ) : (
+                  <span className="h-14" />
+                )}
+                <span className="truncate">{nomeVariante(v.variante)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <SeletorVinculo valor={t.personagem_id} personagens={personagens} onMudar={(id) => dt.salvar(t, { personagem_id: id })} />
+      {t.personagem_id && (
+        <Link href={`/mestre/ficha/${t.personagem_id}`} target="_blank" className="justify-self-start text-sm text-ouro-claro underline underline-offset-2">
+          Abrir a ficha em outra aba
+        </Link>
+      )}
       <p className="text-xs text-nevoa/50">
         {t.personagem_id
           ? "Mostra as barras de PV, SAN e PE da ficha. Cada jogador só vê as barras do próprio agente."

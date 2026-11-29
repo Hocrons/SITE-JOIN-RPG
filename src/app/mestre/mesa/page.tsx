@@ -6,7 +6,9 @@ import type { Vista } from "@/components/tabuleiro/Tabuleiro";
 import { CascaMestre } from "@/components/mestre/CascaMestre";
 import { PainelCena } from "@/components/tabuleiro/PainelCena";
 import { PainelNevoa, useFerramentaNevoa, type EstadoNevoa } from "@/components/tabuleiro/PainelNevoa";
+import { PainelBiblioteca } from "@/components/tabuleiro/PainelBiblioteca";
 import { PainelTokens } from "@/components/tabuleiro/PainelTokens";
+import { useBiblioteca } from "@/lib/biblioteca";
 import { SeletorCenas } from "@/components/tabuleiro/SeletorCenas";
 import { BotaoMapa, FaixaVez, IconeRegua } from "@/components/tabuleiro/BotaoMapa";
 import { useFerramentaRegua } from "@/components/tabuleiro/regua";
@@ -29,7 +31,7 @@ export default function MesaMestre() {
   const dados = useCenas(mesa?.id);
   const [aberta, setAberta] = useState<string | null>(null);
   const [alinhando, setAlinhando] = useState(false);
-  const [lado, setLado] = useState<"cena" | "tokens" | "nevoa">("tokens");
+  const [lado, setLado] = useState<"cena" | "tokens" | "biblioteca" | "nevoa">("tokens");
   const [estadoNevoa, setEstadoNevoa] = useState<EstadoNevoa | null>(null);
   const [raioNevoa, setRaioNevoa] = useState(1.5);
   const [selecionado, setSelecionado] = useState<string | null>(null);
@@ -44,6 +46,7 @@ export default function MesaMestre() {
 
   const cena = dados.cenas.find((c) => c.id === aberta);
   const dt = useTokens(mesa?.id, cena?.id);
+  const bib = useBiblioteca(mesa?.id);
   const nevoa = useNevoa(cena, true);
   const [comRegua, setComRegua] = useState(false);
   const eu = useMemo(() => ({ id: "mestre", nome: "Mestre", cor: corDe(null, true) }), []);
@@ -174,20 +177,22 @@ export default function MesaMestre() {
             className="painel p-4 lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
             aria-label="Configurar cena"
           >
-            <div className="mb-4 grid grid-cols-3 gap-1 rounded-sm border border-ouro/20 p-1" role="tablist" aria-label="Painel">
-              {(["tokens", "nevoa", "cena"] as const).map((x) => (
+            <div className="mb-4 grid grid-cols-4 gap-1 rounded-sm border border-ouro/20 p-1" role="tablist" aria-label="Painel">
+              {(["tokens", "biblioteca", "nevoa", "cena"] as const).map((x) => (
                 <button
                   key={x}
                   role="tab"
                   aria-selected={lado === x}
                   onClick={() => setLado(x)}
-                  className={`rounded-sm py-1.5 titulo ${lado === x ? "bg-ouro/90 text-marinho" : "text-nevoa/70 hover:bg-ouro/10"}`}
+                  className={`rounded-sm py-1.5 titulo text-sm ${lado === x ? "bg-ouro/90 text-marinho" : "text-nevoa/70 hover:bg-ouro/10"}`}
                 >
-                  {x === "tokens" ? `Tokens (${dt.tokens.length})` : x === "nevoa" ? "Névoa" : "Cena"}
+                  {x === "tokens" ? `Tokens (${dt.tokens.length})` : x === "biblioteca" ? "Biblioteca" : x === "nevoa" ? "Névoa" : "Cena"}
                 </button>
               ))}
             </div>
-            {lado === "nevoa" ? (
+            {lado === "biblioteca" ? (
+              <PainelBiblioteca cena={cena} bib={bib} dt={dt} personagens={fichas.personagens.linhas} centro={centro} />
+            ) : lado === "nevoa" ? (
               <PainelNevoa
                 cena={cena}
                 dados={dados}
@@ -207,6 +212,7 @@ export default function MesaMestre() {
                 selecionado={selecionado}
                 onSelecionar={setSelecionado}
                 centro={centro}
+                bib={bib}
               />
             )}
           </aside>
