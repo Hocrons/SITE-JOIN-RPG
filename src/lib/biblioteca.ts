@@ -149,7 +149,10 @@ export function useBiblioteca(mesaId: string | null | undefined) {
     const antigo = existentes.get(dados.chave);
     if (antigo) {
       // o que o mestre ajustou no site (borda, tamanho, ficha) fica; o pacote manda no resto
-      const patch = { nome: dados.nome, grupo: dados.grupo, variante: dados.variante, nota: dados.nota ?? antigo.nota, visivel: dados.visivel ?? antigo.visivel, imagem_caminho: caminho };
+      const patch = {
+        nome: dados.nome, grupo: dados.grupo, variante: dados.variante, nota: dados.nota ?? antigo.nota, visivel: dados.visivel ?? antigo.visivel, imagem_caminho: caminho,
+        ...(antigo.personagem_id || !dados.personagem_id ? {} : { personagem_id: dados.personagem_id }),
+      };
       const { error } = await sb.from("biblioteca_tokens").update(patch).eq("id", antigo.id);
       if (error) throw new Error(error.message);
       if (antigo.imagem_caminho) await sb.storage.from("midia").remove([antigo.imagem_caminho]);

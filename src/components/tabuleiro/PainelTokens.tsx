@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { basePersonagem, rotuloVariante, trocarVariante, type DadosBiblioteca } from "@/lib/biblioteca";
+import { basePersonagem, nomeBase, rotuloVariante, trocarVariante, type DadosBiblioteca, type ItemBiblioteca } from "@/lib/biblioteca";
 import { CampoAltura } from "./CampoAltura";
 import type { Cena } from "@/lib/cenas";
 import { corFaccao, FACCOES, type DadosTokens, type Faccao, type Token } from "@/lib/tokens";
@@ -233,12 +233,9 @@ function NovoToken({
 
 function EditorToken({ t, dt, personagens, bib, onFechar }: { t: Token; dt: DadosTokens; personagens: Personagem[]; bib?: DadosBiblioteca; onFechar: () => void }) {
   // variantes do mesmo personagem na biblioteca (ferido, caído…)
+  const [escolhaManual, setEscolhaManual] = useState<string | null>(null);
+  const variantes = bib ? acharVariantes(t, bib, personagens, escolhaManual) : [];
   const origem = bib?.itens.find((i) => i.id === t.biblioteca_id);
-  const variantes = bib
-    ? bib.itens.filter((i) =>
-        origem ? basePersonagem(i) === basePersonagem(origem) : !!t.personagem_id && i.personagem_id === t.personagem_id,
-      )
-    : [];
   const [nome, setNome] = useState(t.nome);
   const [enviando, setEnviando] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
@@ -314,7 +311,23 @@ function EditorToken({ t, dt, personagens, bib, onFechar }: { t: Token; dt: Dado
         }}
         ajuda="Ex.: 1,70. Use a mesma régua para todos e as figuras ficam proporcionais. Vazio = a figura se ajusta sozinha."
       />
-      {variantes.length > 1 && (
+      {bib && variantes.length === 0 && (
+        <label className="grid gap-0.5 text-sm text-nevoa/70">
+          Variantes da biblioteca
+          <select className={CAMPO} value="" onChange={(e) => setEscolhaManual(e.target.value || null)}>
+            <option value="">Escolher o personagem da biblioteca…</option>
+            {[...new Map(bib.itens.map((i) => [basePersonagem(i), i])).values()]
+              .sort((a, b) => nomeBase(a.nome).localeCompare(nomeBase(b.nome), "pt-BR"))
+              .map((i) => (
+                <option key={basePersonagem(i)} value={basePersonagem(i)}>
+                  {nomeBase(i.nome)}
+                </option>
+              ))}
+          </select>
+          <span className="text-xs text-nevoa/50">Não achei este token na biblioteca pelo nome. Escolha de quem são as imagens.</span>
+        </label>
+      )}
+      {variantes.length > 0 && (
         <div className="grid gap-1">
           <span className="text-sm text-nevoa/70">Variante</span>
           <div className="flex flex-wrap gap-1.5">
@@ -362,4 +375,34 @@ function EditorToken({ t, dt, personagens, bib, onFechar }: { t: Token; dt: Dado
       </div>
     </section>
   );
+}
+
+const semAcento = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/**
+ * Variantes do personagem deste token, na ordem: a imagem de onde ele veio, a ficha
+ * ligada, o nome (do token ou da ficha) e, por último, a escolha manual.
+ */
+function acharVariantes(t: Token, bib: DadosBiblioteca, personagens: Personagem[], manual: string | null): ItemBiblioteca[] {
+  const porBase = (base: string) => bib.itens.filter((i) => basePersonagem(i) === base);
+  if (manual) return porBase(manual);
+  const origem = bib.itens.find((i) => i.id === t.biblioteca_id);
+  if (origem) return porBase(basePersonagem(origem));
+  if (t.personagem_id) {
+    const ligada = bib.itens.find((i) => i.personagem_id === t.personagem_id);
+    if (ligada) return porBase(basePersonagem(ligada));
+  }
+  const nomes = [t.nome, personagens.find((p) => p.id === t.personagem_id)?.nome].filter((x): x is string => !!x).map((n) => semAcento(nomeBase(n)));
+  for (const n of nomes) {
+    const exato = bib.itens.find((i) => semAcento(nomeBase(i.nome)) === n);
+    if (exato) return porBase(basePersonagem(exato));
+  }
+  for (const n of nomes) {
+    const primeiro = n.split(" ")[0];
+    if (primeiro.length < 3) continue;
+    const parecido = bib.itens.filter((i) => semAcento(nomeBase(i.nome)).split(" ")[0] === primeiro);
+    const bases = new Set(parecido.map(basePersonagem));
+    if (bases.size === 1) return porBase([...bases][0]);
+  }
+  return [];
 }
