@@ -35,6 +35,8 @@ export interface ItemPersonagem {
   ordem: number;
   /** Modificações e maldições aplicadas a este item. */
   melhorias?: Melhoria[];
+  /** Habilidade que vale para um item escolhido (ex.: A Favorita → a arma). */
+  alvo_id?: string | null;
 }
 
 export interface Melhoria {
@@ -299,8 +301,12 @@ export function armaComMelhorias(
   multiplicador: number,
   melhorias: Melhoria[] = [],
   forca = 0,
+  extra: { ameaca?: number; dadoExtra?: number; fixo?: number } = {},
 ) {
   const e = efeitosArma(melhorias);
+  e.ameaca += extra.ameaca ?? 0;
+  e.dadoExtra += extra.dadoExtra ?? 0;
+  e.fixo += extra.fixo ?? 0;
   // dobrar a margem vem antes dos aumentos (ex.: 19 → 17, depois −2)
   let faixa = 21 - margem;
   if (e.dobraMargem) faixa *= 2;

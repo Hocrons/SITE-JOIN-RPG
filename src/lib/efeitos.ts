@@ -1,0 +1,227 @@
+import { categoriaFinal, normalizar, type EntradaCatalogo, type ItemPersonagem } from "./catalogo";
+import type { Atributo } from "./tipos";
+
+/**
+ * Efeitos de trilhas e poderes sobre a ficha.
+ * Cada habilidade é reconhecida pelo nome do item na seção "Habilidades e poderes",
+ * então ela só vale depois que o jogador a adiciona (ou seja, quando chega no NEX).
+ * Habilidades que valem para um item escolhido guardam a escolha em `alvo_id`.
+ */
+
+export type PedeAlvo = "arma";
+
+interface Regra {
+  /** Precisa que o jogador escolha um item. */
+  alvo?: PedeAlvo;
+  /** Usa o alvo de outra habilidade (ex.: Técnica Secreta usa a arma de A Favorita). */
+  alvoDe?: string;
+  /** Texto do que o sistema faz sozinho. */
+  automatico?: string;
+  /** Algo que o sistema não calcula (valor fixo da ficha, escolha por ataque etc.). */
+  lembrete?: string;
+}
+
+const REGRAS: Record<string, Regra> = {
+  "a favorita": { alvo: "arma", automatico: "Categoria da arma favorita –I." },
+  "tecnica secreta": { alvoDe: "a favorita", automatico: "Categoria da favorita –II.", lembrete: "Ao atacar com a favorita, 2 PE por efeito: Amplo ou Destruidor (+1 no multiplicador)." },
+  "tecnica sublime": { alvoDe: "a favorita", lembrete: "Novos efeitos na favorita: Letal (+2 na margem) e Perfurante (ignora 5 de RD)." },
+  "maquina de matar": { alvoDe: "a favorita", automatico: "Categoria da favorita –III, +2 na margem e +1 dado de dano." },
+  "tecnica letal": { automatico: "+2 na margem de ameaça das armas corpo a corpo." },
+  "potencia maxima": { lembrete: "Bônus do Ataque Especial corpo a corpo dobrados." },
+  "mira de elite": { automatico: "Soma Intelecto no dano das armas de balas longas." },
+  "atirar para matar": { lembrete: "Crítico com arma de fogo causa dano máximo." },
+  "ataque furtivo": { lembrete: "Contra alvo desprevenido ou flanqueado, 1 PE: dano furtivo extra." },
+  "lamina maldita": { alvo: "arma", automatico: "Ataca com Ocultismo usando a arma escolhida (amaldiçoada)." },
+  "inventario otimizado": { automatico: "Carga calculada com Força + Intelecto." },
+  "inventario organizado": { automatico: "Soma Intelecto na carga; itens de 0,5 espaço ocupam 0,25." },
+  mochileiro: { automatico: "+5 espaços de carga." },
+  mascate: { automatico: "+5 espaços de carga." },
+  // Valores que ficam fixos na ficha: o sistema só lembra de conferir.
+  "casca grossa": { lembrete: "+1 PV a cada 5% de NEX: confira o PV máximo." },
+  "vitalidade reforcada": { lembrete: "+1 PV a cada 5% de NEX e +2 em Fortitude: confira PV e perícia." },
+  "vontade inabalavel": { lembrete: "+1 PE a cada 10% de NEX e +2 em Vontade: confira PE e perícia." },
+  "personalidade esoterica": { lembrete: "+3 PE: confira o PE máximo." },
+  "a forca do saber": { lembrete: "+1 Intelecto e soma Intelecto no PE: confira atributos e PE." },
+  "iniciativa aprimorada": { lembrete: "+5 em Iniciativa: confira a perícia." },
+  "mente sa": { lembrete: "+5 em resistências contra efeitos paranormais." },
+  inabalavel: { lembrete: "Resistência a dano mental e paranormal 10." },
+  "rituais eficientes": { lembrete: "DT dos seus rituais +5." },
+  inquebravel: { lembrete: "Machucado: +5 Defesa e resistência 5." },
+};
+
+export function chaveHabilidade(nome: string) {
+  return normalizar(nome).replace(/\s*\(.*\)\s*$/, "").trim();
+}
+
+export function regraDe(nome: string): Regra | undefined {
+  return REGRAS[chaveHabilidade(nome)];
+}
+
+export interface BonusArma {
+  ameaca: number;
+  dadoExtra: number;
+  fixo: number;
+  /** Troca a perícia do ataque. */
+  pericia?: { nome: string; atributo: Atributo };
+  /** De onde vieram os bônus e lembretes para a hora do ataque. */
+  notas: string[];
+  favorita: boolean;
+}
+
+export interface EfeitosFicha {
+  /** Itens que vêm de habilidades com alvo (para mostrar o seletor). */
+  comAlvo: { habilidade: ItemPersonagem; pede: PedeAlvo }[];
+  /** Habilidade → id do item escolhido (já resolvendo "alvoDe"). */
+  alvoDe: (habilidade: ItemPersonagem) => string | null;
+  favoritaId: string | null;
+  reducaoCategoria: (itemId: string) => { n: number; por: string[] };
+  /** Categoria final já com melhorias e reduções de trilha. */
+  categoria: (i: ItemPersonagem) => { final: number | null; texto: string | null; reducao: number; por: string[] };
+  arma: (i: ItemPersonagem, c: EntradaCatalogo | undefined) => BonusArma;
+  carga: { capacidade: number; espacoMeio: number; notas: string[] };
+  /** Resumo para a ficha: o que o sistema aplica e o que é só lembrete. */
+  ativos: { nome: string; automatico?: string; lembrete?: string; pendente?: string }[];
+}
+
+const ROMANOS = ["0", "I", "II", "III", "IV", "V", "VI"];
+
+export function ehCorpoACorpo(c: EntradaCatalogo | undefined) {
+  return /corpo a corpo/i.test(String(c?.dados.subtipo ?? ""));
+}
+export function ehArmaDeFogo(c: EntradaCatalogo | undefined) {
+  return /armas? de fogo/i.test(String(c?.dados.subtipo ?? ""));
+}
+export function usaBalasLongas(c: EntradaCatalogo | undefined, nome = "") {
+  if (!c || c.tipo !== "arma") return false;
+  return /balas longas/i.test(c.resumo) || /fuzil|metralhadora|rifle|\bdmr\b/i.test(`${c.nome} ${nome}`);
+}
+
+export function efeitosDaFicha(
+  itens: ItemPersonagem[],
+  porId: Map<string, EntradaCatalogo>,
+  atributos: Partial<Record<Atributo, number>> = {},
+): EfeitosFicha {
+  const habilidades = itens.filter((i) => i.secao === "habilidades");
+  const tem = new Map<string, ItemPersonagem>();
+  for (const h of habilidades) tem.set(chaveHabilidade(h.nome), h);
+  const existe = (id: string | null | undefined) => !!id && itens.some((i) => i.id === id && i.secao === "inventario");
+
+  const alvoDe = (h: ItemPersonagem): string | null => {
+    const r = regraDe(h.nome);
+    if (r?.alvoDe) {
+      const base = tem.get(r.alvoDe);
+      return base && existe(base.alvo_id) ? base.alvo_id! : null;
+    }
+    return existe(h.alvo_id) ? h.alvo_id! : null;
+  };
+
+  const fav = tem.get("a favorita");
+  const favoritaId = fav ? alvoDe(fav) : null;
+
+  // reduções de categoria na favorita: vale a maior
+  const redFav = tem.has("maquina de matar") ? 3 : tem.has("tecnica secreta") ? 2 : fav ? 1 : 0;
+  const porRed = tem.has("maquina de matar") ? "Máquina de Matar" : tem.has("tecnica secreta") ? "Técnica Secreta" : "A Favorita";
+
+  const reducaoCategoria = (itemId: string) =>
+    favoritaId === itemId && redFav ? { n: redFav, por: [porRed] } : { n: 0, por: [] as string[] };
+
+  const categoria = (i: ItemPersonagem) => {
+    const doCatalogo = i.catalogo_id ? porId.get(i.catalogo_id)?.dados.categoria : undefined;
+    const base = categoriaFinal(i.categoria == null && doCatalogo != null ? { ...i, categoria: String(doCatalogo) } : i);
+    const red = reducaoCategoria(i.id);
+    if (base.final == null) return { final: null, texto: base.texto, reducao: red.n, por: red.por };
+    const final = Math.max(0, base.final - red.n);
+    return { final, texto: ROMANOS[final] ?? String(final), reducao: red.n, por: red.por };
+  };
+
+  const INT = atributos.INT ?? 0;
+  const FOR = atributos.FOR ?? 0;
+
+  const arma = (i: ItemPersonagem, c: EntradaCatalogo | undefined): BonusArma => {
+    const b: BonusArma = { ameaca: 0, dadoExtra: 0, fixo: 0, notas: [], favorita: favoritaId === i.id };
+    const corpo = ehCorpoACorpo(c);
+    if (b.favorita) {
+      if (tem.has("maquina de matar")) {
+        b.ameaca += 2;
+        b.dadoExtra += 1;
+        b.notas.push("Máquina de Matar: +2 margem, +1 dado");
+      }
+      if (tem.has("tecnica secreta")) b.notas.push("Técnica Secreta: 2 PE p/ Amplo ou Destruidor");
+      if (tem.has("tecnica sublime")) b.notas.push("Técnica Sublime: Letal ou Perfurante");
+    }
+    if (corpo && tem.has("tecnica letal")) {
+      b.ameaca += 2;
+      b.notas.push("Técnica Letal: +2 margem");
+    }
+    if (corpo && tem.has("potencia maxima")) b.notas.push("Potência Máxima: Ataque Especial dobrado");
+    if (usaBalasLongas(c, i.nome) && tem.has("mira de elite") && INT) {
+      b.fixo += INT;
+      b.notas.push(`Mira de Elite: +${INT} (Int) no dano`);
+    }
+    if (ehArmaDeFogo(c) && tem.has("atirar para matar")) b.notas.push("Atirar para Matar: crítico = dano máximo");
+    const lamina = tem.get("lamina maldita");
+    if (lamina && alvoDe(lamina) === i.id) {
+      b.pericia = { nome: "Ocultismo", atributo: "INT" };
+      b.notas.push("Lâmina Maldita: ataque com Ocultismo");
+    }
+    if (tem.has("ataque furtivo")) b.notas.push("Ataque Furtivo se o alvo estiver desprevenido");
+    return b;
+  };
+
+  // carga
+  const notasCarga: string[] = [];
+  let base = FOR > 0 ? FOR * 5 : 2;
+  if (tem.has("inventario otimizado")) {
+    const soma = FOR + INT;
+    base = soma > 0 ? soma * 5 : 2;
+    notasCarga.push("Inventário Otimizado (For + Int)");
+  }
+  let extra = 0;
+  if (itens.some((i) => normalizar(i.nome) === "mochila militar")) {
+    extra += 2;
+    notasCarga.push("Mochila militar +2");
+  }
+  for (const [k, rot] of [["mochileiro", "Mochileiro"], ["mascate", "Mascate"]] as const)
+    if (tem.has(k)) {
+      extra += 5;
+      notasCarga.push(`${rot} +5`);
+    }
+  if (tem.has("inventario organizado") && INT) {
+    extra += INT;
+    notasCarga.push(`Inventário Organizado +${INT}`);
+  }
+  const espacoMeio = tem.has("inventario organizado") ? 0.25 : 0.5;
+
+  const comAlvo = habilidades
+    .map((h) => ({ h, r: regraDe(h.nome) }))
+    .filter((x) => x.r?.alvo)
+    .map((x) => ({ habilidade: x.h, pede: x.r!.alvo! }));
+
+  const ativos = habilidades
+    .map((h) => {
+      const r = regraDe(h.nome);
+      if (!r) return null;
+      let pendente: string | undefined;
+      if (r.alvo && !alvoDe(h)) pendente = "Escolha a arma";
+      if (r.alvoDe && !alvoDe(h)) pendente = "Escolha a arma em A Favorita";
+      return { nome: h.nome, automatico: r.automatico, lembrete: r.lembrete, pendente };
+    })
+    .filter(Boolean) as EfeitosFicha["ativos"];
+
+  return {
+    comAlvo,
+    alvoDe,
+    favoritaId,
+    reducaoCategoria,
+    categoria,
+    arma,
+    carga: { capacidade: base + extra, espacoMeio, notas: notasCarga },
+    ativos,
+  };
+}
+
+/** Espaços que um item ocupa, com o efeito de Inventário Organizado em itens de meio espaço. */
+export function espacosDoItem(i: ItemPersonagem, espacoMeio: number) {
+  const e = Number(i.espacos) || 0;
+  return (e === 0.5 ? espacoMeio : e) * Math.max(1, i.quantidade);
+}

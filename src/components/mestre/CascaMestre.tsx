@@ -10,6 +10,7 @@ import { JanelaBackup } from "@/components/mestre/JanelaBackup";
 import { JanelaResetar } from "@/components/mestre/JanelaResetar";
 import { useApp } from "@/lib/app";
 import { JanelaPins } from "@/components/mestre/JanelaPins";
+import { JanelaPatente } from "@/components/mestre/JanelaPatente";
 import { IconeGlossario, JanelaGlossario } from "@/components/Glossario";
 import { useCombateAtivo } from "@/lib/combate";
 import { useSessao } from "@/lib/sessao";
@@ -43,7 +44,7 @@ export function CascaMestre({ subtitulo, status, largo, children }: Props) {
   const app = useApp();
   const { ativo: combate } = useCombateAtivo(mesa?.id);
   const [menu, setMenu] = useState(false);
-  const [janela, setJanela] = useState<"" | "pins" | "backup" | "glossario" | "resetar">("");
+  const [janela, setJanela] = useState<"" | "pins" | "backup" | "glossario" | "resetar" | "patente">("");
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -121,6 +122,9 @@ export function CascaMestre({ subtitulo, status, largo, children }: Props) {
                 <button role="menuitem" onClick={() => { setJanela("pins"); setMenu(false); }} className="rounded-sm px-2.5 py-2 text-left hover:bg-ouro/10">
                   PINs de acesso
                 </button>
+                <button role="menuitem" onClick={() => { setJanela("patente"); setMenu(false); }} className="rounded-sm px-2.5 py-2 text-left hover:bg-ouro/10">
+                  Patente dos agentes
+                </button>
                 {app.celular && !app.instalado && (
                   <button
                     role="menuitem"
@@ -181,6 +185,7 @@ export function CascaMestre({ subtitulo, status, largo, children }: Props) {
       {janela === "backup" && <JanelaBackup mesaId={mesa.id} mesaNome={mesa.nome} onFechar={() => setJanela("")} />}
       {janela === "glossario" && <JanelaGlossario onFechar={() => setJanela("")} />}
       {janela === "pins" && <JanelaPins mesaId={mesa.id} onFechar={() => setJanela("")} />}
+      {janela === "patente" && <JanelaPatente mesaId={mesa.id} onFechar={() => setJanela("")} />}
     </main>
   );
 }

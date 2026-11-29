@@ -8,10 +8,13 @@ import {
   CATEGORIAS_ARMA,
   categoriaDaArma,
   type CategoriaArma,
-  TIPOS, armaComMelhorias, avisoEncaixe, capacidadeCarga, categoriaFinal, detalhes, linhaCurta, useCatalogo, useItensPersonagem,
+  TIPOS, armaComMelhorias, avisoEncaixe, deRomano, detalhes, romano, linhaCurta, useCatalogo, useItensPersonagem,
   type EntradaCatalogo, type ItemPersonagem, type Melhoria, type Secao,
 } from "@/lib/catalogo";
 import { supabase } from "@/lib/supabase";
+import { efeitosDaFicha, espacosDoItem, regraDe } from "@/lib/efeitos";
+import { contarCategorias, usePatenteMesa } from "@/lib/patentes";
+import { varianteAtiva } from "@/lib/regras";
 import type { Personagem } from "@/lib/tipos";
 import type { DadosMesa } from "@/lib/useMesa";
 
@@ -40,11 +43,25 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
   const [semItem, setSemItem] = useState<EntradaCatalogo | null>(null);
 
   const porId = new Map(catalogo.map((c) => [c.id, c]));
-  const temMochila = itens.linhas.some((i) => normal(i.nome) === "mochila militar");
-  const capacidade = capacidadeCarga(forca, temMochila ? 2 : 0);
-  const usados = itens.linhas
-    .filter((i) => i.secao === "inventario")
-    .reduce((s, i) => s + (Number(i.espacos) || 0) * Math.max(1, i.quantidade), 0);
+  const atributos = {
+    ...(dados.detalhes.linhas.find((d) => d.personagem_id === p.id && d.variante === varianteAtiva(p))?.atributos ?? {}),
+    FOR: forca,
+  };
+  const efeitos = efeitosDaFicha(itens.linhas, porId, atributos);
+  const capacidade = efeitos.carga.capacidade;
+  const usados = itens.linhas.filter((i) => i.secao === "inventario").reduce((s, i) => s + espacosDoItem(i, efeitos.carga.espacoMeio), 0);
+
+  const { patente } = usePatenteMesa(p.mesa_id);
+  const doInventario = itens.linhas.filter((i) => i.secao === "inventario");
+  const contagem = contarCategorias(
+    doInventario.map((i) => ({ categoria: efeitos.categoria(i).final, quantidade: i.quantidade })),
+    patente,
+  );
+  const estourou = (i: ItemPersonagem) => {
+    const c = efeitos.categoria(i).final;
+    return !!patente && c != null && c >= 1 && contagem.estouradas.includes(Math.min(4, c) - 1);
+  };
+  const armasDaFicha = doInventario.filter((i) => (i.catalogo_id ? porId.get(i.catalogo_id)?.tipo : i.tipo) === "arma" || i.tipo === "arma");
 
   const aceitaMelhoria = (i: ItemPersonagem) =>
     i.secao === "inventario" && ["arma", "municao", "protecao", "item", "item_amaldicoado"].includes(i.tipo ?? "");
@@ -78,6 +95,16 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
       return setSemItem(e);
     }
     const d = e.dados as Record<string, unknown>;
+    const catNova = deRomano(d.categoria as string);
+    if (patente && secao === "inventario" && catNova != null && catNova >= 1) {
+      const k = Math.min(4, catNova) - 1;
+      if (contagem.usados[k] + 1 > patente.limites[k]) {
+        const ok = confirm(
+          `${e.nome} é categoria ${romano(catNova)}. Como ${patente.nome}, você pode ter ${patente.limites[k]} ${patente.limites[k] === 1 ? "item" : "itens"} dessa categoria e já tem ${contagem.usados[k]}.\n\nAdicionar mesmo assim? (vai ficar marcado acima do limite)`,
+        );
+        if (!ok) return;
+      }
+    }
     const ordem = itens.linhas.filter((i) => i.secao === secao).length;
     const { data, error } = await supabase()
       .from("personagem_itens")
@@ -145,6 +172,54 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
               )}
               {s.id === "rituais" && <span className="numeros text-sm text-tinta-suave">PE {p.pe_atual}</span>}
             </div>
+            {s.id === "inventario" && efeitos.carga.notas.length > 0 && (
+              <p className="-mt-1 mb-1 text-xs italic text-tinta-suave">Carga: {efeitos.carga.notas.join(", ")}</p>
+            )}
+            {s.id === "inventario" && patente && (
+              <div
+                className={`mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border px-2.5 py-1.5 text-sm ${
+                  contagem.estouradas.length ? "border-pv/50 bg-pv/8" : "border-ouro-escuro/30 bg-pergaminho/50"
+                }`}
+                role="status"
+                aria-label="Limite de itens da patente"
+              >
+                <span className="titulo text-marinho">{patente.nome}</span>
+                {["I", "II", "III", "IV"].map((r, k) => {
+                  const lim = patente.limites[k];
+                  const u = contagem.usados[k];
+                  const acima = u > lim;
+                  if (!lim && !u) return null;
+                  return (
+                    <span key={r} className={`numeros ${acima ? "font-semibold text-pv" : "text-tinta-suave"}`} title={`Categoria ${r}: ${u} de ${lim}`}>
+                      {r} {u}/{lim}
+                    </span>
+                  );
+                })}
+                {contagem.estouradas.length > 0 && (
+                  <span className="basis-full text-sm font-semibold text-pv">
+                    ⚠ Acima do limite da patente em {contagem.estouradas.map((k) => ["I", "II", "III", "IV"][k]).join(" e ")}. Fale com o mestre ou tire algo.
+                  </span>
+                )}
+              </div>
+            )}
+            {s.id === "habilidades" && efeitos.ativos.length > 0 && (
+              <details className="mb-2 rounded-sm border border-ouro-escuro/30 bg-pergaminho/50 px-2.5 py-1.5 text-sm" open={efeitos.ativos.some((a) => a.pendente)}>
+                <summary className="cursor-pointer text-marinho">
+                  Efeitos na ficha ({efeitos.ativos.length})
+                  {efeitos.ativos.some((a) => a.pendente) && <span className="ml-1.5 font-semibold text-pv">· falta escolher</span>}
+                </summary>
+                <ul className="mt-1 grid gap-1">
+                  {efeitos.ativos.map((a) => (
+                    <li key={a.nome}>
+                      <b className="font-semibold text-marinho">{a.nome}</b>
+                      {a.automatico && <span className="block">✓ {a.automatico}</span>}
+                      {a.lembrete && <span className="block italic text-tinta-suave">Lembrete: {a.lembrete}</span>}
+                      {a.pendente && <span className="block font-semibold text-pv">⚠ {a.pendente}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {catsPresentes.length > 0 && (
               <div className="-mx-1 mb-1.5 flex flex-wrap gap-1" role="radiogroup" aria-label="Filtrar armas">
                 {[{ id: null, nome: "Tudo" }, { id: "armas", nome: "Só armas" }, ...catsPresentes].map((c) => (
@@ -171,22 +246,32 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                 const c = i.catalogo_id ? porId.get(i.catalogo_id) : undefined;
                 const exp = aberto === i.id;
                 const mel = i.melhorias ?? [];
-                const cat = categoriaFinal(i);
-                const curta = mel.length
-                  ? [cat.texto && `cat. ${cat.texto}`, i.espacos != null && `${i.espacos} esp.`, `${mel.length} ${mel.length === 1 ? "melhoria" : "melhorias"}`]
-                      .filter(Boolean)
-                      .join(", ")
-                  : c
-                    ? linhaCurta(c)
-                    : [i.categoria && `cat. ${i.categoria}`, i.espacos && `${i.espacos} esp.`].filter(Boolean).join(", ");
+                const cat = efeitos.categoria(i);
+                const favorita = efeitos.favoritaId === i.id;
+                const curta =
+                  mel.length || cat.reducao
+                    ? [
+                        cat.texto && `cat. ${cat.texto}${cat.reducao ? ` (−${romano(cat.reducao)} ${cat.por.join(", ")})` : ""}`,
+                        i.espacos != null && `${i.espacos} esp.`,
+                        mel.length && `${mel.length} ${mel.length === 1 ? "melhoria" : "melhorias"}`,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")
+                    : c
+                      ? linhaCurta(c)
+                      : [i.categoria && `cat. ${i.categoria}`, i.espacos && `${i.espacos} esp.`].filter(Boolean).join(", ");
+                const regra = s.id === "habilidades" ? regraDe(i.nome) : undefined;
+                const bonusArma = c?.tipo === "arma" ? efeitos.arma(i, c) : null;
+                const temBonus = !!bonusArma && (bonusArma.ameaca || bonusArma.dadoExtra || bonusArma.fixo);
                 const arma =
-                  c?.tipo === "arma" && c.dados.dano && mel.length
+                  c?.tipo === "arma" && c.dados.dano && (mel.length || temBonus)
                     ? armaComMelhorias(
                         String(c.dados.dano).split("/")[0],
                         Number(c.dados.margem ?? 20),
                         Number(c.dados.multiplicador ?? 2),
                         mel,
                         /corpo a corpo|arremess/i.test(String(c.dados.subtipo ?? "")) ? forca : 0,
+                        bonusArma ?? {},
                       )
                     : null;
                 return (
@@ -200,6 +285,16 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                           {catDe(i) && <IconeArma categoria={catDe(i)!} className="shrink-0 text-ouro-escuro" />}
                           {i.nome}
                           {i.quantidade > 1 && <span className="numeros ml-1 text-tinta-suave">×{i.quantidade}</span>}
+                          {favorita && (
+                            <span className="shrink-0 text-ouro-escuro" title="Arma favorita (A Favorita)" aria-label="Arma favorita">
+                              ★
+                            </span>
+                          )}
+                          {s.id === "inventario" && estourou(i) && (
+                            <span className="shrink-0 text-sm font-semibold text-pv" title="Acima do limite de categoria da patente">
+                              ⚠
+                            </span>
+                          )}
                           {c && <SeloFonte fonte={c.fonte} daMesa={!!c.mesa_id} className="ml-0.5" />}
                         </span>
                         <span className="block truncate text-sm italic text-tinta-suave">
@@ -217,6 +312,33 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                         </button>
                       ) : null}
                     </div>
+                    {regra?.alvo === "arma" && (
+                      <label className="mt-1 flex items-center gap-2 text-sm">
+                        <span className={efeitos.alvoDe(i) ? "text-tinta-suave" : "font-semibold text-pv"}>
+                          {efeitos.alvoDe(i) ? "Vale para:" : "⚠ Escolha a arma:"}
+                        </span>
+                        <select
+                          className="campo min-w-0 flex-1 py-1 text-sm"
+                          value={efeitos.alvoDe(i) ?? ""}
+                          onChange={(e) => mudar(i, { alvo_id: e.target.value || null })}
+                          aria-label={`Arma de ${i.nome}`}
+                        >
+                          <option value="">— nenhuma —</option>
+                          {armasDaFicha.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.nome}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {regra?.alvoDe && (
+                      <p className="mt-0.5 text-sm text-tinta-suave">
+                        {efeitos.alvoDe(i)
+                          ? `Vale para: ${itens.linhas.find((x) => x.id === efeitos.alvoDe(i))?.nome} (a favorita)`
+                          : "⚠ Escolha a arma em A Favorita."}
+                      </p>
+                    )}
                     {exp && (
                       <div className="mt-1.5 rounded-sm bg-pergaminho/60 p-2.5 text-[0.95rem]">
                         {(c?.resumo || i.resumo) && <p>{c?.resumo || i.resumo}</p>}
@@ -251,20 +373,25 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                             ) : (
                               <p className="text-sm italic text-tinta-suave">Nenhuma ainda.</p>
                             )}
-                            {cat.soma > 0 && (
+                            {(mel.length > 0 || cat.reducao > 0) && (
                               <p className="mt-1 text-sm">
                                 Categoria{" "}
                                 <b className="numeros">{cat.texto ?? "?"}</b>
-                                {cat.base != null && (
+                                {i.categoria && (
                                   <span className="text-tinta-suave">
-                                    {" "}(base {i.categoria}, +{cat.soma} pelas melhorias)
+                                    {" "}(base {i.categoria}
+                                    {mel.length ? `, ${mel.length} ${mel.length === 1 ? "melhoria" : "melhorias"}` : ""}
+                                    {cat.reducao ? `, −${romano(cat.reducao)} por ${cat.por.join(", ")}` : ""})
                                   </span>
                                 )}
                               </p>
                             )}
+                            {bonusArma && bonusArma.notas.length > 0 && (
+                              <p className="mt-0.5 text-sm text-tinta-suave">{bonusArma.notas.join(" · ")}</p>
+                            )}
                             {arma && (
                               <p className="mt-0.5 text-sm">
-                                Com as melhorias:{" "}
+                                Para rolar:{" "}
                                 <span className="numeros">
                                   dano {arma.dano}, crítico {arma.margem}/×{arma.multiplicador}
                                   {arma.ataque ? `, ataque +${arma.ataque}` : ""}

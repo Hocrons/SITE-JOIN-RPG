@@ -1,6 +1,7 @@
 import { armaComMelhorias, type EntradaCatalogo, type ItemPersonagem } from "./catalogo";
 import type { Preset } from "./dados";
 import { normalizar } from "./catalogo";
+import { efeitosDaFicha } from "./efeitos";
 import type { Atributo, Pericia } from "./tipos";
 
 export interface RolagemFicha {
@@ -58,6 +59,7 @@ export function rolagensDaFicha(
   const rituais: RolagemFicha[] = [];
   const outros: RolagemFicha[] = [];
   const habilidades: RolagemFicha[] = [];
+  const efeitos = efeitosDaFicha(itens, catalogo, atributos);
 
   for (const i of itens) {
     const c = i.catalogo_id ? catalogo.get(i.catalogo_id) : undefined;
@@ -68,11 +70,12 @@ export function rolagensDaFicha(
       const sub = String(d.subtipo ?? "");
       const corpo = /corpo a corpo/i.test(sub);
       const arremesso = /arremess/i.test(`${sub} ${c.resumo}`);
-      const pericia = corpo ? "Luta" : "Pontaria";
-      const atributo: Atributo = corpo ? "FOR" : "AGI";
+      const bonus = efeitos.arma(i, c);
+      const pericia = bonus.pericia?.nome ?? (corpo ? "Luta" : "Pontaria");
+      const atributo: Atributo = bonus.pericia?.atributo ?? (corpo ? "FOR" : "AGI");
       // corpo a corpo e arremesso somam a Força no dano (não multiplica no crítico)
       const forca = corpo || arremesso ? atributos.FOR ?? 0 : 0;
-      const arma = armaComMelhorias(String(d.dano).split("/")[0], Number(d.margem ?? 20), Number(d.multiplicador ?? 2), mel, forca);
+      const arma = armaComMelhorias(String(d.dano).split("/")[0], Number(d.margem ?? 20), Number(d.multiplicador ?? 2), mel, forca, bonus);
       armas.push({
         origem: i.nome,
         preset: presetVirtual(i.id, {
@@ -85,7 +88,13 @@ export function rolagensDaFicha(
           expressao: arma.dano,
           dadosCrit: arma.dadosCrit,
         }),
-        nota: [`${pericia}`, forca ? `Força +${forca} no dano` : null, mel.length ? mel.map((m) => m.nome).join(", ") : null]
+        nota: [
+          bonus.favorita ? "★ Favorita" : null,
+          `${pericia}`,
+          forca ? `Força +${forca} no dano` : null,
+          mel.length ? mel.map((m) => m.nome).join(", ") : null,
+          ...bonus.notas,
+        ]
           .filter(Boolean)
           .join("; "),
       });
