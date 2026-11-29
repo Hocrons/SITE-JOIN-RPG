@@ -295,4 +295,97 @@ AS9 = [
     item(9, 47, "municao", "Dardos condutores", "Munição da pistola taser.", "I", 1),
 ]
 
-TODOS = AS1 + AS2 + AS3 + AS4 + AS5 + AS6 + AS7 + AS9
+
+def aliado(ed, pag, nome, bonus, habilidade, resumo_hab, origem_aliado=None):
+    return {"tipo": "aliado", "nome": nome, "bonus": bonus, "habilidade": habilidade, "subtipo": origem_aliado,
+            "resumo": f"Bônus: {bonus} {habilidade}: {resumo_hab}", "fonte": _f(ed, pag)}
+
+
+def regalia(ed, pag, nome, resumo):
+    return {"tipo": "regalia", "nome": nome, "subtipo": "Veículo", "resumo": resumo, "fonte": _f(ed, pag)}
+
+
+ES = "Especialista"
+EXTRAS = [
+    # ---- AS 2: assassinos de Hexatombe e seus poderes
+    poder_geral(2, 41, "Revidar Violento", "Pode fazer uma segunda reação de defesa na rodada, se for um contra-ataque.", "For 2 ou Agi 2"),
+    poder_classe(2, 41, C, "Predador Perfeito", "Uma vez por rodada, 5 PE: ação padrão extra, desde que seja para causar dano.", "Veterano em Luta ou Pontaria, e Sobrevivência"),
+    poder_par(2, 41, "Predador de Sangue", "Sangue", "Padrão e 3 PE com algo que tenha o cheiro da vítima: +1d20 para rastrear, perceber e atacar ela (uma vítima por vez).", "Até três vítimas ao mesmo tempo."),
+    item(2, 41, "item_amaldicoado", "Machado do Mutilador", "Arma tática de uma mão: 1d8 corte + 1d8 Sangue, crítico x3. Ao acertar, 1 PE deixa o alvo sangrando (acumula).", "IV", 1, "Sangue",
+         dano="1d8+1d8", critico="x3", margem=20, multiplicador=3, tipo_dano="corte e Sangue", alcance="Corpo a corpo"),
+    poder_geral(2, 47, "Corpo Fechado", "Pode fazer uma segunda reação de defesa na rodada, se for um bloqueio.", "Vig 2"),
+    poder_classe(2, 47, C, "Golpes de Arena", "Ao acertar corpo a corpo, 2 PE: outro ataque corpo a corpo ou manobra no mesmo alvo.", "Treinado em Luta"),
+    poder_par(2, 47, "Pressão Atmosférica", "Energia", "Ao acertar corpo a corpo um alvo agarrado, 3 PE: +1d10 de Energia e atordoado 1 rodada (Fortitude evita; uma vez por cena por ser).", "O alvo também fica caído e sangrando, sem teste."),
+    item(2, 47, "item_amaldicoado", "Elmo do Colosso", "Vestimenta com resistência a dano 5; com o resto do escafandro conta como traje de mergulho.", "III", 2, "Energia"),
+    item(2, 47, "item_amaldicoado", "Manoplas do Colosso", "Par de armas táticas (só funcionam juntas): 1d6 impacto + 1d10 Energia cada; seguem as regras de ataque desarmado.", "IV", 2, "Energia",
+         dano="1d6+1d10", critico="x2", margem=20, multiplicador=2, tipo_dano="impacto e Energia", alcance="Corpo a corpo"),
+    poder_geral(2, 53, "Esquiva Tática", "Pode fazer uma segunda reação de defesa na rodada, se for uma esquiva.", "Agi 2"),
+    poder_classe(2, 53, ES, "Assassinato Furtivo", "Ataque Furtivo causa +1d6; ao acertar, 2 PE para trocar os d6 furtivos por d8.", "Ataque Furtivo"),
+    poder_par(2, 53, "Zona dos Sussurros", "Conhecimento", "Completa e 3 PE: marca um cômodo pequeno; lá você tem +5 para atacar e não sofre penalidade de Furtividade por agir (até três áreas).", "Contra alvo desprevenido ou flanqueado, rola de novo dados de dano 1 ou 2."),
+    item(2, 53, "item_amaldicoado", "Punhal X", "Arma simples ágil, arremessável: 1d4 perfuração + 1d6 Conhecimento, crítico 19. 2 PE: alvo desprevenido e, se acertar, cego 1 rodada (uma vez por cena).", "IV", 1, "Conhecimento",
+         dano="1d4+1d6", critico="19", margem=19, multiplicador=2, tipo_dano="perfuração e Conhecimento", alcance="Curto"),
+    poder_geral(2, 59, "Palpite Confiante", "Em testes de Intelecto ou Presença, 1 PE para somar seu Intelecto.", "Int 2"),
+    poder_par(2, 59, "Disparo da Morte", "Morte", "Antes de atacar com arma de fogo ou disparo, 3 PE: +2 na margem de ameaça.", "O ataque ignora cobertura e 10 de RD."),
+    item(2, 59, "item_amaldicoado", "Sniper Fantasma", "Fuzil tático de duas mãos, alcance longo: 2d10 balístico + 2d4 Morte, 19/x3. Veterano em Pontaria mirando: +5 na margem. Quem cai a 0 PV por ela morre em 2 turnos.", "IV", 2, "Morte",
+         dano="2d10+2d4", critico="19/x3", margem=19, multiplicador=3, tipo_dano="balístico e Morte", alcance="Longo"),
+    poder_classe(2, 59, ES, "Especialista em Matar", "Ao atacar, 2 PE: +4 no ataque ou no dano; cada +1 PE soma outro +4 (até 5 PE e +16 em NEX 85%).", "Agi 2 ou For 2, treinado em Luta ou Pontaria"),
+    poder_geral(2, 70, "Especialista em Correntes (Amarrar)", "Completa: prende um item numa corrente no corpo (seu ou de aliado), impossível de desarmar; +2 em manobras com correntes e chicotes. Cada item a mais dá –1 em perícias de carga.", "Agi 2"),
+    poder_geral(2, 70, "Especialista em Correntes (Puxar)", "Ao acertar com corrente, chicote ou corda, 2 PE: puxa o alvo para perto; se ele se afastar, sofre –1d20 para atacar outros por 1 rodada.", "For 2 ou Agi 2, treinado em Luta"),
+    poder_geral(2, 78, "Estágio Terminal", "Uma vez por rodada, machucado: 2 PE para uma ação de movimento extra.", "Agi 2"),
+    poder_geral(2, 78, "Kian Vai Nos Salvar", "Se a fé em Kian te move num desafio (a critério do mestre), conjura um ritual de Conhecimento de até 3º círculo como se o conhecesse, até o fim da cena (um por cena).", "Pre 2, conjurar rituais"),
+    poder_geral(2, 79, "Tratamento de Emergência", "Padrão e 2 PE: 2d10+10 PV temporários num ser adjacente; quando acabam, ele fica fraco até o fim da cena (uma vez por cena por alvo).", "Int 2, treinado em Medicina"),
+    poder_classe(2, 93, O, "Liturgia de Fortalecimento Ritualístico", "No interlúdio, uma ação e 2 PE: a DT de um ritual seu sobe +2 até o próximo interlúdio.", "Int 2 e Pre 2"),
+    poder_par(2, 93, "Engolir Sangue", "Sangue", "Completa: come uma porção de carne humana e recupera 2d8+2 PV, mas perde 1d4 SAN.", "A cura vira 4d8+4 PV."),
+    item(2, 93, "item_amaldicoado", "Faca Predadora", "Arma simples ágil, arremessável: 1d4 perfuração + 2d10 Sangue, 19/x3. 2 PE ao atacar: se acertar, recupera 2d10 PV (o excesso vira PV temporário).", "IV", 1, "Sangue",
+         dano="1d4+2d10", critico="19/x3", margem=19, multiplicador=3, tipo_dano="perfuração e Sangue", alcance="Curto"),
+    aliado(2, 41, "Jonas Aguiar", "+1d20 em testes de ataque.", "Investigador e Caçador", "1 PE para +1d8 em Investigação ou Sobrevivência ao buscar pistas ou rastros.", "Hexatombe"),
+    aliado(2, 47, "Dalmo Magno", "+1d10 de dano de Energia sempre que causa dano.", "Motorista Veterano", "2 PE: treinado em Pilotagem até o fim da cena (ou +1d20 se já for).", "Hexatombe"),
+    aliado(2, 53, "Jae-Yoon", "Usa Ataque Furtivo (ou +1d6 de dano furtivo se já tiver).", "Figura Influente", "3 PE para rolar de novo Diplomacia, Enganação ou Intimidação e ficar com o melhor.", "Hexatombe"),
+    aliado(2, 59, "Kemi", "+3d4 de dano de Morte ao causar dano, ignorando 10 de RD.", "Atiradora Móvel", "Uma vez por rodada, depois de atacar à distância, 2 PE para se deslocar com uma ação de movimento extra.", "Hexatombe"),
+    aliado(2, 67, "Labirinto", "Uma vez por dia, +2d4 PE atuais e máximos até o fim do dia.", "Labirinto para o Outro Lado", "2 PE: +3 na DT das suas habilidades até o fim da cena.", "Hexatombe"),
+    aliado(2, 71, "Jasper", "Resistência a dano paranormal 5.", "Letalidade do Ceifador", "Ao atacar, 2 PE para +2 na margem de ameaça.", "Hexatombe"),
+    aliado(2, 75, "Lena Viegas", "+1d20 em Ocultismo e Vontade.", "Versatilidade Mística", "3 PE: recebe os efeitos de um Catalisador Sofisticado e Horrorizado até o fim da cena.", "Hexatombe"),
+    aliado(2, 79, "Maria", "+1d20 em Medicina.", "De Onde Veio Isso?", "Pode usar o poder Kian Vai Nos Salvar.", "Hexatombe"),
+    aliado(2, 83, "Remi", "+1d20 em Artes e Ocultismo.", "Sintonização e Sincronia", "Pode usar Sintonização Mental com Arma e com Proteção como se as tivesse.", "Hexatombe"),
+    aliado(2, 87, "Tuco", "+1d20 em Luta e +1d6 no dano corpo a corpo.", "Instintos Militares de Combate", "Pode usar a habilidade Sentido Tático como se a tivesse.", "Hexatombe"),
+    aliado(2, 93, "Juan", "+1d20 em Intimidação e Ocultismo.", "Ligado ao Sangue", "Conjura Armadura de Sangue e Descarnar como se os conhecesse (ou paga –1 PE neles, se já conhece).", "Hexatombe"),
+    # ---- AS 3: Couraças e animais treinados
+    aliado(3, 116, "Ana", "+1 dado de dano do mesmo tipo em ataques corpo a corpo.", "Dupla Empunhadura", "1 PE: usa Combater com Duas Armas (ou sem a penalidade, se já tiver).", "Couraças"),
+    aliado(3, 116, "Argano", "+1d12 de dano de perfuração ao causar dano.", "Cobertura Viva", "1 PE: cobertura leve até você se mover.", "Couraças"),
+    aliado(3, 116, "Chispa", "+9m de deslocamento.", "Traquitana Explosiva", "Uma vez por combate, 1 PE: ganha uma granada à escolha.", "Couraças"),
+    aliado(3, 116, "Escarlata", "+5 em testes para proteger ou beneficiar a Escarlata.", "A Dor do Amor", "Perde 1d8+1 PV e recebe 10 PE temporários.", "Couraças"),
+    aliado(3, 116, "Torvo", "Rituais de Sangue não pedem componentes e custam –1 PE.", "Catalisador Vivo", "Ao conjurar ritual de Sangue, 1 PE para aplicar um catalisador à escolha.", "Couraças"),
+    aliado(3, 132, "Serpente", "+2 em Enganação e Intimidação.", "Peçonhenta", "Ao causar dano, 1 PE: o alvo perde mais 1d12 PV por veneno.", "Animal treinado"),
+    aliado(3, 132, "Corvo", "+2 em Percepção e Sobrevivência.", "Ataque os Olhos", "Ao causar dano, 1 PE: alvo ofuscado 1 rodada (cego, se foi crítico).", "Animal treinado"),
+    aliado(3, 133, "Gato", "+2 em Percepção e Reflexos.", "Visão Noturna", "No escuro comum, 1 PE: visão na penumbra até o fim da cena.", "Animal treinado"),
+    # ---- AS 5: regalias de veículo e itens
+    regalia(5, 59, "Conversão de Combustível para Alto Rendimento", "Motor elétrico auxiliar: o tanque passa a ter 10 dados de combustível."),
+    regalia(5, 59, "Gaiola de Proteção", "Estrutura interna de aço: ocupantes têm +5 na Defesa e sofrem metade do dano de capotamento ou batida."),
+    regalia(5, 59, "Indução Forçada", "Compressores no motor: a velocidade de manobra sobe conforme a DT de Pilotagem (de 18m na DT 5 até 36m na DT 35+)."),
+    regalia(5, 59, "Pneus Run-Flat ou com Gel Selante", "O veículo segue rodando mesmo com pneus furados."),
+    regalia(5, 59, "Sistema de Óxido Nitroso", "Ação livre, uma vez por cena: dobra o deslocamento do veículo por 1 rodada."),
+    regalia(5, 59, "Sistema Multicombustível Avançado", "Motor aceita combustíveis alternativos: +1d20 em testes para achar combustível."),
+    regalia(5, 59, "Sistema de Snorkel Selado", "Entrada de ar e escape elevados: o veículo anda quase submerso sem danos."),
+    regalia(5, 59, "Tanques de Lastro Hidrodinâmicos", "Tanques que enchem de água para o carro rodar firme no fundo de rio ou mar e esvaziam para emergir."),
+    regalia(5, 59, "Vedação Hermética", "Eletrônica selada: imune a dano de eletricidade e a curtos."),
+    item(5, 60, "item", "Câmera Filmadora", "Acessório: +2 em Investigação e Percepção; serve de lanterna (cone de 9m) ou de visão no escuro.", "I", 1, subtipo="Acessório"),
+    item(5, 60, "item_amaldicoado", "Faixas da Vidência", "Vestimenta: +5 na Defesa e resistências contra o que vem de até alcance médio, –5 contra o que vem de além de 9m; +2 em Intimidação e 1 PE para +2 ao buscar pistas.", "III", 1, "Morte"),
+    item(5, 60, "item_amaldicoado", "Joias da Mente", "Vestimenta (piercing + brinco): +2 em Diplomacia e resistência a dano mental 10.", "III", 1, "Conhecimento"),
+    item(5, 61, "item_amaldicoado", "Larva da Fúria", "Engolir (movimento): fúria até o fim da cena, +4 em ataque e dano corpo a corpo, mas sem ações de calma (Furtividade, rituais).", "II", 1, "Sangue"),
+    item(5, 61, "item_amaldicoado", "Skate Caótico", "Três usos (trocar gasta movimento): +3m de deslocamento, arma improvisada de duas mãos (1d12 impacto) ou escudo com +5 na Defesa sem proficiência.", "II", 2, "Energia"),
+    item(5, 61, "item_amaldicoado", "Tênis Lépidos", "Vestimenta: +12 em Atletismo e +3m; 2 PE: até o fim do turno ignora terreno difícil, escala no deslocamento normal e não sofre queda de até 9m.", "III", 1, "Energia"),
+    # ---- AS 7: itens
+    item(7, 78, "item", "Carranca Caçadora", "Item paranormal: com um material de uma criatura na boca, os olhos apontam o caminho (sempre o mais perigoso) até ela por 10 minutos.", "II", 2, subtipo="Paranormal"),
+    item(7, 78, "item_amaldicoado", "Cajado da Cruz de Sangue", "Arma simples ágil de duas mãos (1d12 corte), usável com Combater com Duas Armas. Para ocultistas de Sangue: –1 PE, +1 na DT e +1 dado de dano em rituais e poderes de Sangue.", "III", 2, "Sangue",
+         dano="1d12", critico="x2", margem=20, multiplicador=2, tipo_dano="corte", alcance="Corpo a corpo"),
+    # ---- AS 9: tipos de aliado drone (modificações do Drone de Combate Tático)
+    aliado(9, 44, "Drone Atirador", "+1d20 em testes de ataque.", "Metralhar Tudo", "Ao atacar, 2 PE: se acertar, +2d8 balístico.", "Drone"),
+    aliado(9, 45, "Drone Espião", "+1d20 em Investigação e Percepção com o drone; câmera com visão no escuro.", "Captação Térmica e de Áudio", "2 PE: visão térmica e escuta de rádio pelo drone até o fim da cena.", "Drone"),
+    aliado(9, 45, "Drone Hacker", "+1d20 em Tecnologia com o drone; hackeia de longe.", "Acelerar e Ocultar", "2 PE: hackear rápido sem penalidade; pode tentar de novo uma vez; 3 PE para não ser rastreado se falhar por 5+.", "Drone"),
+    aliado(9, 45, "Drone Inteligente", "Opera por voz, sem usar as mãos.", "Braços Articulados", "2 PE: braços que carregam até 5 espaços e fazem trabalhos manuais simples até o fim da cena.", "Drone"),
+    aliado(9, 45, "Drone Médico", "Treinado em Medicina (ou +1d20 se já for).", "Robô ao Resgate", "2 PE: cura 2d8+2 PV de um alvo adjacente ao drone.", "Drone"),
+    aliado(9, 45, "Drone Protetor", "+5 na Defesa.", "Alerta de Ameaça", "2 PE: +5 num teste de resistência.", "Drone"),
+    aliado(9, 45, "Drone Utilitário", "+1d20 numa perícia escolhida (exceto Fortitude, Luta, Pontaria, Reflexos e Vontade).", "Meu Amigo Drone", "3 PE: repete uma vez um teste falho dessa perícia.", "Drone"),
+]
+
+TODOS = AS1 + AS2 + AS3 + AS4 + AS5 + AS6 + AS7 + AS9 + EXTRAS

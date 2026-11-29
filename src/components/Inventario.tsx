@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SeloFonte } from "@/components/SeloFonte";
 import { IconeArma } from "./IconeArma";
 import { NavegadorCatalogo } from "./NavegadorCatalogo";
 import {
@@ -199,6 +200,7 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                           {catDe(i) && <IconeArma categoria={catDe(i)!} className="shrink-0 text-ouro-escuro" />}
                           {i.nome}
                           {i.quantidade > 1 && <span className="numeros ml-1 text-tinta-suave">×{i.quantidade}</span>}
+                          {c && <SeloFonte fonte={c.fonte} daMesa={!!c.mesa_id} className="ml-0.5" />}
                         </span>
                         <span className="block truncate text-sm italic text-tinta-suave">
                           {TIPOS[i.tipo ?? ""]?.rotulo ?? "Item"}

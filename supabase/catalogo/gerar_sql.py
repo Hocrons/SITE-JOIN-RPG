@@ -9,7 +9,7 @@ import json, os, sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 
-import amaldicoados, arquivos_secretos, classes, equipamento, origens, poderes_paranormais, rituais  # noqa: E402
+import amaldicoados, arquivos_secretos, classes, equipamento, origens, poderes_paranormais, rituais, sah  # noqa: E402
 
 CAMPOS_TOPO = {"tipo", "nome", "resumo", "fonte"}
 
@@ -28,14 +28,9 @@ def q(s):
     return "null" if s is None else "'" + str(s).replace("'", "''") + "'"
 
 
-def escrever(nome, titulo, prefixo_fonte, todos):
-    linhas = []
-    for x in todos:
-        dados = {k: v for k, v in x.items() if k not in CAMPOS_TOPO and v is not None}
-        linhas.append(
-            f"({q(x['tipo'])}, {q(x['nome'])}, {q(json.dumps(dados, ensure_ascii=False))}::jsonb, "
-            f"{q(x.get('resumo') or '')}, {q(x.get('fonte'))})"
-        )
+def escrever(nome, titulo, prefixo_fonte, todos, extra=None):
+    """extra: lista de (prefixo, entradas) a mais no mesmo arquivo."""
+    blocos = [(prefixo_fonte, todos)] + (extra or [])
     destino = os.path.join(AQUI, "..", "migrations", nome)
     with open(destino, "w", encoding="utf-8") as f:
         f.write("-- =====================================================================\n")
@@ -43,16 +38,27 @@ def escrever(nome, titulo, prefixo_fonte, todos):
         f.write("--  Dados de regra + resumos escritos para este site (não é o texto dos livros).\n")
         f.write("--  Gerado por supabase/catalogo/gerar_sql.py. Pode rodar de novo: substitui estas entradas.\n")
         f.write("-- =====================================================================\n")
-        f.write(f"delete from public.catalogo where mesa_id is null and fonte like '{prefixo_fonte}%';\n\n")
-        f.write("insert into public.catalogo (tipo, nome, dados, resumo, fonte) values\n")
-        f.write(",\n".join(linhas))
-        f.write(";\n")
-    contagem = {}
+        for prefixo, lista in blocos:
+            f.write(_bloco(prefixo, lista))
+    for prefixo, lista in blocos:
+        contagem = {}
+        for x in lista:
+            contagem[x["tipo"]] = contagem.get(x["tipo"], 0) + 1
+        print(f"{prefixo}: {len(lista)} entradas →", os.path.relpath(destino))
+        for k, v in sorted(contagem.items()):
+            print(f"  {k}: {v}")
+
+
+def _bloco(prefixo_fonte, todos):
+    linhas = []
     for x in todos:
-        contagem[x["tipo"]] = contagem.get(x["tipo"], 0) + 1
-    print(f"{len(todos)} entradas →", os.path.relpath(destino))
-    for k, v in sorted(contagem.items()):
-        print(f"  {k}: {v}")
+        dados = {k: v for k, v in x.items() if k not in CAMPOS_TOPO and v is not None}
+        linhas.append(
+            f"({q(x['tipo'])}, {q(x['nome'])}, {q(json.dumps(dados, ensure_ascii=False))}::jsonb, "
+            f"{q(x.get('resumo') or '')}, {q(x.get('fonte'))})"
+        )
+    return (f"\ndelete from public.catalogo where mesa_id is null and fonte like '{prefixo_fonte}%';\n\n"
+            "insert into public.catalogo (tipo, nome, dados, resumo, fonte) values\n" + ",\n".join(linhas) + ";\n")
 
 
 def main():
@@ -60,6 +66,8 @@ def main():
              + amaldicoados.TODOS + origens.TODOS + classes.TODOS)
     escrever("0005_catalogo_livro.sql", "Livro de Regras de Ordem Paranormal", "Livro de Regras", livro)
     escrever("0006_catalogo_arquivos_secretos.sql", "Arquivos Secretos 1 a 9", "Arquivos Secretos", arquivos_secretos.TODOS)
+    escrever("0030_catalogo_completo.sql", "Arquivos Secretos (revisado) + Sobrevivendo ao Horror", "Arquivos Secretos", arquivos_secretos.TODOS,
+             [("Sobrevivendo ao Horror", sah.TODOS)])
 
 
 if __name__ == "__main__":

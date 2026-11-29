@@ -3,6 +3,7 @@
 --  Dados de regra + resumos escritos para este site (não é o texto dos livros).
 --  Gerado por supabase/catalogo/gerar_sql.py. Pode rodar de novo: substitui estas entradas.
 -- =====================================================================
+
 delete from public.catalogo where mesa_id is null and fonte like 'Livro de Regras%';
 
 insert into public.catalogo (tipo, nome, dados, resumo, fonte) values

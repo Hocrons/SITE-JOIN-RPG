@@ -63,11 +63,13 @@ export const TIPOS: Record<string, { rotulo: string; plural: string; secao: Seca
   uso_pericia: { rotulo: "Uso de perícia", plural: "Usos de perícia", secao: "habilidades" },
   origem: { rotulo: "Origem", plural: "Origens", secao: "habilidades" },
   classe: { rotulo: "Classe", plural: "Classes", secao: "habilidades" },
+  aliado: { rotulo: "Aliado", plural: "Aliados", secao: "habilidades" },
+  regalia: { rotulo: "Regalia de veículo", plural: "Regalias de veículo", secao: "inventario" },
 };
 
 export const FILTROS: { id: string; rotulo: string; tipos: string[] }[] = [
   { id: "armas", rotulo: "Armas", tipos: ["arma", "municao"] },
-  { id: "equip", rotulo: "Equipamento", tipos: ["protecao", "item", "modificacao"] },
+  { id: "equip", rotulo: "Equipamento", tipos: ["protecao", "item", "modificacao", "regalia"] },
   { id: "amald", rotulo: "Amaldiçoados", tipos: ["item_amaldicoado", "maldicao"] },
   { id: "melhorias", rotulo: "Modificações e maldições", tipos: ["modificacao", "maldicao"] },
   { id: "rituais", rotulo: "Rituais", tipos: ["ritual"] },
@@ -75,7 +77,21 @@ export const FILTROS: { id: string; rotulo: string; tipos: string[] }[] = [
   { id: "classe", rotulo: "Classes e trilhas", tipos: ["classe", "habilidade_classe", "poder_classe", "habilidade_trilha"] },
   { id: "gerais", rotulo: "Poderes gerais", tipos: ["poder_geral"] },
   { id: "origem", rotulo: "Origens e perícias", tipos: ["origem", "uso_pericia"] },
+  { id: "aliados", rotulo: "Aliados", tipos: ["aliado"] },
 ];
+
+export type GrupoFonte = "livro" | "as" | "sah" | "mesa" | "outra";
+
+/** Nome curto da origem de uma entrada ("Livro", "AS 3", "SaH", "Mesa") para o selo visual. */
+export function fonteCurta(fonte: string | null | undefined, daMesa = false): { sigla: string; grupo: GrupoFonte; titulo: string } {
+  const f = (fonte ?? "").trim();
+  if (daMesa || /^criado pela mesa/i.test(f)) return { sigla: "Mesa", grupo: "mesa", titulo: "Criado pela mesa" };
+  if (/^livro de regras/i.test(f)) return { sigla: "Livro", grupo: "livro", titulo: f };
+  const as = f.match(/^arquivos secretos\s*#?\s*(\d+)/i);
+  if (as) return { sigla: `AS ${Number(as[1])}`, grupo: "as", titulo: f };
+  if (/^sobrevivendo ao horror/i.test(f)) return { sigla: "SaH", grupo: "sah", titulo: f };
+  return { sigla: f.split(",")[0] || "—", grupo: "outra", titulo: f };
+}
 
 /** Linhas de detalhe para mostrar, conforme o tipo. */
 export function detalhes(e: Pick<EntradaCatalogo, "tipo" | "dados">): [string, string][] {
@@ -114,6 +130,9 @@ export function detalhes(e: Pick<EntradaCatalogo, "tipo" | "dados">): [string, s
     case "origem":
       lista.push(par("Perícias", d.pericias), par("Poder", typeof d.subtipo === "string" ? d.subtipo.replace("Poder: ", "") : null));
       break;
+    case "aliado":
+      lista.push(par("Bônus", d.bonus), par("Habilidade", d.habilidade), par("Grupo", d.subtipo));
+      break;
     case "maldicao":
       lista.push(par("Elemento", d.elemento), par("Aplica-se a", typeof d.subtipo === "string" ? d.subtipo.replace("Maldição para ", "") : null));
       break;
@@ -135,6 +154,7 @@ export function linhaCurta(e: Pick<EntradaCatalogo, "tipo" | "dados">): string {
   else if (e.tipo === "poder_paranormal" || e.tipo === "maldicao") partes.push(String(d.elemento ?? ""));
   else if (e.tipo === "origem") partes.push(String(d.pericias ?? ""));
   else if (e.tipo === "uso_pericia") partes.push(String(d.subtipo ?? ""));
+  else if (e.tipo === "aliado" || e.tipo === "regalia") partes.push(d.subtipo ? String(d.subtipo) : null);
   else if (e.tipo === "poder_geral") partes.push(d.prerequisitos ? `requer ${d.prerequisitos}` : null);
   else partes.push(d.categoria != null ? `cat. ${d.categoria}` : null, d.espacos != null ? `${d.espacos} esp.` : null);
   return partes.filter(Boolean).join(", ");

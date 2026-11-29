@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import { IconeArma } from "@/components/IconeArma";
 import {
-  CATEGORIAS_ARMA, FILTROS, TIPOS, categoriaDaArma, detalhes, linhaCurta, normalizar, useCatalogo, type CategoriaArma, type EntradaCatalogo, type Secao,
+  CATEGORIAS_ARMA, FILTROS, TIPOS, categoriaDaArma, detalhes, fonteCurta, linhaCurta, normalizar, useCatalogo, type CategoriaArma, type EntradaCatalogo, type Secao,
 } from "@/lib/catalogo";
 import { supabase } from "@/lib/supabase";
+import { SeloFonte } from "@/components/SeloFonte";
 
 interface Props {
   mesaId: string;
@@ -24,11 +25,23 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
   const [filtro, setFiltro] = useState<string | null>(filtroInicial ?? null);
   const [elemento, setElemento] = useState<string | null>(null);
   const [catArma, setCatArma] = useState<CategoriaArma | null>(null);
+  const [fonte, setFonte] = useState<string | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
   const [criando, setCriando] = useState(false);
   const [adicionados, setAdicionados] = useState<Set<string>>(new Set());
 
   const mostraElemento = filtro === "rituais" || filtro === "paranormal" || filtro === "amald";
+
+  // Fontes presentes no catálogo, na ordem: Livro, SaH, AS 1…9, Mesa.
+  const fontes = useMemo(() => {
+    const vistas = new Map<string, number>();
+    for (const e of todos) {
+      const f = fonteCurta(e.fonte, !!e.mesa_id);
+      const ordem = f.grupo === "livro" ? 0 : f.grupo === "sah" ? 1 : f.grupo === "as" ? 10 + Number(f.sigla.slice(3)) : f.grupo === "mesa" ? 99 : 50;
+      vistas.set(f.sigla, ordem);
+    }
+    return [...vistas.entries()].sort((a, b) => a[1] - b[1]).map(([s]) => s);
+  }, [todos]);
 
   const resultados = useMemo(() => {
     const tiposFiltro = filtro ? FILTROS.find((f) => f.id === filtro)?.tipos ?? [] : null;
@@ -37,13 +50,14 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
       .filter((e) => !tiposFiltro || tiposFiltro.includes(e.tipo))
       .filter((e) => !elemento || String(e.dados.elemento ?? "").includes(elemento))
       .filter((e) => !catArma || categoriaDaArma(e) === catArma)
+      .filter((e) => !fonte || fonteCurta(e.fonte, !!e.mesa_id).sigla === fonte)
       .filter((e) => {
         if (!termo) return true;
         const alvo = normalizar(`${e.nome} ${e.resumo} ${linhaCurta(e)}`);
         return termo.split(/\s+/).every((t) => alvo.includes(t));
       })
       .slice(0, 120);
-  }, [todos, busca, filtro, elemento, catArma]);
+  }, [todos, busca, filtro, elemento, catArma, fonte]);
 
   async function escolher(e: EntradaCatalogo) {
     await onEscolher(e, TIPOS[e.tipo]?.secao ?? "inventario");
@@ -78,6 +92,16 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
               </Chip>
             ))}
           </div>
+          {fontes.length > 1 && (
+            <div className="-mx-4 mt-1.5 flex items-center gap-1.5 overflow-x-auto px-4" role="group" aria-label="Filtrar por livro">
+              <span className="shrink-0 text-sm italic text-tinta-suave">De onde:</span>
+              {fontes.map((f) => (
+                <Chip key={f} ativo={fonte === f} onClick={() => setFonte(fonte === f ? null : f)} pequeno>
+                  {f === "Livro" ? "Livro de Regras" : f === "SaH" ? "Sobrevivendo ao Horror" : f}
+                </Chip>
+              ))}
+            </div>
+          )}
           {filtro === "armas" && (
             <div className="-mx-4 mt-1.5 flex gap-1.5 overflow-x-auto px-4">
               {CATEGORIAS_ARMA.filter((c) => c.id !== "improvisada").map((c) => (
@@ -118,7 +142,7 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
                         {categoriaDaArma(e) && <IconeArma categoria={categoriaDaArma(e)!} className="shrink-0 text-ouro-escuro" />}
                         {e.nome}
                       </span>
-                      {e.mesa_id && <span className="ml-1.5 text-xs italic text-ouro-escuro">da mesa</span>}
+                      <SeloFonte fonte={e.fonte} daMesa={!!e.mesa_id} className="ml-1.5" />
                       <span className="block truncate text-sm italic text-tinta-suave">
                         {TIPOS[e.tipo]?.rotulo ?? e.tipo}
                         {linhaCurta(e) ? `, ${linhaCurta(e)}` : ""}
