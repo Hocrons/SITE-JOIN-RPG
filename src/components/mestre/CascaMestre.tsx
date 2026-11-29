@@ -8,6 +8,7 @@ import { Conexao } from "@/components/Conexao";
 import type { StatusConexao } from "@/lib/aoVivo";
 import { JanelaBackup } from "@/components/mestre/JanelaBackup";
 import { JanelaResetar } from "@/components/mestre/JanelaResetar";
+import { useApp } from "@/lib/app";
 import { JanelaPins } from "@/components/mestre/JanelaPins";
 import { IconeGlossario, JanelaGlossario } from "@/components/Glossario";
 import { useCombateAtivo } from "@/lib/combate";
@@ -39,6 +40,7 @@ export function CascaMestre({ subtitulo, status, largo, children }: Props) {
   const router = useRouter();
   const rota = usePathname();
   const { carregando, membro, mesa, eMestre, sair } = useSessao();
+  const app = useApp();
   const { ativo: combate } = useCombateAtivo(mesa?.id);
   const [menu, setMenu] = useState(false);
   const [janela, setJanela] = useState<"" | "pins" | "backup" | "glossario" | "resetar">("");
@@ -119,6 +121,24 @@ export function CascaMestre({ subtitulo, status, largo, children }: Props) {
                 <button role="menuitem" onClick={() => { setJanela("pins"); setMenu(false); }} className="rounded-sm px-2.5 py-2 text-left hover:bg-ouro/10">
                   PINs de acesso
                 </button>
+                {app.celular && !app.instalado && (
+                  <button
+                    role="menuitem"
+                    onClick={async () => {
+                      setMenu(false);
+                      if (app.podeInstalarDireto) await app.instalar();
+                      else
+                        alert(
+                          app.ios
+                            ? "No Safari: Compartilhar (quadrado com seta) → Adicionar à Tela de Início."
+                            : "No menu ⋮ do navegador: Instalar app (ou Adicionar à tela inicial).",
+                        );
+                    }}
+                    className="rounded-sm px-2.5 py-2 text-left hover:bg-ouro/10"
+                  >
+                    Instalar o app <span className="text-xs italic text-nevoa/50">(celular)</span>
+                  </button>
+                )}
                 <button role="menuitem" onClick={() => { setJanela("resetar"); setMenu(false); }} className="rounded-sm px-2.5 py-2 text-left hover:bg-ouro/10">
                   Resetar fichas
                 </button>

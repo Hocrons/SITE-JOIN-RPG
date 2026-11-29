@@ -11,6 +11,8 @@ import { Quadro } from "@/components/quadro/Quadro";
 import { MesaJogador } from "@/components/tabuleiro/MesaJogador";
 import { LinhaDoTempo } from "@/components/linha/LinhaDoTempo";
 import { FichaCompleta } from "@/components/FichaCompleta";
+import { CartaoApp } from "@/components/CartaoApp";
+import { FaixaInstalar } from "@/components/FaixaInstalar";
 import { Inventario } from "@/components/Inventario";
 import { Notas } from "@/components/Notas";
 import { OrdemTurnos } from "@/components/OrdemTurnos";
@@ -76,12 +78,21 @@ export default function PaginaFicha() {
         </header>
 
         {/* fora da aba Ficha, os status ficam sempre à vista; tocar leva à ficha */}
+        <FaixaInstalar
+          onVer={() => {
+            setAba("ficha");
+            setTimeout(() => document.getElementById("no-celular")?.scrollIntoView({ behavior: "smooth" }), 150);
+          }}
+        />
         {eu && aba !== "ficha" && <TiraStatus p={eu} fichas={dados.fichas.linhas} onAbrir={() => setAba("ficha")} />}
 
         {aba === "ficha" &&
           (eu ? (
             <>
               <FichaCompleta personagem={eu} dados={dados} eMestre={false} />
+              <div id="no-celular" className="mt-7">
+                <CartaoApp mesaId={mesa.id} personagemId={membro.personagem_id} />
+              </div>
               {companheiros.length > 0 && (
                 <section className="mt-7" aria-label="Seus companheiros">
                   <h2 className="titulo mb-2 text-lg text-marinho">Seus companheiros</h2>

@@ -13,6 +13,7 @@ import {
 import { alerta, fichaAtiva, pct, varianteAtiva } from "@/lib/regras";
 import { useSessao } from "@/lib/sessao";
 import { supabase } from "@/lib/supabase";
+import { avisarVez } from "@/lib/app";
 import type { Personagem } from "@/lib/tipos";
 import { useMesa } from "@/lib/useMesa";
 
@@ -115,6 +116,7 @@ export default function Combate() {
     }
     combates.setLinhas((l) => l.map((c) => (c.id === ativo.id ? { ...c, vez_id: vivos[j].id, rodada } : c)));
     await db(supabase().from("combates").update({ vez_id: vivos[j].id, rodada }).eq("id", ativo.id));
+    if (vivos[j].personagem_id && mesa) avisarVez(mesa.id, vivos[j].personagem_id!, rodada);
   }
 
   // ---------- dano / cura ----------
@@ -271,6 +273,7 @@ export default function Combate() {
                     onVez={async () => {
                       combates.setLinhas((l) => l.map((c) => (c.id === ativo.id ? { ...c, vez_id: p.id } : c)));
                       await db(supabase().from("combates").update({ vez_id: p.id }).eq("id", ativo.id));
+                      if (p.personagem_id && mesa) avisarVez(mesa.id, p.personagem_id, ativo.rodada);
                     }}
                     onRemover={() => remover(p)}
                   />
