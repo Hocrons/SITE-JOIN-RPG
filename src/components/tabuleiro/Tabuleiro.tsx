@@ -64,6 +64,8 @@ interface Props {
   faixa?: React.ReactNode;
   /** Centraliza a vista neste ponto (px do mapa) sempre que `n` mudar. */
   foco?: { x: number; y: number; n: number } | null;
+  /** Região que o botão de enquadrar mostra (ex.: só a parte revelada da névoa). */
+  areaVisivel?: { x: number; y: number; w: number; h: number } | null;
   /** Jogador com névoa ligada: usa a versão do mapa com a névoa já pintada. */
   versaoJogador?: boolean;
   /** Clique/toque no mapa fora de qualquer token. */
@@ -80,7 +82,7 @@ const limitar = (k: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, k));
  * Tabuleiro em canvas (Konva). Unidades do mundo = pixels do mapa original.
  * Abre pelo mapa leve e, no computador, troca pelo otimizado quando ele chega.
  */
-export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh", camadas, extras, onClicarFundo, onVista, tokens, foco, ferramenta, nevoa, pings, reguas, onPing, faixa, versaoJogador = false }: Props) {
+export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh", camadas, extras, onClicarFundo, onVista, tokens, foco, ferramenta, nevoa, pings, reguas, onPing, faixa, versaoJogador = false, areaVisivel }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const [tam, setTam] = useState({ w: 0, h: 0 });
@@ -116,21 +118,26 @@ export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh",
     return () => ro.disconnect();
   }, [telaCheia]);
 
+  // com névoa, o jogador enquadra só a parte revelada (o resto é escuridão)
+  const ax = areaVisivel?.x ?? 0;
+  const ay = areaVisivel?.y ?? 0;
+  const aw = areaVisivel?.w ?? largura;
+  const ah = areaVisivel?.h ?? alturaMapa;
   const enquadrar = useCallback(() => {
-    if (!tam.w || !tam.h || !largura || !alturaMapa) return;
-    const k = limitar(Math.min(tam.w / largura, tam.h / alturaMapa) * 0.96);
-    setVista({ k, x: (tam.w - largura * k) / 2, y: (tam.h - alturaMapa * k) / 2 });
-  }, [tam.w, tam.h, largura, alturaMapa]);
+    if (!tam.w || !tam.h || !aw || !ah) return;
+    const k = limitar(Math.min(tam.w / aw, tam.h / ah) * 0.94);
+    setVista({ k, x: (tam.w - aw * k) / 2 - ax * k, y: (tam.h - ah * k) / 2 - ay * k });
+  }, [tam.w, tam.h, ax, ay, aw, ah]);
 
   // enquadra ao abrir uma cena (ou quando o mapa muda de tamanho)
   useEffect(() => {
-    const chave = `${cena.id}:${largura}x${alturaMapa}:${tam.w > 0}`;
+    const chave = `${cena.id}:${largura}x${alturaMapa}:${tam.w > 0}:${!!areaVisivel}`;
     if (!tam.w) return;
     if (enquadradoPara.current === chave && !reenquadrar.current) return;
     enquadradoPara.current = chave;
     reenquadrar.current = false;
     enquadrar();
-  }, [cena.id, largura, alturaMapa, tam.w, tam.h, enquadrar]);
+  }, [cena.id, largura, alturaMapa, tam.w, tam.h, enquadrar, areaVisivel]);
 
   // ao entrar/sair da tela cheia, reenquadra quando a caixa tiver o tamanho novo
   const reenquadrar = useRef(false);

@@ -89,6 +89,14 @@ function useAoVivoInterno<T extends Record<string, unknown>>(
           });
         },
       )
+      // Exclusões: o Supabase não aplica o filtro mesa_id nelas (com RLS, a linha apagada
+      // chega só com a chave primária), então o filtro acima as perde. Escuta sem filtro
+      // e remove só se a linha estiver aqui — chegam apenas ids, nada vaza.
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: tabela }, (payload: RealtimePostgresChangesPayload<T>) => {
+        const k = chaveRef.current;
+        const alvo = k(payload.old as Partial<T>);
+        setLinhas((atual) => (atual.some((l) => k(l) === alvo) ? atual.filter((l) => k(l) !== alvo) : atual));
+      })
       .subscribe((s) => {
         if (s === "SUBSCRIBED") {
           setStatus("ao vivo");

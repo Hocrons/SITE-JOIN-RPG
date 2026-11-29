@@ -83,10 +83,21 @@ export function Quadro({ mesaId, eMestre, altura = "70dvh" }: Props) {
     if (!el) return;
     const { width, height } = el.getBoundingClientRect();
     if (!q.cartoes.length) return setVista({ x: width / 2 - 100, y: height / 3, k: 0.9 });
-    const x0 = Math.min(...q.cartoes.map((c) => c.x)) - 40;
-    const y0 = Math.min(...q.cartoes.map((c) => c.y)) - 40;
-    const x1 = Math.max(...q.cartoes.map((c) => c.x + c.largura)) + 40;
-    const y1 = Math.max(...q.cartoes.map((c) => c.y + c.largura * 1.2)) + 40;
+    // usa o tamanho real de cada cartão na tela (fotos e notas têm alturas diferentes)
+    const r = el.getBoundingClientRect();
+    const caixas = [...el.querySelectorAll<HTMLElement>("[data-cartao]")].map((c) => {
+      const b = c.getBoundingClientRect();
+      const a = mundo({ x: b.left - r.left, y: b.top - r.top });
+      const z = mundo({ x: b.right - r.left, y: b.bottom - r.top });
+      return { x0: a.x, y0: a.y, x1: z.x, y1: z.y };
+    });
+    const lista = caixas.length
+      ? caixas
+      : q.cartoes.map((c) => ({ x0: c.x, y0: c.y, x1: c.x + c.largura, y1: c.y + c.largura * 1.2 }));
+    const x0 = Math.min(...lista.map((c) => c.x0)) - 40;
+    const y0 = Math.min(...lista.map((c) => c.y0)) - 40;
+    const x1 = Math.max(...lista.map((c) => c.x1)) + 40;
+    const y1 = Math.max(...lista.map((c) => c.y1)) + 40;
     const k = LIMITE(Math.min(width / (x1 - x0), height / (y1 - y0), 1.2));
     setVista({ k, x: (width - (x1 - x0) * k) / 2 - x0 * k, y: (height - (y1 - y0) * k) / 2 - y0 * k });
   }

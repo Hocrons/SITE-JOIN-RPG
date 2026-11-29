@@ -102,6 +102,7 @@ export function MesaJogador({
           </>
         }
         versaoJogador={nevoa.ativa}
+        areaVisivel={nevoa.ativa ? nevoa.areaRevelada : null}
         nevoa={nevoa.canvas && nevoa.ativa ? { canvas: nevoa.canvas, versao: nevoa.versao, opacidade: 1 } : null}
         tokens={{
           tokens: visiveis,

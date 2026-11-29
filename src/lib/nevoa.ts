@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Cena } from "./cenas";
 import { useUrlArquivo } from "./quadro";
 import { supabase } from "./supabase";
@@ -230,7 +230,26 @@ export function useNevoa(cena: Cena | null | undefined, eMestre: boolean) {
     [canvas, escala, cena?.nevoa_ativa, versao],
   );
 
-  return { canvas, versao, salvando, pintar, tudo, coberto, ativa: !!cena?.nevoa_ativa };
+  /** Retângulo (px do mapa) que contém tudo o que está revelado; null = nada revelado ou sem névoa. */
+  const areaRevelada = useMemo(() => {
+    if (!canvas || !cena?.nevoa_ativa || versao === 0) return null;
+    const { width: w, height: h } = canvas;
+    const d = canvas.getContext("2d")!.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y += 2)
+      for (let x = 0; x < w; x += 2)
+        if (d[(y * w + x) * 4 + 3] < 128) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+    if (x1 < 0) return null;
+    const m = 2; // folga
+    return { x: Math.max(0, x0 - m) / escala, y: Math.max(0, y0 - m) / escala, w: (x1 - x0 + 2 * m) / escala, h: (y1 - y0 + 2 * m) / escala };
+  }, [canvas, cena?.nevoa_ativa, versao, escala]);
+
+  return { canvas, versao, salvando, pintar, tudo, coberto, ativa: !!cena?.nevoa_ativa, areaRevelada };
 }
 
 export type DadosNevoa = ReturnType<typeof useNevoa>;

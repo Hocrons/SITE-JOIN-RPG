@@ -8,8 +8,12 @@ const PARTES = [
   { id: "status", nome: "Status", detalhe: "PV, SAN, PE e PD cheios (ficha de 99%), PV temporário zerado e fora da Âncora", padrao: true },
   { id: "condicoes", nome: "Condições", detalhe: "tira todas as condições", padrao: true },
   { id: "registro", nome: "Registro de alterações", detalhe: "apaga o histórico de dano, cura e mudanças (o “desfazer” deixa de ter o que desfazer)", padrao: true },
-  { id: "anotacoes", nome: "Anotações", detalhe: "apaga o bloco de notas da ficha", padrao: false },
-  { id: "rolagens", nome: "Rolagens", detalhe: "apaga as rolagens de dados desses personagens", padrao: false },
+  { id: "anotacoes", nome: "Bloco de notas", detalhe: "apaga o texto da aba Notas", padrao: false },
+  { id: "lore", nome: "Lore pessoal", detalhe: "apaga as entradas de “Minha lore”", padrao: false },
+  { id: "itens", nome: "Inventário, habilidades e rituais", detalhe: "tira tudo o que foi adicionado na aba Itens (armas, equipamentos, habilidades, rituais, melhorias)", padrao: false },
+  { id: "presets", nome: "Rolagens salvas", detalhe: "apaga ataques, habilidades e rituais salvos na aba Dados", padrao: false },
+  { id: "quadro", nome: "Notas no quadro", detalhe: "tira do quadro as notas que esses jogadores pregaram (os arquivos do mestre ficam)", padrao: false },
+  { id: "rolagens", nome: "Histórico de dados", detalhe: "apaga as rolagens feitas por esses personagens", padrao: false },
 ] as const;
 type Parte = (typeof PARTES)[number]["id"];
 
@@ -55,10 +59,14 @@ export function JanelaResetar({ mesaId, onFechar, onBackup }: { mesaId: string; 
       p_anotacoes: oque.has("anotacoes"),
       p_registro: oque.has("registro"),
       p_rolagens: oque.has("rolagens"),
+      p_itens: oque.has("itens"),
+      p_presets: oque.has("presets"),
+      p_lore: oque.has("lore"),
+      p_quadro: oque.has("quadro"),
     });
     setOcupado(false);
     if (error) {
-      alert(error.message.includes("resetar_fichas") ? "Rode a migração 0024 no Supabase para usar o reset." : error.message);
+      alert(error.message.includes("resetar_fichas") ? "Rode a migração 0025 no Supabase para usar o reset." : error.message);
       return;
     }
     setFeito(`Pronto: ${nomes.length} ficha${nomes.length === 1 ? "" : "s"} resetada${nomes.length === 1 ? "" : "s"}.`);
@@ -88,12 +96,20 @@ export function JanelaResetar({ mesaId, onFechar, onBackup }: { mesaId: string; 
             >
               Recarregar a página
             </button>
-            <p className="text-sm text-nevoa/55">Os jogadores veem os status na hora; anotações e rolagens atualizam quando eles voltarem à página.</p>
+            <p className="text-sm text-nevoa/55">Os jogadores veem as mudanças na hora. Se algo continuar aparecendo para eles, é só recarregarem a página.</p>
           </div>
         ) : (
           <>
             <section className="grid gap-2">
-              <h3 className="titulo text-ouro-claro">O que limpar</h3>
+              <div className="flex items-baseline justify-between">
+                <h3 className="titulo text-ouro-claro">O que limpar</h3>
+                <button
+                  onClick={() => setOque(oque.size === PARTES.length ? new Set(PARTES.filter((p) => p.padrao).map((p) => p.id)) : new Set(PARTES.map((p) => p.id)))}
+                  className="text-sm text-nevoa/60 underline underline-offset-2"
+                >
+                  {oque.size === PARTES.length ? "Só o básico" : "Recomeçar do zero (tudo)"}
+                </button>
+              </div>
               {PARTES.map((p) => (
                 <label key={p.id} className="flex items-start gap-2.5">
                   <input type="checkbox" className="mt-1 h-4 w-4 accent-[#b8912f]" checked={oque.has(p.id)} onChange={() => setOque(alternar(oque, p.id))} />
