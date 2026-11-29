@@ -6,6 +6,7 @@ import { colocarNoMapa, nomeGrupo, nomeVariante, type DadosBiblioteca, type Item
 import type { Cena } from "@/lib/cenas";
 import { corFaccao, FACCOES, type DadosTokens, type Faccao } from "@/lib/tokens";
 import type { Personagem } from "@/lib/tipos";
+import { CampoAltura } from "./CampoAltura";
 
 const CAMPO = "w-full rounded-sm border border-ouro/25 bg-noite px-2.5 py-1.5 text-nevoa placeholder:text-nevoa/40";
 const sem = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -252,6 +253,14 @@ function EditorItem({ item, bib, personagens, onFechar }: { item: ItemBiblioteca
             ))}
         </select>
       </div>
+      <CampoAltura
+        valor={item.altura_m}
+        onMudar={async (m) => {
+          // todas as variantes do mesmo personagem
+          for (const v of bib.itens.filter((x) => x.nome === item.nome && x.grupo === item.grupo)) await bib.salvar(v, { altura_m: m });
+        }}
+        ajuda="Vale para todas as variantes. Os tokens novos já entram com essa altura."
+      />
       <label className="flex items-center gap-2 text-nevoa/80">
         <input type="checkbox" className="h-4 w-4 accent-[#b8912f]" checked={item.visivel} onChange={(e) => bib.salvar(item, { visivel: e.target.checked })} />
         Entra visível para os jogadores

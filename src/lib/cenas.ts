@@ -25,6 +25,8 @@ export interface Cena {
   nevoa_ativa: boolean;
   /** Quadrados bloqueados ("coluna:linha"). */
   bloqueios?: string[];
+  /** Escala geral das figuras na cena (1 = normal). */
+  escala_figuras?: number;
   nevoa_caminho: string | null;
   mapa_jogador_caminho: string | null;
   mapa_jogador_leve_caminho: string | null;

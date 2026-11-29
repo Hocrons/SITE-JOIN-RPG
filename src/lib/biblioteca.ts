@@ -19,6 +19,7 @@ export interface ItemBiblioteca {
   visivel: boolean;
   nota: string;
   personagem_id: string | null;
+  altura_m?: number | null;
 }
 type L<T> = T & Record<string, unknown>;
 
@@ -239,6 +240,7 @@ export async function colocarNoMapa(item: ItemBiblioteca, cenaId: string, pos: {
     oculto: !item.visivel,
     personagem_id: item.personagem_id,
     biblioteca_id: item.id,
+    altura_m: item.altura_m ?? null,
     coluna: pos.c,
     linha: pos.l,
   });

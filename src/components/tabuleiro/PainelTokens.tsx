@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { nomeVariante, trocarVariante, type DadosBiblioteca } from "@/lib/biblioteca";
+import { CampoAltura } from "./CampoAltura";
 import type { Cena } from "@/lib/cenas";
 import { corFaccao, FACCOES, type DadosTokens, type Faccao, type Token } from "@/lib/tokens";
 import type { Personagem } from "@/lib/tipos";
@@ -303,6 +304,16 @@ function EditorToken({ t, dt, personagens, bib, onFechar }: { t: Token; dt: Dado
           }}
         />
       </div>
+      <CampoAltura
+        valor={t.altura_m}
+        onMudar={async (m) => {
+          // vale para todos os tokens desse personagem nesta cena e para a biblioteca
+          const irmaos = dt.tokens.filter((x) => x.id === t.id || (t.personagem_id && x.personagem_id === t.personagem_id) || (t.biblioteca_id && origem && variantes.some((v) => v.id === x.biblioteca_id)));
+          for (const x of irmaos) await dt.salvar(x, { altura_m: m });
+          if (bib) for (const v of variantes.length ? variantes : origem ? [origem] : []) await bib.salvar(v, { altura_m: m });
+        }}
+        ajuda="Ex.: 1,70. Use a mesma régua para todos e as figuras ficam proporcionais. Vazio = a figura se ajusta sozinha."
+      />
       {variantes.length > 1 && (
         <div className="grid gap-1">
           <span className="text-sm text-nevoa/70">Variante</span>

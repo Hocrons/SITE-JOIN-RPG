@@ -19,6 +19,8 @@ export interface Token {
   faccao: Faccao;
   oculto: boolean;
   biblioteca_id?: string | null;
+  /** Altura do personagem em metros (null = ajusta sozinho). */
+  altura_m?: number | null;
   criado_em: string;
   atualizado_em: string;
 }

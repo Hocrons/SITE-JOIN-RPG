@@ -119,6 +119,14 @@ export function PainelCena({
             />
           ))}
         </div>
+        <Regulador
+          rotulo="Tamanho das figuras (todas, nesta cena)"
+          valor={cena.escala_figuras ?? 1}
+          min={0.3}
+          max={3}
+          passo={0.05}
+          onMudar={(v) => g({ escala_figuras: v })}
+        />
         <label className="grid gap-0.5 text-sm text-nevoa/70">
           Metros por quadrado
           <input

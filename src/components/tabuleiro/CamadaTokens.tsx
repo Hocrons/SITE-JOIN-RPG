@@ -56,6 +56,7 @@ export function CamadaTokens(p: PropsCamadaTokens) {
             selecionado={p.selecionado === t.id}
             destacado={p.destacado === t.id}
             derrotado={!!p.derrotados?.has(t.id)}
+            escala={p.cena.escala_figuras ?? 1}
             bloqueado={p.bloqueado}
             onBloqueado={p.onBloqueado}
             onSelecionar={p.onSelecionar}
@@ -68,7 +69,11 @@ export function CamadaTokens(p: PropsCamadaTokens) {
   );
 }
 
+/** Altura (m) que corresponde ao tamanho padrão de uma figura de 1 quadrado. */
+export const ALTURA_PADRAO = 1.8;
+
 function NoToken({
+  escala = 1,
   derrotado,
   bloqueado,
   onBloqueado,
@@ -88,6 +93,7 @@ function NoToken({
   onMover,
   onArrastar,
 }: {
+  escala?: number;
   derrotado?: boolean;
   bloqueado?: (t: Token, coluna: number, linha: number) => boolean;
   onBloqueado?: (t: Token) => void;
@@ -147,11 +153,21 @@ function NoToken({
   let topo = 0;
   if (imagem) {
     const prop = imagem.height / imagem.width;
-    let w = lado * 0.96;
-    let h = w * prop;
-    if (h > lado * 2.1) {
-      h = lado * 2.1;
+    let w: number;
+    let h: number;
+    if (t.altura_m) {
+      // altura real: 1,80 m ≈ 1,9 quadrado (o padrão do mapa); a largura sai da imagem
+      h = s * 1.9 * (t.altura_m / ALTURA_PADRAO) * escala;
       w = h / prop;
+    } else {
+      w = lado * 0.96;
+      h = w * prop;
+      if (h > lado * 2.1) {
+        h = lado * 2.1;
+        w = h / prop;
+      }
+      w *= escala;
+      h *= escala;
     }
     topo = lado * 0.92 - h;
     figura = (
