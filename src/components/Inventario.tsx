@@ -1,8 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { IconeArma } from "./IconeArma";
 import { NavegadorCatalogo } from "./NavegadorCatalogo";
 import {
+  CATEGORIAS_ARMA,
+  categoriaDaArma,
+  type CategoriaArma,
   TIPOS, armaComMelhorias, avisoEncaixe, capacidadeCarga, categoriaFinal, detalhes, linhaCurta, useCatalogo, useItensPersonagem,
   type EntradaCatalogo, type ItemPersonagem, type Melhoria, type Secao,
 } from "@/lib/catalogo";
@@ -28,6 +32,7 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
   const { todos: catalogo } = useCatalogo(p.mesa_id);
   const [catalogoAberto, setCatalogoAberto] = useState<string | null | false>(false);
   const [aberto, setAberto] = useState<string | null>(null);
+  const [filtroArma, setFiltroArma] = useState<CategoriaArma | "armas" | null>(null);
   /** Item que vai receber a próxima modificação/maldição escolhida no catálogo. */
   const [alvo, setAlvo] = useState<string | null>(null);
   /** Modificação/maldição escolhida no catálogo geral, esperando o item. */
@@ -121,7 +126,13 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
   return (
     <div className="grid gap-5">
       {SECOES.map((s) => {
-        const lista = itens.linhas.filter((i) => i.secao === s.id);
+        const todosDaSecao = itens.linhas.filter((i) => i.secao === s.id);
+        const catDe = (i: ItemPersonagem) => categoriaDaArma(i.catalogo_id ? porId.get(i.catalogo_id) : undefined, i);
+        const catsPresentes = s.id === "inventario" ? CATEGORIAS_ARMA.filter((c) => todosDaSecao.some((i) => catDe(i) === c.id)) : [];
+        const lista =
+          s.id !== "inventario" || !filtroArma
+            ? todosDaSecao
+            : todosDaSecao.filter((i) => (filtroArma === "armas" ? !!catDe(i) : catDe(i) === filtroArma));
         return (
           <section key={s.id} className="folha px-4 pb-4 pt-3" aria-label={s.titulo}>
             <div className="mb-1 flex items-baseline justify-between gap-2">
@@ -133,6 +144,24 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
               )}
               {s.id === "rituais" && <span className="numeros text-sm text-tinta-suave">PE {p.pe_atual}</span>}
             </div>
+            {catsPresentes.length > 0 && (
+              <div className="-mx-1 mb-1.5 flex flex-wrap gap-1" role="radiogroup" aria-label="Filtrar armas">
+                {[{ id: null, nome: "Tudo" }, { id: "armas", nome: "Só armas" }, ...catsPresentes].map((c) => (
+                  <button
+                    key={c.id ?? "tudo"}
+                    role="radio"
+                    aria-checked={filtroArma === c.id}
+                    onClick={() => setFiltroArma(c.id as typeof filtroArma)}
+                    className={`flex items-center gap-1 rounded-sm border px-2 py-0.5 text-sm ${
+                      filtroArma === c.id ? "border-marinho bg-marinho text-pergaminho" : "border-ouro-escuro/40 text-tinta hover:bg-ouro-claro/30"
+                    }`}
+                  >
+                    {"icone" in c && <IconeArma categoria={c.id as CategoriaArma} tamanho={14} />}
+                    {c.nome}
+                  </button>
+                ))}
+              </div>
+            )}
             {s.id === "inventario" && usados > capacidade && (
               <p className="mb-1 text-sm italic text-pv">Sobrecarregado: acima da capacidade de carga.</p>
             )}
@@ -167,6 +196,7 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                           {corElemento(c?.dados.elemento) && (
                             <span className="losango" style={{ background: corElemento(c?.dados.elemento)! }} title={String(c?.dados.elemento)} aria-hidden />
                           )}
+                          {catDe(i) && <IconeArma categoria={catDe(i)!} className="shrink-0 text-ouro-escuro" />}
                           {i.nome}
                           {i.quantidade > 1 && <span className="numeros ml-1 text-tinta-suave">×{i.quantidade}</span>}
                         </span>

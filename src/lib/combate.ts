@@ -113,7 +113,16 @@ export function useVez(mesaId: string | null | undefined) {
   const { ativo } = useCombateAtivo(mesaId);
   const publico = useAoVivo<L<ParticipantePublico>>("participantes_publico", mesaId, { chave: (p) => String(p.id) });
   const vez = ativo?.vez_id ? (publico.linhas.find((p) => p.id === ativo.vez_id) ?? null) : null;
-  return { combate: ativo, vez };
+  const derrotados = ativo ? publico.linhas.filter((p) => p.combate_id === ativo.id && p.derrotado) : [];
+  return { combate: ativo, vez, derrotados };
+}
+
+/** Ids dos tokens dos participantes derrotados no combate ativo. */
+export function tokensDerrotados<T extends { id: string; personagem_id: string | null; nome: string }>(
+  derrotados: { personagem_id: string | null; nome: string }[],
+  tokens: T[],
+) {
+  return new Set(derrotados.map((d) => tokenDaVez(d, tokens)?.id).filter((x): x is string => !!x));
 }
 
 /** Acha o token de um participante: pela ficha ligada ou, sem ficha, pelo nome. */

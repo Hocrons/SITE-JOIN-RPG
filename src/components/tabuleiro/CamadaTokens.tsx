@@ -2,7 +2,7 @@
 
 import type Konva from "konva";
 import { useEffect, useRef, useState } from "react";
-import { Circle, Ellipse, Group, Image as KImage, Layer, Rect, Text } from "react-konva";
+import { Circle, Ellipse, Group, Image as KImage, Layer, Line, Rect, Text } from "react-konva";
 import type { Cena } from "@/lib/cenas";
 import { useUrlArquivo } from "@/lib/quadro";
 import { fichaAtiva } from "@/lib/regras";
@@ -20,6 +20,8 @@ export interface PropsCamadaTokens {
   podeMover: (t: Token) => boolean;
   selecionado?: string | null;
   destacado?: string | null;
+  /** Tokens de participantes derrotados no combate. */
+  derrotados?: Set<string>;
   onSelecionar?: (t: Token) => void;
   onMover: (t: Token, coluna: number, linha: number) => void;
   onArrastar?: (t: Token, x: number, y: number, fim?: boolean) => void;
@@ -50,6 +52,7 @@ export function CamadaTokens(p: PropsCamadaTokens) {
             movel={p.podeMover(t)}
             selecionado={p.selecionado === t.id}
             destacado={p.destacado === t.id}
+            derrotado={!!p.derrotados?.has(t.id)}
             onSelecionar={p.onSelecionar}
             onMover={p.onMover}
             onArrastar={p.onArrastar}
@@ -61,6 +64,7 @@ export function CamadaTokens(p: PropsCamadaTokens) {
 }
 
 function NoToken({
+  derrotado,
   t,
   s,
   gx,
@@ -77,6 +81,7 @@ function NoToken({
   onMover,
   onArrastar,
 }: {
+  derrotado?: boolean;
   t: Token;
   s: number;
   gx: number;
@@ -190,7 +195,8 @@ function NoToken({
   const barras = personagem && ficha && telaPx >= 18 ? montarBarras(personagem, ficha) : null;
   const comNome = telaPx >= 30 || selecionado || destacado;
   // plaqueta sob os pés: nome e, embaixo dele, as barras (a cabeça fica livre)
-  const larguraNome = medirTexto(t.nome, fonte);
+  const nomeExibido = derrotado ? `${t.nome} (derrotado)` : t.nome;
+  const larguraNome = medirTexto(nomeExibido, fonte);
   const larguraPlaca = Math.max(larguraNome + px(12), barras ? px(64) : 0);
   const alturaBarra = px(3.5);
   const alturaPlaca = fonte + px(6) + (barras ? barras.length * (alturaBarra + px(2)) + px(2) : 0);
@@ -200,7 +206,7 @@ function NoToken({
       ref={grupo}
       x={x}
       y={y}
-      opacity={t.oculto ? 0.55 : 1}
+      opacity={t.oculto ? 0.55 : derrotado ? 0.6 : 1}
       draggable={movel}
       onMouseEnter={(e) => movel && (e.target.getStage()!.container().style.cursor = "grab")}
       onMouseLeave={(e) => (e.target.getStage()!.container().style.cursor = "")}
@@ -248,6 +254,12 @@ function NoToken({
         strokeWidth={px(2)}
       />
       {figura}
+      {derrotado && (
+        <Group listening={false}>
+          <Line points={[lado * 0.2, lado * 0.7, lado * 0.8, lado * 0.98]} stroke="#e0414b" strokeWidth={px(4)} lineCap="round" />
+          <Line points={[lado * 0.8, lado * 0.7, lado * 0.2, lado * 0.98]} stroke="#e0414b" strokeWidth={px(4)} lineCap="round" />
+        </Group>
+      )}
       {t.oculto && <Rect width={lado} height={lado} stroke="#e8e2d4" strokeWidth={px(1.5)} dash={[px(3), px(3)]} listening={false} />}
 
       {comNome && (
@@ -261,7 +273,7 @@ function NoToken({
             stroke={cor}
             strokeWidth={px(1)}
           />
-          <Text x={-larguraNome / 2} y={px(3)} text={t.nome} fontSize={fonte} fontFamily={fonteDe("corpo")} fill="#f1e9d6" />
+          <Text x={-larguraNome / 2} y={px(3)} text={nomeExibido} fontSize={fonte} fontFamily={fonteDe("corpo")} fill="#f1e9d6" />
           {barras?.map((b, i) => {
             const w = larguraPlaca - px(10);
             return (

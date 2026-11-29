@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { IconeArma } from "@/components/IconeArma";
 import {
-  FILTROS, TIPOS, detalhes, linhaCurta, normalizar, useCatalogo, type EntradaCatalogo, type Secao,
+  CATEGORIAS_ARMA, FILTROS, TIPOS, categoriaDaArma, detalhes, linhaCurta, normalizar, useCatalogo, type CategoriaArma, type EntradaCatalogo, type Secao,
 } from "@/lib/catalogo";
 import { supabase } from "@/lib/supabase";
 
@@ -22,6 +23,7 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<string | null>(filtroInicial ?? null);
   const [elemento, setElemento] = useState<string | null>(null);
+  const [catArma, setCatArma] = useState<CategoriaArma | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
   const [criando, setCriando] = useState(false);
   const [adicionados, setAdicionados] = useState<Set<string>>(new Set());
@@ -34,13 +36,14 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
     return todos
       .filter((e) => !tiposFiltro || tiposFiltro.includes(e.tipo))
       .filter((e) => !elemento || String(e.dados.elemento ?? "").includes(elemento))
+      .filter((e) => !catArma || categoriaDaArma(e) === catArma)
       .filter((e) => {
         if (!termo) return true;
         const alvo = normalizar(`${e.nome} ${e.resumo} ${linhaCurta(e)}`);
         return termo.split(/\s+/).every((t) => alvo.includes(t));
       })
       .slice(0, 120);
-  }, [todos, busca, filtro, elemento]);
+  }, [todos, busca, filtro, elemento, catArma]);
 
   async function escolher(e: EntradaCatalogo) {
     await onEscolher(e, TIPOS[e.tipo]?.secao ?? "inventario");
@@ -70,11 +73,23 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
               Tudo
             </Chip>
             {FILTROS.map((f) => (
-              <Chip key={f.id} ativo={filtro === f.id} onClick={() => { setFiltro(f.id); setElemento(null); }}>
+              <Chip key={f.id} ativo={filtro === f.id} onClick={() => { setFiltro(f.id); setElemento(null); setCatArma(null); }}>
                 {f.rotulo}
               </Chip>
             ))}
           </div>
+          {filtro === "armas" && (
+            <div className="-mx-4 mt-1.5 flex gap-1.5 overflow-x-auto px-4">
+              {CATEGORIAS_ARMA.filter((c) => c.id !== "improvisada").map((c) => (
+                <Chip key={c.id} ativo={catArma === c.id} onClick={() => setCatArma(catArma === c.id ? null : c.id)} pequeno>
+                  <span className="flex items-center gap-1">
+                    <IconeArma categoria={c.id} tamanho={14} />
+                    {c.nome}
+                  </span>
+                </Chip>
+              ))}
+            </div>
+          )}
           {mostraElemento && (
             <div className="-mx-4 mt-1.5 flex gap-1.5 overflow-x-auto px-4">
               {ELEMENTOS.map((el) => (
@@ -99,7 +114,10 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
                 <li key={e.id} className="py-2">
                   <div className="flex items-start gap-2">
                     <button className="min-w-0 flex-1 text-left" onClick={() => setAberto(exp ? null : e.id)} aria-expanded={exp}>
-                      <span className="titulo text-marinho">{e.nome}</span>
+                      <span className="titulo inline-flex items-center gap-1.5 text-marinho">
+                        {categoriaDaArma(e) && <IconeArma categoria={categoriaDaArma(e)!} className="shrink-0 text-ouro-escuro" />}
+                        {e.nome}
+                      </span>
                       {e.mesa_id && <span className="ml-1.5 text-xs italic text-ouro-escuro">da mesa</span>}
                       <span className="block truncate text-sm italic text-tinta-suave">
                         {TIPOS[e.tipo]?.rotulo ?? e.tipo}

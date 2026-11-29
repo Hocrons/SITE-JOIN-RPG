@@ -371,3 +371,31 @@ export function avisoEncaixe(
   if (para.some((p) => eh.includes(p))) return null;
   return `${melhoria.nome} é para ${para.map((p) => NOME_ENCAIXE[p]).join(" e ")}; ${item.nome} não é.`;
 }
+
+// ------------------------------------------------------------------ categorias de arma (ícones e filtro)
+export type CategoriaArma = "cac" | "disparo" | "fogo" | "pesada" | "improvisada";
+export const CATEGORIAS_ARMA: { id: CategoriaArma; nome: string; icone: string }[] = [
+  { id: "cac", nome: "Corpo a corpo", icone: "M14.5 3.5l6 0 0 6-9 9-3-3zM8.5 15.5l-4 4M6 13l5 5M3 21l2-2" },
+  { id: "disparo", nome: "Disparo (arcos e bestas)", icone: "M5 3c7 2 13 8 16 16M5 3l16 16M5 3v5M5 3h5M14 14l6-1-1 6" },
+  { id: "fogo", nome: "Armas de fogo", icone: "M3 9h15l2-2h1v5h-6l-1 2h-3l-1 4H6l1-4H3z" },
+  { id: "pesada", nome: "Pesadas / industriais", icone: "M2 14h14v4H2zM16 15h4l2-2v-2h-6M5 14V10h7v4M8 10V7" },
+  { id: "improvisada", nome: "Improvisadas", icone: "M14 4a4 4 0 0 0-5 5L3 15l3 3 6-6a4 4 0 0 0 5-5l-2 2-2-1-1-2z" },
+];
+
+/** Em qual categoria a arma cai (pelo grupo do livro; sem catálogo ou "improvis" no nome = improvisada). */
+export function categoriaDaArma(
+  e: { tipo?: string | null; nome?: string; dados?: Record<string, unknown> } | undefined,
+  item?: { nome: string; nota?: string; tipo?: string | null },
+): CategoriaArma | null {
+  const tipo = e?.tipo ?? item?.tipo;
+  if (tipo !== "arma") return null;
+  const texto = `${e?.nome ?? ""} ${item?.nome ?? ""} ${item?.nota ?? ""}`;
+  if (/improvis/i.test(texto)) return "improvisada";
+  const g = String(e?.dados?.subtipo ?? "");
+  if (!e) return "improvisada";
+  if (/pesad/i.test(g)) return "pesada";
+  if (/fogo/i.test(g)) return "fogo";
+  if (/disparo/i.test(g)) return "disparo";
+  if (/corpo a corpo|arremess/i.test(g)) return "cac";
+  return null;
+}

@@ -12,7 +12,7 @@ import { useBiblioteca } from "@/lib/biblioteca";
 import { SeletorCenas } from "@/components/tabuleiro/SeletorCenas";
 import { BotaoMapa, FaixaVez, IconeRegua } from "@/components/tabuleiro/BotaoMapa";
 import { useFerramentaRegua } from "@/components/tabuleiro/regua";
-import { tokenDaVez, useVez } from "@/lib/combate";
+import { tokenDaVez, tokensDerrotados, useVez } from "@/lib/combate";
 import { useNevoa } from "@/lib/nevoa";
 import { corDe, useSinais } from "@/lib/sinais";
 import { useCenas } from "@/lib/cenas";
@@ -55,7 +55,7 @@ export default function MesaMestre() {
   // a ferramenta da névoa só vale com a aba da névoa aberta; a régua tem prioridade
   const pincel = useFerramentaNevoa(nevoa, cena, lado === "nevoa" ? estadoNevoa : null, raioNevoa);
   const ferramenta = regua.ferramenta ?? pincel;
-  const { combate, vez } = useVez(mesa?.id);
+  const { combate, vez, derrotados } = useVez(mesa?.id);
   const tokenVez = tokenDaVez(vez, dt.tokens);
   const [foco, setFoco] = useState<{ x: number; y: number; n: number } | null>(null);
 
@@ -156,6 +156,7 @@ export default function MesaMestre() {
                 podeMover: () => !alinhando && !ferramenta,
                 selecionado,
                 destacado: tokenVez?.id ?? null,
+                derrotados: tokensDerrotados(derrotados, dt.tokens),
                 onSelecionar: (t) => {
                   setSelecionado(t.id);
                   setLado("tokens");

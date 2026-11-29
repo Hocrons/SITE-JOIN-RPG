@@ -55,6 +55,8 @@ interface Props {
   ferramenta?: Ferramenta | null;
   /** Máscara de névoa (opaco = coberto), desenhada acima do mapa e abaixo dos tokens. */
   nevoa?: { canvas: HTMLCanvasElement; versao: number; opacidade: number } | null;
+  /** Áreas de alcance (quadrados a partir do token, diagonal conta 1). */
+  alcances?: { coluna: number; linha: number; tamanho: number; quadrados: number; cor: string; rotulo: string }[];
   /** Pings e réguas (de todos) para desenhar. */
   pings?: Ping[];
   reguas?: Regua[];
@@ -63,7 +65,7 @@ interface Props {
   /** Faixa por cima do mapa (ex.: de quem é a vez). */
   faixa?: React.ReactNode;
   /** Centraliza a vista neste ponto (px do mapa) sempre que `n` mudar. */
-  foco?: { x: number; y: number; n: number } | null;
+  foco?: { x: number; y: number; n: number; largura?: number } | null;
   /** Região que o botão de enquadrar mostra (ex.: só a parte revelada da névoa). */
   areaVisivel?: { x: number; y: number; w: number; h: number } | null;
   /** Jogador com névoa ligada: usa a versão do mapa com a névoa já pintada. */
@@ -82,7 +84,7 @@ const limitar = (k: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, k));
  * Tabuleiro em canvas (Konva). Unidades do mundo = pixels do mapa original.
  * Abre pelo mapa leve e, no computador, troca pelo otimizado quando ele chega.
  */
-export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh", camadas, extras, onClicarFundo, onVista, tokens, foco, ferramenta, nevoa, pings, reguas, onPing, faixa, versaoJogador = false, areaVisivel }: Props) {
+export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh", camadas, extras, onClicarFundo, onVista, tokens, foco, ferramenta, nevoa, pings, reguas, onPing, faixa, versaoJogador = false, areaVisivel, alcances }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const [tam, setTam] = useState({ w: 0, h: 0 });
@@ -103,7 +105,8 @@ export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh",
   useEffect(() => {
     if (!foco || !tam.w) return;
     setVista((v) => {
-      const k = Math.max(v.k, 0.6);
+      // com largura: aproxima ou afasta para caber essa área (ex.: o alcance)
+      const k = foco.largura ? limitar((Math.min(tam.w, tam.h) / foco.largura) * 0.9) : Math.max(v.k, 0.6);
       return { k, x: tam.w / 2 - foco.x * k, y: tam.h / 2 - foco.y * k };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -421,6 +424,25 @@ export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh",
             )}
             {tokens && <CamadaTokens {...tokens} cena={cena} k={vista.k} />}
             {camadas?.(vista)}
+            {!!alcances?.length && (
+              <Layer listening={false}>
+                {alcances.map((a, i) => {
+                  const s = cena.grade_tamanho;
+                  const x = cena.grade_x + (a.coluna - a.quadrados) * s;
+                  const y = cena.grade_y + (a.linha - a.quadrados) * s;
+                  const l = (a.tamanho + 2 * a.quadrados) * s;
+                  return (
+                    <Group key={i}>
+                      <Rect x={x} y={y} width={l} height={l} fill={a.cor + "2e"} stroke={a.cor} strokeWidth={3} strokeScaleEnabled={false} dash={[10, 6]} />
+                      <Label x={x} y={y - 26 / vista.k}>
+                        <Tag fill="rgba(13,12,16,0.9)" stroke={a.cor} strokeWidth={1 / vista.k} cornerRadius={3 / vista.k} />
+                        <Text text={a.rotulo} fontSize={13 / vista.k} padding={5 / vista.k} fill="#f1e9d6" />
+                      </Label>
+                    </Group>
+                  );
+                })}
+              </Layer>
+            )}
             {(!!pings?.length || !!reguas?.length) && (
               <Layer listening={false}>
                 {reguas?.map((r, i) => (

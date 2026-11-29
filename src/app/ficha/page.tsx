@@ -122,6 +122,8 @@ export default function PaginaFicha() {
             meuPersonagem={membro.personagem_id}
             personagens={dados.personagens.linhas}
             fichas={dados.fichas.linhas}
+            eu={eu ?? undefined}
+            dados={dados}
           />
         )}
 
