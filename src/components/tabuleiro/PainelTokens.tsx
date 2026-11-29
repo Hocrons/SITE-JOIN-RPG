@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { nomeVariante, trocarVariante, type DadosBiblioteca } from "@/lib/biblioteca";
+import { basePersonagem, rotuloVariante, trocarVariante, type DadosBiblioteca } from "@/lib/biblioteca";
 import { CampoAltura } from "./CampoAltura";
 import type { Cena } from "@/lib/cenas";
 import { corFaccao, FACCOES, type DadosTokens, type Faccao, type Token } from "@/lib/tokens";
@@ -236,7 +236,7 @@ function EditorToken({ t, dt, personagens, bib, onFechar }: { t: Token; dt: Dado
   const origem = bib?.itens.find((i) => i.id === t.biblioteca_id);
   const variantes = bib
     ? bib.itens.filter((i) =>
-        origem ? i.nome === origem.nome && i.grupo === origem.grupo : !!t.personagem_id && i.personagem_id === t.personagem_id,
+        origem ? basePersonagem(i) === basePersonagem(origem) : !!t.personagem_id && i.personagem_id === t.personagem_id,
       )
     : [];
   const [nome, setNome] = useState(t.nome);
@@ -323,7 +323,7 @@ function EditorToken({ t, dt, personagens, bib, onFechar }: { t: Token; dt: Dado
                 key={v.id}
                 onClick={() => trocarVariante(t, v, dt)}
                 aria-pressed={t.biblioteca_id === v.id}
-                title={nomeVariante(v.variante)}
+                title={rotuloVariante(v)}
                 className={`grid w-14 gap-0.5 rounded-sm border p-0.5 text-[0.7rem] ${t.biblioteca_id === v.id ? "border-ouro bg-ouro/15 text-nevoa" : "border-ouro/20 text-nevoa/60 hover:border-ouro/60"}`}
               >
                 {v.imagem_caminho && bib?.urls[v.imagem_caminho] ? (
@@ -332,7 +332,7 @@ function EditorToken({ t, dt, personagens, bib, onFechar }: { t: Token; dt: Dado
                 ) : (
                   <span className="h-14" />
                 )}
-                <span className="truncate">{nomeVariante(v.variante)}</span>
+                <span className="truncate">{rotuloVariante(v)}</span>
               </button>
             ))}
           </div>

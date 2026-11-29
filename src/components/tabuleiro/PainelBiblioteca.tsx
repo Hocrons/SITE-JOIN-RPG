@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { colocarNoMapa, nomeGrupo, nomeVariante, type DadosBiblioteca, type ItemBiblioteca } from "@/lib/biblioteca";
+import { basePersonagem, colocarNoMapa, nomeDoPersonagem, nomeGrupo, rotuloVariante, type DadosBiblioteca, type ItemBiblioteca } from "@/lib/biblioteca";
 import type { Cena } from "@/lib/cenas";
 import { corFaccao, FACCOES, type DadosTokens, type Faccao } from "@/lib/tokens";
 import type { Personagem } from "@/lib/tipos";
@@ -42,7 +42,7 @@ export function PainelBiblioteca({
     const m = new Map<string, Map<string, ItemBiblioteca[]>>();
     for (const i of filtrados) {
       const g = m.get(i.grupo) ?? new Map<string, ItemBiblioteca[]>();
-      g.set(i.nome, [...(g.get(i.nome) ?? []), i]);
+      g.set(basePersonagem(i), [...(g.get(basePersonagem(i)) ?? []), i]);
       m.set(i.grupo, g);
     }
     return [...m.entries()].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "pt-BR")));
@@ -141,10 +141,11 @@ export function PainelBiblioteca({
           {arvore.map(([g, pessoas]) => (
             <section key={g || "-"} className="grid gap-1.5">
               {grupo === null && <h3 className="titulo border-b border-ouro/15 pb-0.5 text-ouro-claro">{g || "Sem grupo"}</h3>}
-              {[...pessoas.entries()].map(([nome, variantes]) => {
+              {[...pessoas.entries()].map(([chaveBase, variantes]) => {
+                const nome = nomeDoPersonagem(variantes);
                 const pers = variantes.find((v) => v.personagem_id)?.personagem_id ?? null;
                 return (
-                  <div key={nome} className="rounded-sm border border-ouro/15 p-2">
+                  <div key={chaveBase} className="rounded-sm border border-ouro/15 p-2">
                     <div className="mb-1.5 flex items-center gap-2">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: corFaccao(variantes[0].faccao) }} aria-hidden />
                       <span className="min-w-0 flex-1 truncate text-nevoa" title={variantes[0].nota || undefined}>
@@ -163,10 +164,10 @@ export function PainelBiblioteca({
                           <button
                             onClick={async () => {
                               const t = await colocarNoMapa(v, cena.id, centro(), dt);
-                              if (t) setResultado(`${v.nome} (${nomeVariante(v.variante).toLowerCase()}) no mapa${v.visivel ? "" : ", escondido dos jogadores"}.`);
+                              if (t) setResultado(`${v.nome} (${rotuloVariante(v).toLowerCase()}) no mapa${v.visivel ? "" : ", escondido dos jogadores"}.`);
                             }}
-                            title={`Pôr ${v.nome} (${nomeVariante(v.variante)}) no mapa`}
-                            aria-label={`Pôr ${v.nome}, ${nomeVariante(v.variante)}, no mapa`}
+                            title={`Pôr ${v.nome} no mapa${v.nota ? ` · ${v.nota}` : ""}`}
+                            aria-label={`Pôr ${v.nome}, ${rotuloVariante(v)}, no mapa`}
                             className="relative grid h-24 place-items-center overflow-hidden rounded-sm border border-ouro/20 bg-[#1b1a20] hover:border-ouro"
                           >
                             {v.imagem_caminho && bib.urls[v.imagem_caminho] ? (
@@ -182,7 +183,7 @@ export function PainelBiblioteca({
                             )}
                           </button>
                           <button onClick={() => setEditando(editando === v.id ? null : v.id)} className="truncate text-left text-xs text-nevoa/60 hover:text-ouro-claro" title="Editar">
-                            {nomeVariante(v.variante)} ✎
+                            {rotuloVariante(v)} ✎
                           </button>
                         </div>
                       ))}
@@ -257,7 +258,7 @@ function EditorItem({ item, bib, personagens, onFechar }: { item: ItemBiblioteca
         valor={item.altura_m}
         onMudar={async (m) => {
           // todas as variantes do mesmo personagem
-          for (const v of bib.itens.filter((x) => x.nome === item.nome && x.grupo === item.grupo)) await bib.salvar(v, { altura_m: m });
+          for (const v of bib.itens.filter((x) => basePersonagem(x) === basePersonagem(item))) await bib.salvar(v, { altura_m: m });
         }}
         ajuda="Vale para todas as variantes. Os tokens novos já entram com essa altura."
       />
@@ -271,7 +272,7 @@ function EditorItem({ item, bib, personagens, onFechar }: { item: ItemBiblioteca
           Pronto
         </button>
         <button
-          onClick={() => confirm(`Tirar “${item.nome} (${nomeVariante(item.variante)})” da biblioteca? Os tokens já no mapa continuam.`) && bib.excluir(item)}
+          onClick={() => confirm(`Tirar “${item.nome} (${rotuloVariante(item)})” da biblioteca? Os tokens já no mapa continuam.`) && bib.excluir(item)}
           className="text-pv-vivo underline underline-offset-2"
         >
           Tirar da biblioteca

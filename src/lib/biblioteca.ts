@@ -35,6 +35,8 @@ const NOMES_GRUPO: Record<string, string> = {
   jogadores: "Jogadores",
   agentes: "Agentes",
   criaturas: "Criaturas",
+  cidade: "Cidade",
+  aliados: "Aliados",
   ameacas: "Ameaças",
 };
 export function nomeGrupo(slug: string) {
@@ -43,18 +45,46 @@ export function nomeGrupo(slug: string) {
   const k = s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[\s-]+/g, "_");
   return NOMES_GRUPO[k] ?? s.replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
+const ACENTOS: Record<string, string> = {
+  padrao: "Padrão", rebeliao: "Rebelião", imperio: "Império", mascara: "Máscara", cidada: "Cidadã",
+  caotica: "Caótica", pos: "Pós", copia: "Cópia", ferido: "Ferido", caido: "Caído", criatura: "Criatura",
+};
 export function nomeVariante(v: string) {
   const t = v.replace(/[_-]+/g, " ").trim();
   if (!t || t === "padrao" || t === "padrão") return "Padrão";
-  return t.charAt(0).toUpperCase() + t.slice(1);
+  const r = t
+    .split(" ")
+    .map((p) => ACENTOS[p.toLowerCase()]?.toLowerCase() ?? p)
+    .join(" ");
+  return r.charAt(0).toUpperCase() + r.slice(1);
 }
+/** Rótulo da variante: o que está entre parênteses no nome ("(máscara)") ou a variante do pacote. */
+export function rotuloVariante(i: { nome: string; variante: string }) {
+  const p = i.nome.match(/\(([^)]+)\)/)?.[1];
+  if (p) return p.charAt(0).toUpperCase() + p.slice(1);
+  return nomeVariante(i.variante);
+}
+/** Personagem a que a imagem pertence: o "id" do manifest (as variantes repetem o mesmo id). */
+export function basePersonagem(i: { chave: string }) {
+  return i.chave.split(":")[0];
+}
+/** Nome sem o parêntese da variante: "Rafael Orleans (rua)" → "Rafael Orleans". */
+export function nomeBase(nome: string) {
+  return nome.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim() || nome;
+}
+/** Nome para o grupo de variantes de um personagem. */
+export function nomeDoPersonagem(variantes: { nome: string; variante: string }[]) {
+  const nomes = variantes.map((v) => nomeBase(v.nome));
+  return nomes.sort((a, b) => a.length - b.length)[0] ?? "";
+}
+
 const sem = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
 /** Biblioteca de tokens do mestre, ao vivo, com as miniaturas assinadas em lote. */
 export function useBiblioteca(mesaId: string | null | undefined) {
   const itens = useAoVivo<L<ItemBiblioteca>>("biblioteca_tokens", mesaId, {
     chave: (i) => String(i.id),
-    ordenar: (a, b) => a.grupo.localeCompare(b.grupo, "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR") || ordemVariante(a.variante) - ordemVariante(b.variante) || a.variante.localeCompare(b.variante),
+    ordenar: (a, b) => a.grupo.localeCompare(b.grupo, "pt-BR") || basePersonagem(a).localeCompare(basePersonagem(b)) || ordemVariante(a.variante) - ordemVariante(b.variante) || a.variante.localeCompare(b.variante),
   });
   const [urls, setUrls] = useState<Record<string, string>>({});
   const caminhos = useMemo(() => itens.linhas.map((i) => i.imagem_caminho).filter((c): c is string => !!c), [itens.linhas]);
@@ -161,15 +191,19 @@ export function useBiblioteca(mesaId: string | null | undefined) {
       const m = JSON.parse(new TextDecoder().decode(arquivos[manifestNome])) as {
         tokens?: { id: string; nome: string; faccao?: string; variante?: string; arquivo: string; visivel_para_jogadores?: boolean; nota?: string }[];
       };
-      entradas = (m.tokens ?? []).map((t) => ({
-        chave: t.id,
+      const vistos = new Set<string>();
+      entradas = (m.tokens ?? [])
+        .map((t) => ({
+        chave: `${t.id}:${t.variante || "padrao"}`,
         nome: t.nome,
         grupo: nomeGrupo(t.faccao ?? ""),
         variante: t.variante || "padrao",
         visivel: t.visivel_para_jogadores ?? true,
         nota: t.nota ?? "",
         caminho: base + t.arquivo,
-      }));
+      }))
+        // linhas repetidas no manifest entram uma vez só
+        .filter((e) => (vistos.has(e.chave) ? false : (vistos.add(e.chave), true)));
       // imagens que estão no zip mas não no manifest também entram
       const listadas = new Set(entradas.map((e) => e.caminho));
       for (const n of nomes) if (ehImagem(n) && !listadas.has(n)) entradas.push(entradaPorCaminho(n.slice(base.length), n));
@@ -178,8 +212,18 @@ export function useBiblioteca(mesaId: string | null | undefined) {
     }
 
     const existentes = new Map(itens.linhas.map((i) => [i.chave, i as ItemBiblioteca]));
+    // importações antigas usavam só o id (as variantes se sobrescreviam): reaproveita pela variante
+    for (const e of entradas) {
+      if (existentes.has(e.chave)) continue;
+      const [id, variante] = e.chave.split(":");
+      const antigo = itens.linhas.find((i) => i.chave === id && i.variante === variante);
+      if (antigo) {
+        await supabase().from("biblioteca_tokens").update({ chave: e.chave }).eq("id", antigo.id);
+        existentes.set(e.chave, { ...(antigo as ItemBiblioteca), chave: e.chave });
+      }
+    }
     const porNome = (nome: string) => {
-      const n = sem(nome);
+      const n = sem(nomeBase(nome));
       return personagens.find((p) => sem(p.nome) === n) ?? personagens.find((p) => sem(p.nome).split(" ")[0] === n.split(" ")[0] && n.split(" ")[0].length > 3);
     };
     const erros: string[] = [];
@@ -204,6 +248,12 @@ export function useBiblioteca(mesaId: string | null | undefined) {
         erros.push(err instanceof Error ? err.message : String(err));
       }
     }
+    // variantes do mesmo personagem: se uma está ligada à ficha, liga as outras
+    const { data: tudo } = await supabase().from("biblioteca_tokens").select("id, chave, personagem_id").eq("mesa_id", mesaId);
+    const fichaPorBase = new Map<string, string>();
+    for (const i of tudo ?? []) if (i.personagem_id) fichaPorBase.set(basePersonagem(i), i.personagem_id);
+    const semFicha = (tudo ?? []).filter((i) => !i.personagem_id && fichaPorBase.has(basePersonagem(i)));
+    for (const i of semFicha) await supabase().from("biblioteca_tokens").update({ personagem_id: fichaPorBase.get(basePersonagem(i)) }).eq("id", i.id);
     await itens.recarregar();
     aoProgredir("");
     return { feitos, erros };
@@ -234,7 +284,7 @@ function ordemVariante(v: string) {
 export async function colocarNoMapa(item: ItemBiblioteca, cenaId: string, pos: { c: number; l: number }, dt: DadosTokens) {
   const t = await dt.criar({
     cena_id: cenaId,
-    nome: item.nome.split(" ")[0].length >= 3 ? item.nome.split(" ").slice(0, 2).join(" ") : item.nome,
+    nome: nomeBase(item.nome).slice(0, 60),
     faccao: item.faccao,
     tamanho: item.tamanho,
     oculto: !item.visivel,
