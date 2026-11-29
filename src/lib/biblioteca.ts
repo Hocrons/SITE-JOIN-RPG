@@ -128,7 +128,10 @@ export function useBiblioteca(mesaId: string | null | undefined) {
 
   /** Sobe uma imagem e grava (ou atualiza, pela chave) o item da biblioteca. */
   async function guardar(
-    dados: { chave: string; nome: string; grupo: string; variante: string; visivel?: boolean; nota?: string; faccao?: Faccao; personagem_id?: string | null },
+    dados: {
+      chave: string; nome: string; grupo: string; variante: string; visivel?: boolean; nota?: string; faccao?: Faccao; personagem_id?: string | null;
+      altura_m?: number; tamanho?: number; borda?: Faccao; ficha?: string;
+    },
     imagem: Blob,
     existentes: Map<string, ItemBiblioteca>,
   ) {
@@ -152,6 +155,11 @@ export function useBiblioteca(mesaId: string | null | undefined) {
       const patch = {
         nome: dados.nome, grupo: dados.grupo, variante: dados.variante, nota: dados.nota ?? antigo.nota, visivel: dados.visivel ?? antigo.visivel, imagem_caminho: caminho,
         ...(antigo.personagem_id || !dados.personagem_id ? {} : { personagem_id: dados.personagem_id }),
+        // o que o pacote disser explicitamente vale; o resto fica como você ajustou no site
+        ...(dados.altura_m != null ? { altura_m: dados.altura_m } : {}),
+        ...(dados.tamanho != null ? { tamanho: dados.tamanho } : {}),
+        ...(dados.borda ? { faccao: dados.borda } : {}),
+        ...(dados.ficha && dados.personagem_id ? { personagem_id: dados.personagem_id } : {}),
       };
       const { error } = await sb.from("biblioteca_tokens").update(patch).eq("id", antigo.id);
       if (error) throw new Error(error.message);
@@ -167,6 +175,8 @@ export function useBiblioteca(mesaId: string | null | undefined) {
         nota: dados.nota ?? "",
         faccao: dados.faccao ?? "neutro",
         personagem_id: dados.personagem_id ?? null,
+        altura_m: dados.altura_m ?? null,
+        tamanho: dados.tamanho ?? 1,
         imagem_caminho: caminho,
       });
       if (error) throw new Error(error.message);
@@ -188,17 +198,28 @@ export function useBiblioteca(mesaId: string | null | undefined) {
     const base = manifestNome ? manifestNome.slice(0, manifestNome.length - "manifest.json".length) : "";
     const ehImagem = (n: string) => /\.(png|webp|jpe?g)$/i.test(n);
 
-    type Entrada = { chave: string; nome: string; grupo: string; variante: string; visivel?: boolean; nota?: string; caminho: string };
+    type Entrada = {
+      chave: string; nome: string; grupo: string; variante: string; visivel?: boolean; nota?: string; caminho: string;
+      ficha?: string; altura_m?: number; borda?: Faccao; tamanho?: number;
+    };
     let entradas: Entrada[] = [];
     if (manifestNome) {
       const m = JSON.parse(new TextDecoder().decode(arquivos[manifestNome])) as {
-        tokens?: { id: string; nome: string; faccao?: string; variante?: string; arquivo: string; visivel_para_jogadores?: boolean; nota?: string }[];
+        tokens?: {
+          id: string; nome: string; faccao?: string; variante?: string; arquivo: string; visivel_para_jogadores?: boolean; nota?: string;
+          rotulo?: string; ficha?: string; altura_m?: number; borda?: Faccao; tamanho?: number;
+        }[];
       };
       const vistos = new Set<string>();
       entradas = (m.tokens ?? [])
         .map((t) => ({
         chave: `${t.id}:${t.variante || "padrao"}`,
-        nome: t.nome,
+        // "rotulo" vira o parêntese do nome, que é o que aparece embaixo da miniatura
+        nome: t.rotulo ? `${nomeBase(t.nome)} (${t.rotulo})` : t.nome,
+        ficha: t.ficha,
+        altura_m: typeof t.altura_m === "number" && t.altura_m >= 0.2 && t.altura_m <= 20 ? t.altura_m : undefined,
+        borda: (["agente", "aliado", "neutro", "inimigo", "paranormal"] as const).find((f) => f === t.borda),
+        tamanho: typeof t.tamanho === "number" && t.tamanho >= 1 && t.tamanho <= 8 ? Math.round(t.tamanho) : undefined,
         grupo: nomeGrupo(t.faccao ?? ""),
         variante: t.variante || "padrao",
         visivel: t.visivel_para_jogadores ?? true,
@@ -240,9 +261,9 @@ export function useBiblioteca(mesaId: string | null | undefined) {
       }
       const tipo = /\.webp$/i.test(e.caminho) ? "image/webp" : /\.jpe?g$/i.test(e.caminho) ? "image/jpeg" : "image/png";
       try {
-        const p = porNome(e.nome);
+        const p = porNome(e.ficha ?? e.nome);
         await guardar(
-          { ...e, faccao: p?.tipo === "pj" ? "agente" : undefined, personagem_id: p?.id ?? null },
+          { ...e, faccao: e.borda ?? (p?.tipo === "pj" ? "agente" : undefined), personagem_id: p?.id ?? null },
           new Blob([bytes as Uint8Array<ArrayBuffer>], { type: tipo }),
           existentes,
         );
