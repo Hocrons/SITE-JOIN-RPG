@@ -39,6 +39,7 @@ export default function PaginaFicha() {
   const router = useRouter();
   const { carregando, membro, mesa, eMestre, sair, userId } = useSessao();
   const [aba, setAba] = useState<Aba>("ficha");
+  const [qualQuadro, setQualQuadro] = useState<"mesa" | "meu">("mesa");
   const [investigacao, setInvestigacao] = useState<"codice" | "linha" | "quadro">("codice");
   const [notasModo, setNotasModo] = useState<"lore" | "bloco">("lore");
   const dados = useMesa(mesa?.id, false);
@@ -145,7 +146,33 @@ export default function PaginaFicha() {
             </div>
             {investigacao === "codice" && <CodiceJogador mesaId={mesa.id} />}
             {investigacao === "linha" && <LinhaDoTempo mesaId={mesa.id} eMestre={false} />}
-            {investigacao === "quadro" && <Quadro mesaId={mesa.id} eMestre={false} altura="calc(100dvh - 330px)" />}
+            {investigacao === "quadro" && (
+              <div className="grid gap-2">
+                <div className="flex gap-1.5" role="tablist" aria-label="Qual quadro">
+                  {(["mesa", "meu"] as const).map((q) => (
+                    <button
+                      key={q}
+                      role="tab"
+                      aria-selected={qualQuadro === q}
+                      onClick={() => setQualQuadro(q)}
+                      className={`rounded-sm border px-3 py-1 text-sm ${
+                        qualQuadro === q ? "border-ouro bg-ouro/90 text-marinho" : "border-ouro/30 text-nevoa/80 hover:bg-ouro/10"
+                      }`}
+                    >
+                      {q === "mesa" ? "Quadro da mesa" : "Meu quadro"}
+                    </button>
+                  ))}
+                  {qualQuadro === "meu" && <span className="self-center text-sm italic text-nevoa/55">só você e o mestre veem</span>}
+                </div>
+                <Quadro
+                  key={qualQuadro}
+                  mesaId={mesa.id}
+                  eMestre={false}
+                  pessoal={qualQuadro === "meu" ? membro.personagem_id : null}
+                  altura="calc(100dvh - 370px)"
+                />
+              </div>
+            )}
           </div>
         )}
 

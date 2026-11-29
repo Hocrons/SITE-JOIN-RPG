@@ -23,6 +23,8 @@ export interface Cena {
   grade_cor: string;
   metros_por_quadrado: number;
   nevoa_ativa: boolean;
+  /** Quadrados bloqueados ("coluna:linha"). */
+  bloqueios?: string[];
   nevoa_caminho: string | null;
   mapa_jogador_caminho: string | null;
   mapa_jogador_leve_caminho: string | null;

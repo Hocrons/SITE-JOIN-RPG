@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Circle, Group, Image as KImage, Label, Layer, Line, Rect, Shape, Stage, Tag, Text } from "react-konva";
 import type { Cena } from "@/lib/cenas";
 import { useUrlArquivo } from "@/lib/quadro";
-import { DURACAO_PING, quadradosEntre, type Ping, type Ponto, type Regua } from "@/lib/sinais";
+import { DURACAO_PING, DURACAO_SOM, quadradosEntre, type Ping, type Ponto, type Regua, type Som } from "@/lib/sinais";
 import { BotaoMapa } from "./BotaoMapa";
 import { CamadaTokens, type PropsCamadaTokens } from "./CamadaTokens";
 
@@ -55,10 +55,14 @@ interface Props {
   ferramenta?: Ferramenta | null;
   /** Máscara de névoa (opaco = coberto), desenhada acima do mapa e abaixo dos tokens. */
   nevoa?: { canvas: HTMLCanvasElement; versao: number; opacidade: number } | null;
+  /** Quadrados bloqueados para desenhar (só o mestre vê). */
+  bloqueios?: string[] | null;
   /** Áreas de alcance (quadrados a partir do token, diagonal conta 1). */
   alcances?: { coluna: number; linha: number; tamanho: number; quadrados: number; cor: string; rotulo: string }[];
   /** Pings e réguas (de todos) para desenhar. */
   pings?: Ping[];
+  /** Sons visuais (ondas com ícone e nome do som). */
+  sons?: Som[];
   reguas?: Regua[];
   /** Segurar parado sobre o mapa dispara um ping. */
   onPing?: (p: Ponto) => void;
@@ -84,7 +88,7 @@ const limitar = (k: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, k));
  * Tabuleiro em canvas (Konva). Unidades do mundo = pixels do mapa original.
  * Abre pelo mapa leve e, no computador, troca pelo otimizado quando ele chega.
  */
-export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh", camadas, extras, onClicarFundo, onVista, tokens, foco, ferramenta, nevoa, pings, reguas, onPing, faixa, versaoJogador = false, areaVisivel, alcances }: Props) {
+export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh", camadas, extras, onClicarFundo, onVista, tokens, foco, ferramenta, nevoa, pings, reguas, onPing, faixa, versaoJogador = false, areaVisivel, alcances, bloqueios, sons }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const [tam, setTam] = useState({ w: 0, h: 0 });
@@ -417,6 +421,36 @@ export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh",
                 />
               )}
             </Layer>
+            {!!bloqueios?.length && (
+              <Layer listening={false}>
+                <Shape
+                  perfectDrawEnabled={false}
+                  sceneFunc={(ctx) => {
+                    const s = cena.grade_tamanho;
+                    const c = ctx._context;
+                    c.save();
+                    c.fillStyle = "rgba(224,65,75,0.28)";
+                    c.strokeStyle = "rgba(224,65,75,0.85)";
+                    c.lineWidth = 1.5 / vista.k;
+                    for (const b of bloqueios) {
+                      const [col, lin] = b.split(":").map(Number);
+                      const x = cena.grade_x + col * s;
+                      const y = cena.grade_y + lin * s;
+                      c.fillRect(x, y, s, s);
+                      c.beginPath();
+                      c.moveTo(x, y + s);
+                      c.lineTo(x + s, y);
+                      c.moveTo(x, y + s / 2);
+                      c.lineTo(x + s / 2, y);
+                      c.moveTo(x + s / 2, y + s);
+                      c.lineTo(x + s, y + s / 2);
+                      c.stroke();
+                    }
+                    c.restore();
+                  }}
+                />
+              </Layer>
+            )}
             {nevoa && (
               <Layer ref={camadaNevoa} listening={false}>
                 <KImage image={nevoa.canvas} x={0} y={0} width={largura} height={alturaMapa} opacity={nevoa.opacidade} />
@@ -443,8 +477,9 @@ export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh",
                 })}
               </Layer>
             )}
-            {(!!pings?.length || !!reguas?.length) && (
+            {(!!pings?.length || !!reguas?.length || !!sons?.length) && (
               <Layer listening={false}>
+                {!!sons?.length && <Sons sons={sons} k={vista.k} s={cena.grade_tamanho} />}
                 {reguas?.map((r, i) => (
                   <DesenhoRegua key={i} r={r} k={vista.k} cena={cena} />
                 ))}
@@ -625,6 +660,44 @@ function Pings({ pings, k, s }: { pings: Ping[]; k: number; s: number }) {
             {t < 0.75 && (
               <Text text={p.nome} x={10 / k} y={-22 / k} fontSize={13 / k} fill="#f1e9d6" shadowColor="#000" shadowBlur={4 / k} opacity={1 - t / 0.75} />
             )}
+          </Group>
+        );
+      })}
+    </>
+  );
+}
+
+/** Som: ondas que se repetem em volta do ícone, com o nome do som; some no fim. */
+function Sons({ sons, k, s }: { sons: Som[]; k: number; s: number }) {
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    let id = 0;
+    const passo = () => {
+      setAgora(Date.now());
+      id = requestAnimationFrame(passo);
+    };
+    id = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const base = Math.max(s * 0.9, 26 / k);
+  return (
+    <>
+      {sons.map((p) => {
+        const dt = agora - p.em;
+        if (dt < 0 || dt > DURACAO_SOM) return null;
+        const fim = Math.min(1, Math.max(0, (DURACAO_SOM - dt) / 1200)); // some no último segundo
+        return (
+          <Group key={p.id} x={p.x} y={p.y} opacity={fim}>
+            {[0, 1, 2].map((i) => {
+              const u = ((dt / 1400 + i / 3) % 1 + 1) % 1;
+              return <Circle key={i} radius={base * (0.4 + u * 2.4)} stroke={p.cor} strokeWidth={3 / k} opacity={(1 - u) * 0.9} dash={[10 / k, 6 / k]} />;
+            })}
+            <Circle radius={17 / k} fill="rgba(13,12,16,0.85)" stroke={p.cor} strokeWidth={2 / k} />
+            <Text text={p.icone} fontSize={18 / k} x={-11 / k} y={-10 / k} width={22 / k} align="center" />
+            <Label y={22 / k} x={0}>
+              <Tag fill="rgba(13,12,16,0.9)" stroke={p.cor} strokeWidth={1 / k} cornerRadius={3 / k} pointerDirection="up" pointerWidth={8 / k} pointerHeight={5 / k} />
+              <Text text={p.texto} fontSize={14 / k} padding={5 / k} fill="#f1e9d6" />
+            </Label>
           </Group>
         );
       })}

@@ -12,6 +12,8 @@ interface Props {
   eMestre: boolean;
   /** Altura do quadro (CSS). */
   altura?: string;
+  /** Id do personagem dono do quadro pessoal (null = quadro da mesa). */
+  pessoal?: string | null;
 }
 
 type Selecao = { tipo: "cartao" | "ligacao"; id: string } | null;
@@ -27,8 +29,8 @@ const LIMITE = (k: number) => Math.min(2.5, Math.max(0.2, k));
  * Quadro de investigação: cartões (arquivos do mestre e notas de qualquer um) presos com alfinete
  * e ligados por fios. Todos mexem ao mesmo tempo.
  */
-export function Quadro({ mesaId, eMestre, altura = "70dvh" }: Props) {
-  const q = useQuadro(mesaId);
+export function Quadro({ mesaId, eMestre, altura = "70dvh", pessoal = null }: Props) {
+  const q = useQuadro(mesaId, pessoal);
   const vp = useRef<HTMLDivElement>(null);
   const [vista, setVista] = useState({ x: 40, y: 40, k: 0.8 });
   const vistaRef = useRef(vista);

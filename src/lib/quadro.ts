@@ -20,6 +20,7 @@ export interface ArquivoMesa {
 export interface Cartao {
   id: string;
   mesa_id: string;
+  personagem_id?: string | null;
   tipo: "arquivo" | "nota";
   arquivo_id: string | null;
   texto: string;
@@ -35,6 +36,7 @@ export interface Cartao {
 export interface Ligacao {
   id: string;
   mesa_id: string;
+  personagem_id?: string | null;
   origem_id: string;
   destino_id: string;
   rotulo: string;
@@ -56,14 +58,20 @@ export const COR = Object.fromEntries(CORES_NOTA.map((c) => [c.id, c]));
  * O quadro da mesa, ao vivo. Enquanto alguém arrasta um cartão, a posição vai por broadcast
  * (rápido, sem gravar); ao soltar, grava no banco.
  */
-export function useQuadro(mesaId: string | null | undefined) {
+/** `pessoal` = id do personagem dono do quadro pessoal; null = quadro da mesa. */
+export function useQuadro(mesaId: string | null | undefined, pessoal: string | null = null) {
   const porId = { chave: (x: Partial<{ id: string }>) => String(x.id) };
   const arquivos = useAoVivo<L<ArquivoMesa>>("arquivos_mesa", mesaId, {
     ...porId,
     ordenar: (a, b) => b.criado_em.localeCompare(a.criado_em),
   });
-  const cartoes = useAoVivo<L<Cartao>>("quadro_cartoes", mesaId, porId);
-  const ligacoes = useAoVivo<L<Ligacao>>("quadro_ligacoes", mesaId, porId);
+  const cartoesTodos = useAoVivo<L<Cartao>>("quadro_cartoes", mesaId, porId);
+  const ligacoesTodas = useAoVivo<L<Ligacao>>("quadro_ligacoes", mesaId, porId);
+  // só o quadro escolhido (o da mesa ou o pessoal)
+  const doQuadro = <T extends { personagem_id?: string | null }>(x: T) => (x.personagem_id ?? null) === pessoal;
+  const cartoes = { ...cartoesTodos, linhas: cartoesTodos.linhas.filter(doQuadro) };
+  const ligacoes = { ...ligacoesTodas, linhas: ligacoesTodas.linhas.filter(doQuadro) };
+  // (setLinhas continua apontando para a lista completa: as funções abaixo só mexem em ids)
 
   const recarregar = useRef<() => void>(() => {});
   recarregar.current = () => {
@@ -135,7 +143,7 @@ export function useQuadro(mesaId: string | null | undefined) {
   async function criarCartao(dados: Partial<Cartao>) {
     const { data, error } = await supabase()
       .from("quadro_cartoes")
-      .insert({ mesa_id: mesaId, tipo: "nota", ...dados })
+      .insert({ mesa_id: mesaId, tipo: "nota", ...dados, personagem_id: pessoal })
       .select()
       .single();
     if (error) {
@@ -171,7 +179,7 @@ export function useQuadro(mesaId: string | null | undefined) {
     if (ja) return;
     const { data, error } = await supabase()
       .from("quadro_ligacoes")
-      .insert({ mesa_id: mesaId, origem_id: origem, destino_id: destino })
+      .insert({ mesa_id: mesaId, origem_id: origem, destino_id: destino, personagem_id: pessoal })
       .select()
       .single();
     if (error) {

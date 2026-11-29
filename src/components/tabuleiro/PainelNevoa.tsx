@@ -163,3 +163,72 @@ export function PainelNevoa({
     </div>
   );
 }
+
+/**
+ * Pintar bloqueios (paredes, obstáculos) na grade: o primeiro quadrado decide se o
+ * arrasto marca ou desmarca. Salva ao soltar.
+ */
+export function useFerramentaBloqueio(cena: Cena | undefined, ativo: boolean, onSalvar: (lista: string[]) => void) {
+  const [local, setLocal] = useState<Set<string> | null>(null);
+  const modo = useRef<"marcar" | "tirar">("marcar");
+  const atual = useRef<Set<string> | null>(null);
+
+  const ferramenta = useMemo<Ferramenta | null>(() => {
+    if (!ativo || !cena) return null;
+    const s = cena.grade_tamanho;
+    const celula = (p: PontoMundo) => `${Math.floor((p.x - cena.grade_x) / s)}:${Math.floor((p.y - cena.grade_y) / s)}`;
+    const aplicar = (k: string) => {
+      const set = atual.current!;
+      if (modo.current === "marcar") set.add(k);
+      else set.delete(k);
+      setLocal(new Set(set));
+    };
+    return {
+      cursor: "cell",
+      inicio: (p) => {
+        const set = new Set(cena.bloqueios ?? []);
+        atual.current = set;
+        const k = celula(p);
+        modo.current = set.has(k) ? "tirar" : "marcar";
+        aplicar(k);
+      },
+      mover: (p, apertado) => {
+        if (apertado && atual.current) aplicar(celula(p));
+      },
+      fim: () => {
+        if (atual.current) onSalvar([...atual.current]);
+        atual.current = null;
+        setTimeout(() => setLocal(null), 400);
+      },
+    };
+  }, [ativo, cena, onSalvar]);
+
+  return { ferramenta, bloqueios: local ? [...local] : (cena?.bloqueios ?? []) };
+}
+
+/** Seção do painel: ligar a ferramenta de bloqueios e limpar. */
+export function SecaoBloqueios({ cena, ativo, onAtivo, onLimpar }: { cena: Cena; ativo: boolean; onAtivo: (a: boolean) => void; onLimpar: () => void }) {
+  const n = cena.bloqueios?.length ?? 0;
+  return (
+    <section className="grid gap-2 border-t border-ouro/15 pt-4">
+      <h3 className="titulo text-ouro-claro">Paredes e bloqueios</h3>
+      <p className="text-sm text-nevoa/55">
+        Marque os quadrados onde os jogadores não podem parar o token (paredes, móveis, abismo). Só você vê as marcas; você continua movendo tudo livre.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => onAtivo(!ativo)}
+          aria-pressed={ativo}
+          className={`rounded-sm px-3 py-1.5 text-sm ${ativo ? "bg-ouro/90 text-marinho" : "border border-ouro/35 text-ouro-claro hover:bg-ouro/10"}`}
+        >
+          {ativo ? "Marcando bloqueios (arraste no mapa)" : "Marcar bloqueios"}
+        </button>
+        {n > 0 && (
+          <button onClick={() => confirm(`Tirar os ${n} bloqueios desta cena?`) && onLimpar()} className="text-sm text-nevoa/60 underline underline-offset-2">
+            Limpar ({n})
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

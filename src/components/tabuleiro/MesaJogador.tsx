@@ -62,6 +62,11 @@ export function MesaJogador({
   const { combate, vez, derrotados } = useVez(mesaId);
   const [alcance, setAlcance] = useState<AlcanceEscolhido | null>(null);
   const [lateralAberta, setLateralAberta] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = (t: string) => {
+    setAviso(t);
+    setTimeout(() => setAviso((a) => (a === t ? null : a)), 2200);
+  };
   const tokenVez = tokenDaVez(vez, visiveis);
   const meu = dt.tokens.find((t) => meuPersonagem && t.personagem_id === meuPersonagem);
   if (!ativa) {
@@ -129,10 +134,15 @@ export function MesaJogador({
           foco={foco}
           ferramenta={regua.ferramenta}
           pings={sinais.pings}
+          sons={sinais.sons}
           reguas={regua.minha ? [...sinais.reguas, regua.minha] : sinais.reguas}
           onPing={sinais.pingar}
           faixa={
-            combate && vez ? (
+            aviso ? (
+              <p className="rounded-sm border border-pv-vivo/60 bg-noite/95 px-3 py-1.5 text-nevoa shadow-lg" role="status">
+                {aviso}
+              </p>
+            ) : combate && vez ? (
               <FaixaVez
                 rodada={combate.rodada}
                 nome={vez.nome}
@@ -175,6 +185,13 @@ export function MesaJogador({
             podeMover: (t) => !comRegua && !!meuPersonagem && t.personagem_id === meuPersonagem,
             destacado: tokenVez?.id ?? null,
             derrotados: derrotadosIds,
+          bloqueado: (t, c, l) => {
+            const b = ativa.bloqueios ?? [];
+            if (!b.length) return false;
+            for (let dx = 0; dx < t.tamanho; dx++) for (let dy = 0; dy < t.tamanho; dy++) if (b.includes(`${c + dx}:${l + dy}`)) return true;
+            return false;
+          },
+          onBloqueado: () => avisar("Não dá para parar aí: o caminho está bloqueado."),
             onMover: dt.mover,
             onArrastar: dt.transmitirArrasto,
           }}

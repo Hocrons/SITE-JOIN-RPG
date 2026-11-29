@@ -20,6 +20,9 @@ export interface PropsCamadaTokens {
   podeMover: (t: Token) => boolean;
   selecionado?: string | null;
   destacado?: string | null;
+  /** Quadrado bloqueado para este token? (o mestre passa undefined e move livre) */
+  bloqueado?: (t: Token, coluna: number, linha: number) => boolean;
+  onBloqueado?: (t: Token) => void;
   /** Tokens de participantes derrotados no combate. */
   derrotados?: Set<string>;
   onSelecionar?: (t: Token) => void;
@@ -53,6 +56,8 @@ export function CamadaTokens(p: PropsCamadaTokens) {
             selecionado={p.selecionado === t.id}
             destacado={p.destacado === t.id}
             derrotado={!!p.derrotados?.has(t.id)}
+            bloqueado={p.bloqueado}
+            onBloqueado={p.onBloqueado}
             onSelecionar={p.onSelecionar}
             onMover={p.onMover}
             onArrastar={p.onArrastar}
@@ -65,6 +70,8 @@ export function CamadaTokens(p: PropsCamadaTokens) {
 
 function NoToken({
   derrotado,
+  bloqueado,
+  onBloqueado,
   t,
   s,
   gx,
@@ -82,6 +89,8 @@ function NoToken({
   onArrastar,
 }: {
   derrotado?: boolean;
+  bloqueado?: (t: Token, coluna: number, linha: number) => boolean;
+  onBloqueado?: (t: Token) => void;
   t: Token;
   s: number;
   gx: number;
@@ -224,6 +233,14 @@ function NoToken({
       onDragEnd={(e) => {
         e.cancelBubble = true;
         const { c, l } = encaixar(e.target.x(), e.target.y());
+        if (bloqueado?.(t, c, l)) {
+          // volta para onde estava
+          e.target.position({ x: xBanco, y: yBanco });
+          onArrastar?.(t, xBanco, yBanco, true);
+          setArrastando(false);
+          onBloqueado?.(t);
+          return;
+        }
         const nx = gx + c * s;
         const ny = gy + l * s;
         e.target.position({ x: nx, y: ny });

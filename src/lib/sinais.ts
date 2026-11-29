@@ -21,6 +21,31 @@ export interface Regua {
 }
 
 export const DURACAO_PING = 1800;
+export const DURACAO_SOM = 7000;
+
+export interface Som extends Ponto {
+  id: string;
+  icone: string;
+  texto: string;
+  cor: string;
+  em: number;
+}
+
+export const SONS: { icone: string; texto: string; cor: string }[] = [
+  { icone: "👣", texto: "Passos", cor: "#b5ad9c" },
+  { icone: "💬", texto: "Sussurros", cor: "#a77bf0" },
+  { icone: "❗", texto: "Grito", cor: "#e0414b" },
+  { icone: "💥", texto: "Tiro", cor: "#e0a92e" },
+  { icone: "🔥", texto: "Explosão", cor: "#e07a41" },
+  { icone: "🚪", texto: "Porta rangendo", cor: "#b5ad9c" },
+  { icone: "🔨", texto: "Batidas", cor: "#b5ad9c" },
+  { icone: "🍷", texto: "Vidro quebrando", cor: "#41c6c0" },
+  { icone: "🐺", texto: "Rosnado", cor: "#e0414b" },
+  { icone: "😢", texto: "Choro", cor: "#4b9be5" },
+  { icone: "🔔", texto: "Sino", cor: "#e2c277" },
+  { icone: "🎵", texto: "Música", cor: "#5fb37c" },
+  { icone: "💧", texto: "Água", cor: "#4b9be5" },
+];
 const CORES = ["#5fb37c", "#4b9be5", "#e0a92e", "#c86bd8", "#e07a41", "#41c6c0"];
 /** Cor estável por pessoa (o mestre é sempre dourado). */
 export function corDe(chave: string | null | undefined, eMestre: boolean) {
@@ -37,6 +62,7 @@ export function corDe(chave: string | null | undefined, eMestre: boolean) {
 export function useSinais(mesaId: string | null | undefined, cenaId: string | null | undefined, eu: { id: string; nome: string; cor: string }) {
   const [pings, setPings] = useState<Ping[]>([]);
   const [reguas, setReguas] = useState<Record<string, Regua & { ate_ms: number }>>({});
+  const [sons, setSons] = useState<Som[]>([]);
   const canal = useRef<ReturnType<ReturnType<typeof supabase>["channel"]> | null>(null);
   const euRef = useRef(eu);
   euRef.current = eu;
@@ -47,6 +73,7 @@ export function useSinais(mesaId: string | null | undefined, cenaId: string | nu
     const c = sb
       .channel(`sinais-${mesaId}-${cenaId}`, { config: { broadcast: { self: false } } })
       .on("broadcast", { event: "ping" }, ({ payload }) => setPings((l) => [...l, { ...(payload as Ping), em: Date.now() }]))
+      .on("broadcast", { event: "som" }, ({ payload }) => setSons((l) => [...l, { ...(payload as Som), em: Date.now() }]))
       .on("broadcast", { event: "regua" }, ({ payload }) => {
         const p = payload as { quem: string; regua: Regua | null };
         setReguas((r) => {
@@ -63,22 +90,31 @@ export function useSinais(mesaId: string | null | undefined, cenaId: string | nu
       canal.current = null;
       setPings([]);
       setReguas({});
+      setSons([]);
     };
   }, [mesaId, cenaId]);
 
   // limpa pings velhos e réguas abandonadas
   useEffect(() => {
-    if (!pings.length && !Object.keys(reguas).length) return;
+    if (!pings.length && !Object.keys(reguas).length && !sons.length) return;
     const id = setInterval(() => {
       const agora = Date.now();
       setPings((l) => (l.some((p) => agora - p.em > DURACAO_PING) ? l.filter((p) => agora - p.em <= DURACAO_PING) : l));
+      setSons((l) => (l.some((p) => agora - p.em > DURACAO_SOM) ? l.filter((p) => agora - p.em <= DURACAO_SOM) : l));
       setReguas((r) => {
         const vivos = Object.entries(r).filter(([, v]) => v.ate_ms > agora);
         return vivos.length === Object.keys(r).length ? r : Object.fromEntries(vivos);
       });
     }, 500);
     return () => clearInterval(id);
-  }, [pings.length, reguas]);
+  }, [pings.length, reguas, sons.length]);
+
+  /** Som visual no mapa (para todos, inclusive através da névoa). */
+  const emitirSom = useCallback((p: Ponto, s: { icone: string; texto: string; cor: string }) => {
+    const som = { id: `som-${Date.now()}`, x: p.x, y: p.y, ...s, em: Date.now() };
+    setSons((l) => [...l, som]);
+    canal.current?.send({ type: "broadcast", event: "som", payload: som });
+  }, []);
 
   const pingar = useCallback((p: Ponto) => {
     const e = euRef.current;
@@ -97,7 +133,7 @@ export function useSinais(mesaId: string | null | undefined, cenaId: string | nu
     canal.current?.send({ type: "broadcast", event: "regua", payload: { quem: e.id, regua: r ? { ...r, cor: e.cor, nome: e.nome } : null } });
   }, []);
 
-  return { pings, reguas: Object.values(reguas), pingar, transmitirRegua };
+  return { pings, reguas: Object.values(reguas), sons, pingar, transmitirRegua, emitirSom };
 }
 
 /** Distância na grade, em quadrados (diagonal conta como 1). */
