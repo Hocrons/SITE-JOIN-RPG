@@ -1,5 +1,6 @@
 "use client";
 
+import { useSessao } from "@/lib/sessao";
 import { useMemo, useState } from "react";
 import { IconeArma } from "@/components/IconeArma";
 import {
@@ -7,13 +8,15 @@ import {
 } from "@/lib/catalogo";
 import { supabase } from "@/lib/supabase";
 import { SeloFonte } from "@/components/SeloFonte";
+import { AvisoLimite, type ResultadoAdicionar } from "@/components/AvisoLimite";
 
 interface Props {
   mesaId: string;
   userId: string | null;
   /** Filtro inicial (ex.: "rituais" quando aberto pela seção de rituais). */
   filtroInicial?: string | null;
-  onEscolher: (e: EntradaCatalogo, secao: Secao) => Promise<void> | void;
+  /** Só "ok: true" marca como adicionado; erro aparece embaixo da entrada. */
+  onEscolher: (e: EntradaCatalogo, secao: Secao, opcoes?: { forcar?: boolean }) => Promise<ResultadoAdicionar>;
   onFechar: () => void;
 }
 
@@ -28,7 +31,13 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
   const [fonte, setFonte] = useState<string | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
   const [criando, setCriando] = useState(false);
+  const [editando, setEditando] = useState<string | null>(null);
+  const { eMestre } = useSessao();
   const [adicionados, setAdicionados] = useState<Set<string>>(new Set());
+  const [salvando, setSalvando] = useState<string | null>(null);
+  /** Item recém-criado que não entrou na ficha (o aviso fica no rodapé, mesmo antes de ele aparecer na lista). */
+  const [criado, setCriado] = useState<{ e: EntradaCatalogo; r: Extract<ResultadoAdicionar, { ok: false }> } | null>(null);
+  const [problemas, setProblemas] = useState<Record<string, Extract<ResultadoAdicionar, { ok: false }>>>({});
 
   const mostraElemento = filtro === "rituais" || filtro === "paranormal" || filtro === "amald";
 
@@ -59,9 +68,26 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
       .slice(0, 120);
   }, [todos, busca, filtro, elemento, catArma, fonte]);
 
-  async function escolher(e: EntradaCatalogo) {
-    await onEscolher(e, TIPOS[e.tipo]?.secao ?? "inventario");
-    setAdicionados((s) => new Set(s).add(e.id));
+  async function escolher(e: EntradaCatalogo, forcar = false): Promise<ResultadoAdicionar> {
+    setSalvando(e.id);
+    setProblemas((p) => semChave(p, e.id));
+    let r: ResultadoAdicionar;
+    try {
+      r = await onEscolher(e, TIPOS[e.tipo]?.secao ?? "inventario", { forcar });
+    } catch (err) {
+      r = { ok: false, erro: err instanceof Error ? err.message : "Erro inesperado ao adicionar." };
+    }
+    setSalvando(null);
+    if (r.ok === true) setAdicionados((s) => new Set(s).add(e.id));
+    else if (r.ok === false) {
+      setAdicionados((s) => {
+        const n = new Set(s);
+        n.delete(e.id);
+        return n;
+      });
+      setProblemas((p) => ({ ...p, [e.id]: r as Extract<ResultadoAdicionar, { ok: false }> }));
+    }
+    return r;
   }
 
   return (
@@ -150,12 +176,32 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
                     </button>
                     <button
                       onClick={() => escolher(e)}
+                      disabled={salvando === e.id}
                       className={`shrink-0 rounded-sm px-3 py-1 text-sm ${adicionados.has(e.id) ? "text-emerald-700" : "border border-ouro-escuro/50 text-marinho hover:bg-ouro-claro/30"}`}
                     >
-                      {adicionados.has(e.id) ? "Adicionado ✓" : "Adicionar"}
+                      {salvando === e.id ? "Salvando…" : adicionados.has(e.id) ? "Adicionado ✓" : "Adicionar"}
                     </button>
                   </div>
-                  {exp && (
+                  {problemas[e.id] && (
+                    <AvisoLimite
+                      erro={problemas[e.id].erro}
+                      rotuloForcar={problemas[e.id].rotuloForcar}
+                      onForcar={problemas[e.id].podeForcar ? () => escolher(e, true) : undefined}
+                      onFechar={() => setProblemas((p) => semChave(p, e.id))}
+                    />
+                  )}
+                  {exp && editando === e.id && (
+                    <div className="mt-1.5 rounded-sm bg-pergaminho/60 p-2.5">
+                      <FormItemMesa
+                        mesaId={mesaId}
+                        userId={userId}
+                        inicial={e}
+                        onSalvo={() => setEditando(null)}
+                        onCancelar={() => setEditando(null)}
+                      />
+                    </div>
+                  )}
+                  {exp && editando !== e.id && (
                     <div className="mt-1.5 rounded-sm bg-pergaminho/60 p-2.5 text-[0.95rem]">
                       {e.resumo && <p>{e.resumo}</p>}
                       {e.descricao && <p className="mt-1.5 whitespace-pre-wrap">{e.descricao}</p>}
@@ -168,6 +214,11 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
                         ))}
                       </dl>
                       {e.fonte && <p className="mt-1.5 text-xs italic text-tinta-suave">{e.fonte}</p>}
+                      {e.mesa_id && (eMestre || e.criado_por === userId) && (
+                        <button onClick={() => setEditando(e.id)} className="mt-2 text-sm text-marinho underline underline-offset-2">
+                          Editar item da mesa
+                        </button>
+                      )}
                     </div>
                   )}
                 </li>
@@ -179,24 +230,54 @@ export function NavegadorCatalogo({ mesaId, userId, filtroInicial, onEscolher, o
 
         <footer className="border-t border-ouro-escuro/25 px-4 py-3">
           {criando ? (
-            <NovoItem
+            <FormItemMesa
               mesaId={mesaId}
               userId={userId}
-              onCriado={async (e) => {
+              onSalvo={async (e) => {
                 setCriando(false);
-                await escolher(e);
+                setFiltro(null);
+                setFonte(null);
+                setBusca(e.nome);
+                const r = await escolher(e);
+                setCriado(r.ok === false ? { e, r } : null);
               }}
               onCancelar={() => setCriando(false)}
             />
           ) : (
-            <button onClick={() => setCriando(true)} className="w-full rounded-sm border border-dashed border-ouro-escuro/60 py-2 text-marinho">
-              + Criar item ou habilidade da mesa
-            </button>
+            <>
+              {criado && (
+                <div className="mb-2">
+                  <p className="text-sm text-tinta-suave">“{criado.e.nome}” foi criado no catálogo da mesa, mas não entrou na ficha:</p>
+                  <AvisoLimite
+                    erro={criado.r.erro}
+                    rotuloForcar={criado.r.rotuloForcar}
+                    onForcar={
+                      criado.r.podeForcar
+                        ? async () => {
+                            const r = await escolher(criado.e, true);
+                            setCriado(r.ok === false ? { e: criado.e, r } : null);
+                          }
+                        : undefined
+                    }
+                    onFechar={() => setCriado(null)}
+                  />
+                </div>
+              )}
+              <button onClick={() => setCriando(true)} className="w-full rounded-sm border border-dashed border-ouro-escuro/60 py-2 text-marinho">
+                + Criar item ou habilidade da mesa
+              </button>
+            </>
           )}
         </footer>
       </div>
     </div>
   );
+}
+
+function semChave<T>(o: Record<string, T>, k: string) {
+  const n = { ...o };
+  delete n[k];
+  return n;
 }
 
 function Chip({ ativo, onClick, children, pequeno }: { ativo: boolean; onClick: () => void; children: React.ReactNode; pequeno?: boolean }) {
@@ -221,21 +302,31 @@ const TIPOS_CRIAVEIS = [
 const ITENS = ["item", "arma", "protecao", "item_amaldicoado"];
 const COM_ELEMENTO = ["ritual", "poder_paranormal", "item_amaldicoado", "maldicao"];
 
-function NovoItem({
-  mesaId, userId, onCriado, onCancelar,
-}: { mesaId: string; userId: string | null; onCriado: (e: EntradaCatalogo) => void; onCancelar: () => void }) {
-  const [tipo, setTipo] = useState("item");
-  const [nome, setNome] = useState("");
-  const [resumo, setResumo] = useState("");
-  const [descricao, setDescricao] = useState("");
-  const [categoria, setCategoria] = useState("");
-  const [espacos, setEspacos] = useState("");
-  const [dano, setDano] = useState("");
-  const [elemento, setElemento] = useState("");
-  const [defesa, setDefesa] = useState("");
-  const [desloc, setDesloc] = useState("");
-  const [paranormal, setParanormal] = useState(false);
+/** Criar (sem `inicial`) ou editar um item/habilidade do catálogo da mesa. */
+export function FormItemMesa({
+  mesaId, userId, inicial, onSalvo, onCancelar,
+}: {
+  mesaId: string;
+  userId: string | null;
+  inicial?: EntradaCatalogo;
+  onSalvo: (e: EntradaCatalogo) => void;
+  onCancelar: () => void;
+}) {
+  const d0 = (inicial?.dados ?? {}) as Record<string, unknown>;
+  const txt = (v: unknown) => (v == null ? "" : String(v).replace(".", ","));
+  const [tipo, setTipo] = useState(inicial?.tipo ?? "item");
+  const [nome, setNome] = useState(inicial?.nome ?? "");
+  const [resumo, setResumo] = useState(inicial?.resumo ?? "");
+  const [descricao, setDescricao] = useState(inicial?.descricao ?? "");
+  const [categoria, setCategoria] = useState(txt(d0.categoria));
+  const [espacos, setEspacos] = useState(txt(d0.espacos));
+  const [dano, setDano] = useState(txt(d0.dano));
+  const [elemento, setElemento] = useState(txt(d0.elemento));
+  const [defesa, setDefesa] = useState(txt(d0.defesa));
+  const [desloc, setDesloc] = useState(txt(d0.deslocamento));
+  const [paranormal, setParanormal] = useState(d0.paranormal === true);
   const [erro, setErro] = useState<string | null>(null);
+  const [salvandoForm, setSalvandoForm] = useState(false);
 
   const ehItem = ITENS.includes(tipo);
   const amaldicoado = tipo === "item_amaldicoado" || tipo === "maldicao";
@@ -247,7 +338,9 @@ function NovoItem({
     if (espacos && !Number.isFinite(num(espacos))) return setErro("Espaços precisa ser um número (ex.: 1 ou 0,5).");
     if (defesa && !Number.isFinite(num(defesa))) return setErro("Bônus de Defesa precisa ser um número (ex.: 5).");
     if (desloc && !Number.isFinite(num(desloc))) return setErro("Deslocamento precisa ser em metros (ex.: 3).");
-    const dados: Record<string, unknown> = {};
+    // na edição, campos que o formulário não mostra (margem, alcance…) continuam
+    const dados: Record<string, unknown> = { ...d0 };
+    for (const k of ["categoria", "espacos", "dano", "elemento", "defesa", "deslocamento", "paranormal"]) delete dados[k];
     if (categoria.trim()) dados.categoria = categoria.trim().toUpperCase();
     if (espacos) dados.espacos = num(espacos);
     if (tipo === "arma" && dano.trim()) dados.dano = dano.trim();
@@ -255,16 +348,18 @@ function NovoItem({
     if (ehItem && defesa) dados.defesa = num(defesa);
     if (ehItem && desloc) dados.deslocamento = num(desloc);
     if (ehItem && (paranormal || amaldicoado)) dados.paranormal = true;
-    const { data, error } = await supabase()
-      .from("catalogo")
-      .insert({
-        mesa_id: mesaId, tipo, nome: nome.trim(), resumo: resumo.trim(), descricao: descricao.trim(),
-        dados, criado_por: userId, fonte: "Criado pela mesa",
-      })
-      .select()
-      .single();
-    if (error) return setErro(error.message);
-    onCriado(data as EntradaCatalogo);
+    const campos = { tipo, nome: nome.trim(), resumo: resumo.trim(), descricao: descricao.trim(), dados };
+    setSalvandoForm(true);
+    const { data, error } = inicial
+      ? await supabase().from("catalogo").update(campos).eq("id", inicial.id).select().single()
+      : await supabase()
+          .from("catalogo")
+          .insert({ ...campos, mesa_id: mesaId, criado_por: userId, fonte: "Criado pela mesa" })
+          .select()
+          .single();
+    setSalvandoForm(false);
+    if (error || !data) return setErro(`Não foi possível salvar: ${error?.message ?? "sem resposta do banco."}`);
+    onSalvo(data as EntradaCatalogo);
   }
 
   return (
@@ -318,7 +413,9 @@ function NovoItem({
         <button type="button" onClick={onCancelar} className="px-3 text-tinta-suave underline">
           Cancelar
         </button>
-        <button className="botao-ouro px-4 py-1.5">Criar e adicionar</button>
+        <button className="botao-ouro px-4 py-1.5" disabled={salvandoForm}>
+          {salvandoForm ? "Salvando…" : inicial ? "Salvar alterações" : "Criar e adicionar"}
+        </button>
       </div>
     </form>
   );

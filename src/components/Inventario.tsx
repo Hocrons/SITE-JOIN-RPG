@@ -1,10 +1,12 @@
 "use client";
 
+import { AvisoLimite, type ResultadoAdicionar } from "@/components/AvisoLimite";
+import { useSessao } from "@/lib/sessao";
 import { IconeAlternativa } from "@/components/IconeAlternativa";
 import { useState } from "react";
 import { SeloFonte } from "@/components/SeloFonte";
 import { IconeArma } from "./IconeArma";
-import { NavegadorCatalogo } from "./NavegadorCatalogo";
+import { FormItemMesa, NavegadorCatalogo } from "./NavegadorCatalogo";
 import {
   CATEGORIAS_ARMA,
   categoriaDaArma,
@@ -68,16 +70,45 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
     const c = efeitos.categoria(i).final;
     return !!patente && c != null && c >= 1 && contagem.estouradas.includes(Math.min(4, c) - 1);
   };
+  const { eMestre } = useSessao();
+  const [editandoMesa, setEditandoMesa] = useState<EntradaCatalogo | null>(null);
+  const [problemaItem, setProblemaItem] = useState<{ id: string; erro: string; forcar?: () => void } | null>(null);
+  const [problemaMelhoria, setProblemaMelhoria] = useState<{ erro: string; forcar?: () => void } | null>(null);
+
+  /**
+   * O que impede acrescentar `quantidade` itens de categoria `cat` e `espacos` cada no inventário.
+   * `forcavel`: o mestre pode passar por cima (limite da patente ou da carga).
+   */
+  function limites(cat: number | null, espacos: number, quantidade = 1): string[] {
+    const motivos: string[] = [];
+    if (patente && cat != null && cat >= 1) {
+      const k = Math.min(4, cat) - 1;
+      const lim = patente.limites[k];
+      if (contagem.usados[k] + quantidade > lim) {
+        motivos.push(
+          lim === 0
+            ? `${patente.nome} não pode carregar itens de categoria ${romano(cat)}.`
+            : `Limite da categoria ${romano(cat)} atingido para ${patente.nome} (${contagem.usados[k]}/${lim}).`,
+        );
+      }
+    }
+    const esp = (espacos === 0.5 ? efeitos.carga.espacoMeio : espacos) * quantidade;
+    if (esp > 0 && usados + esp > capacidade) {
+      motivos.push(`Sem espaço na carga: ${fmtEsp(usados)}/${fmtEsp(capacidade)} espaços, e isto ocupa ${fmtEsp(esp)}.`);
+    }
+    return motivos;
+  }
+
   const armasDaFicha = doInventario.filter((i) => (i.catalogo_id ? porId.get(i.catalogo_id)?.tipo : i.tipo) === "arma" || i.tipo === "arma");
 
   const aceitaMelhoria = (i: ItemPersonagem) =>
     i.secao === "inventario" && ["arma", "municao", "protecao", "item", "item_amaldicoado"].includes(i.tipo ?? "");
 
-  async function aplicar(i: ItemPersonagem, e: EntradaCatalogo) {
+  async function aplicar(i: ItemPersonagem, e: EntradaCatalogo, opcoes: { forcar?: boolean; encaixe?: boolean } = {}): Promise<ResultadoAdicionar> {
     const atuais = i.melhorias ?? [];
-    if (atuais.some((m) => m.nome === e.nome)) return alert(`${i.nome} já tem ${e.nome}. Iguais não se acumulam.`);
+    if (atuais.some((m) => m.nome === e.nome)) return { ok: false, erro: `${i.nome} já tem ${e.nome}. Iguais não se acumulam.` };
     const aviso = avisoEncaixe(e, i, i.catalogo_id ? porId.get(i.catalogo_id) : undefined);
-    if (aviso && !confirm(`${aviso}\n\nAplicar mesmo assim?`)) return;
+    if (aviso && !opcoes.encaixe && !opcoes.forcar) return { ok: false, erro: aviso, podeForcar: true, rotuloForcar: "Aplicar mesmo assim", tipo: "encaixe" };
     const nova: Melhoria = {
       id: crypto.randomUUID(),
       catalogo_id: e.id,
@@ -86,8 +117,19 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
       efeito: e.resumo,
       elemento: (e.dados.elemento as string) ?? null,
     };
-    await mudar(i, { melhorias: [...atuais, nova] });
+    // a melhoria sobe a categoria do item: confere a patente com a categoria nova
+    if (i.secao === "inventario" && !opcoes.forcar) {
+      const antes = efeitos.categoria(i).final;
+      const depois = efeitos.categoria({ ...i, melhorias: [...atuais, nova] }).final;
+      if (depois != null && depois >= 1 && (antes == null || Math.min(4, depois) !== Math.min(4, Math.max(antes, 0)) || antes < 1)) {
+        const motivos = limites(depois, 0, Math.max(1, i.quantidade));
+        if (motivos.length) return { ok: false, erro: `Com ${e.nome}, ${i.nome} vira categoria ${romano(depois)}. ${motivos.join(" ")}`, podeForcar: eMestre };
+      }
+    }
+    const erro = await mudar(i, { melhorias: [...atuais, nova] });
+    if (erro) return { ok: false, erro };
     setAberto(i.id);
+    return { ok: true };
   }
 
   async function tirarMelhoria(i: ItemPersonagem, m: Melhoria) {
@@ -95,22 +137,18 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
     await mudar(i, { melhorias: (i.melhorias ?? []).filter((x) => x.id !== m.id) });
   }
 
-  async function adicionar(e: EntradaCatalogo, secao: Secao) {
+  async function adicionar(e: EntradaCatalogo, secao: Secao, opcoes: { forcar?: boolean } = {}): Promise<ResultadoAdicionar> {
     if (e.tipo === "modificacao" || e.tipo === "maldicao") {
       const item = alvo ? itens.linhas.find((x) => x.id === alvo) : undefined;
-      if (item) return aplicar(item, e);
-      return setSemItem(e);
+      if (item) return aplicar(item, e, opcoes);
+      setProblemaMelhoria(null);
+      setSemItem(e);
+      return { ok: "pendente" };
     }
     const d = e.dados as Record<string, unknown>;
-    const catNova = deRomano(d.categoria as string);
-    if (patente && secao === "inventario" && catNova != null && catNova >= 1) {
-      const k = Math.min(4, catNova) - 1;
-      if (contagem.usados[k] + 1 > patente.limites[k]) {
-        const ok = confirm(
-          `${e.nome} é categoria ${romano(catNova)}. Como ${patente.nome}, você pode ter ${patente.limites[k]} ${patente.limites[k] === 1 ? "item" : "itens"} dessa categoria e já tem ${contagem.usados[k]}.\n\nAdicionar mesmo assim? (vai ficar marcado acima do limite)`,
-        );
-        if (!ok) return;
-      }
+    if (secao === "inventario" && !opcoes.forcar) {
+      const motivos = limites(deRomano(d.categoria as string), Number(d.espacos) || 0);
+      if (motivos.length) return { ok: false, erro: motivos.join(" "), podeForcar: eMestre };
     }
     const ordem = itens.linhas.filter((i) => i.secao === secao).length;
     const { data, error } = await supabase()
@@ -122,25 +160,45 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
         tipo: e.tipo,
         nome: e.nome,
         resumo: e.resumo,
-        categoria: (d.categoria as string) ?? null,
-        espacos: (d.espacos as number) ?? null,
+        categoria: d.categoria != null ? String(d.categoria) : null,
+        espacos: d.espacos != null && Number.isFinite(Number(d.espacos)) ? Number(d.espacos) : null,
         ordem,
         // proteção nova já entra vestida (conta na Defesa)
         ...(e.tipo === "protecao" || (secao === "inventario" && d.defesa != null) ? { equipado: true } : {}),
       })
       .select()
       .single();
-    if (error) return alert(error.message);
+    if (error || !data) return { ok: false, erro: `Não foi possível salvar: ${error?.message ?? "o banco não devolveu o item."}` };
     itens.setLinhas((l) => (l.some((x) => x.id === data.id) ? l : [...l, data as ItemPersonagem & Record<string, unknown>]));
+    return { ok: true };
   }
 
-  async function mudar(i: ItemPersonagem, patch: Partial<ItemPersonagem>) {
+  /** Salva a mudança; devolve a mensagem de erro (ou null) e desfaz na tela se o banco recusar. */
+  async function mudar(i: ItemPersonagem, patch: Partial<ItemPersonagem>): Promise<string | null> {
     itens.setLinhas((l) => l.map((x) => (x.id === i.id ? { ...x, ...patch } : x)));
     const { error } = await supabase().from("personagem_itens").update(patch).eq("id", i.id);
     if (error) {
-      alert(error.message);
       itens.recarregar();
+      const msg = `Não foi possível salvar: ${error.message}`;
+      setProblemaItem({ id: i.id, erro: msg });
+      return msg;
     }
+    return null;
+  }
+
+  async function maisUm(i: ItemPersonagem) {
+    const tentar = async (forcar: boolean) => {
+      if (!forcar) {
+        const motivos = limites(efeitos.categoria(i).final, Number(i.espacos) || 0);
+        if (motivos.length) {
+          setProblemaItem({ id: i.id, erro: motivos.join(" "), forcar: eMestre ? () => tentar(true) : undefined });
+          return;
+        }
+      }
+      setProblemaItem(null);
+      await mudar(i, { quantidade: i.quantidade + 1 });
+    };
+    await tentar(false);
   }
 
   async function remover(i: ItemPersonagem) {
@@ -473,6 +531,9 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                             onBlur={(e) => e.target.value !== i.nota && mudar(i, { nota: e.target.value })}
                           />
                         </label>
+                        {problemaItem?.id === i.id && (
+                          <AvisoLimite erro={problemaItem.erro} onForcar={problemaItem.forcar} onFechar={() => setProblemaItem(null)} />
+                        )}
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                           {s.id === "inventario" && (
                             <span className="flex items-center overflow-hidden rounded-sm border border-ouro-escuro/40">
@@ -480,7 +541,7 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                                 −
                               </button>
                               <span className="numeros px-2">{i.quantidade}</span>
-                              <button className="px-2.5 py-1" onClick={() => mudar(i, { quantidade: i.quantidade + 1 })} aria-label="Mais um">
+                              <button className="px-2.5 py-1" onClick={() => maisUm(i)} aria-label="Mais um">
                                 +
                               </button>
                             </span>
@@ -488,6 +549,11 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                           {c?.tipo === "arma" && c.dados.dano ? (
                             <span className="text-tinta-suave">Pronta para rolar em Dados, na aba “Da ficha”.</span>
                           ) : null}
+                          {c?.mesa_id && (eMestre || c.criado_por === userId) && (
+                            <button onClick={() => setEditandoMesa(c)} className="px-2 py-1 text-marinho underline underline-offset-2">
+                              Editar item da mesa
+                            </button>
+                          )}
                           <button onClick={() => remover(i)} className="ml-auto px-2 py-1 text-pv underline underline-offset-2">
                             Tirar da ficha
                           </button>
@@ -522,6 +588,25 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
         />
       )}
 
+      {editandoMesa && (
+        <div role="dialog" aria-modal="true" aria-label={`Editar ${editandoMesa.nome}`} className="fixed inset-0 z-50 grid place-items-end bg-black/50 sm:place-items-center">
+          <div className="folha-solida max-h-[92dvh] w-full max-w-md overflow-y-auto p-4">
+            <h2 className="titulo text-lg text-marinho">Editar {editandoMesa.nome}</h2>
+            <p className="mb-2 text-sm text-tinta-suave">Vale para o catálogo da mesa e para todas as fichas que já têm este item.</p>
+            <FormItemMesa
+              mesaId={p.mesa_id}
+              userId={userId}
+              inicial={editandoMesa}
+              onSalvo={() => {
+                setEditandoMesa(null);
+                itens.recarregar();
+              }}
+              onCancelar={() => setEditandoMesa(null)}
+            />
+          </div>
+        </div>
+      )}
+
       {semItem && (
         <div role="dialog" aria-modal="true" aria-label={`Aplicar ${semItem.nome}`} className="fixed inset-0 z-50 grid place-items-end bg-black/50 sm:place-items-center">
           <div className="folha-solida w-full max-w-md p-4">
@@ -538,11 +623,22 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                 <li key={i.id} className={aviso ? "opacity-60" : ""}>
                   <button
                     className="w-full py-2 text-left"
-                    onClick={() => {
+                    onClick={async () => {
                       const e = semItem;
-                      setSemItem(null);
-                      setCatalogoAberto(false);
-                      aplicar(i, e);
+                      const tentar = async (op: { forcar?: boolean; encaixe?: boolean }): Promise<void> => {
+                        const r = await aplicar(i, e, op);
+                        if (r.ok === true) {
+                          setProblemaMelhoria(null);
+                          setSemItem(null);
+                          setCatalogoAberto(false);
+                        } else if (r.ok === false) {
+                          setProblemaMelhoria({
+                            erro: `${i.nome}: ${r.erro}`,
+                            forcar: r.podeForcar ? () => tentar(r.tipo === "encaixe" ? { ...op, encaixe: true } : { ...op, forcar: true }) : undefined,
+                          });
+                        }
+                      };
+                      await tentar({});
                     }}
                   >
                     <span className="titulo text-marinho">{i.nome}</span>
@@ -557,7 +653,10 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                 <li className="py-2 italic text-tinta-suave">Adicione primeiro uma arma, proteção ou acessório ao inventário.</li>
               )}
             </ul>
-            <button className="mt-2 text-tinta-suave underline underline-offset-2" onClick={() => setSemItem(null)}>
+            {problemaMelhoria && (
+              <AvisoLimite erro={problemaMelhoria.erro} onForcar={problemaMelhoria.forcar} onFechar={() => setProblemaMelhoria(null)} />
+            )}
+            <button className="mt-2 text-tinta-suave underline underline-offset-2" onClick={() => { setSemItem(null); setProblemaMelhoria(null); }}>
               Cancelar
             </button>
           </div>
@@ -566,6 +665,8 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
     </div>
   );
 }
+
+const fmtEsp = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
 function normal(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
