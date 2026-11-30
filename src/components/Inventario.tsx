@@ -1,5 +1,6 @@
 "use client";
 
+import { IconeAlternativa } from "@/components/IconeAlternativa";
 import { useState } from "react";
 import { SeloFonte } from "@/components/SeloFonte";
 import { IconeArma } from "./IconeArma";
@@ -14,6 +15,8 @@ import {
 import { supabase } from "@/lib/supabase";
 import { efeitosDaFicha, espacosDoItem, regraDe } from "@/lib/efeitos";
 import { contarCategorias, usePatenteMesa } from "@/lib/patentes";
+import { estadoDoItem, itensEmUso } from "@/lib/fichaAlternativa";
+import { useNomeMecanica, useTextoMestre } from "@/lib/mecanicas";
 import { varianteAtiva } from "@/lib/regras";
 import type { Personagem } from "@/lib/tipos";
 import type { DadosMesa } from "@/lib/useMesa";
@@ -47,7 +50,11 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
     ...(dados.detalhes.linhas.find((d) => d.personagem_id === p.id && d.variante === varianteAtiva(p))?.atributos ?? {}),
     FOR: forca,
   };
-  const efeitos = efeitosDaFicha(itens.linhas, porId, atributos);
+  const alternativa = !!p.ancora_ativa;
+  const mecanica = useNomeMecanica("ficha_alternativa");
+  const mestreMec = useTextoMestre("ficha_alternativa");
+  // na ficha alternativa, só o que vale nela entra nos efeitos e na carga
+  const efeitos = efeitosDaFicha(itensEmUso(itens.linhas, porId, alternativa), porId, atributos);
   const capacidade = efeitos.carga.capacidade;
   const usados = itens.linhas.filter((i) => i.secao === "inventario").reduce((s, i) => s + espacosDoItem(i, efeitos.carga.espacoMeio), 0);
 
@@ -118,6 +125,8 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
         categoria: (d.categoria as string) ?? null,
         espacos: (d.espacos as number) ?? null,
         ordem,
+        // proteção nova já entra vestida (conta na Defesa)
+        ...(e.tipo === "protecao" || (secao === "inventario" && d.defesa != null) ? { equipado: true } : {}),
       })
       .select()
       .single();
@@ -274,8 +283,11 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                         bonusArma ?? {},
                       )
                     : null;
+                const estado = estadoDoItem(i, c, alternativa);
+                const inativo = estado !== "normal";
+                const vestivel = s.id === "inventario" && (c?.tipo === "protecao" || i.tipo === "protecao" || c?.dados.defesa != null);
                 return (
-                  <li key={i.id} className="py-2">
+                  <li key={i.id} className={`py-2 ${inativo ? "opacity-55 grayscale" : ""}`}>
                     <div className="flex items-start gap-2">
                       <button className="min-w-0 flex-1 text-left" onClick={() => setAberto(exp ? null : i.id)} aria-expanded={exp}>
                         <span className="titulo flex items-center gap-1.5 text-marinho">
@@ -296,13 +308,29 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                             </span>
                           )}
                           {c && <SeloFonte fonte={c.fonte} daMesa={!!c.mesa_id} className="ml-0.5" />}
+                          {i.na_ficha_50 && s.id !== "inventario" && (
+                            <span className="shrink-0 rounded-sm border border-ardosia/50 px-1 text-[0.68rem] text-ardosia" title={mestreMec?.textos.opcao50 ?? mecanica.texto("opcao50")}>
+                              50%
+                            </span>
+                          )}
+                          {estado === "bloqueado" && (
+                            <span className="shrink-0 text-sm text-ardosia" title={mecanica.texto("bloqueado")}>
+                              🔒 bloqueado
+                            </span>
+                          )}
+                          {estado === "adormecido" && (
+                            <span className="shrink-0 text-sm italic text-ardosia" title={mecanica.texto("adormecido")}>
+                              adormecido
+                            </span>
+                          )}
+                          {vestivel && !i.equipado && <span className="shrink-0 text-sm italic text-tinta-suave">guardada</span>}
                         </span>
                         <span className="block truncate text-sm italic text-tinta-suave">
                           {TIPOS[i.tipo ?? ""]?.rotulo ?? "Item"}
                           {curta ? `, ${curta}` : ""}
                         </span>
                       </button>
-                      {s.id === "rituais" && c?.dados.custo_pe ? (
+                      {s.id === "rituais" && c?.dados.custo_pe && !inativo ? (
                         <button
                           onClick={() => conjurar(i, c)}
                           className="shrink-0 rounded-sm border border-ouro-escuro/50 px-2.5 py-1 text-sm text-marinho hover:bg-ouro-claro/30"
@@ -341,6 +369,23 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                     )}
                     {exp && (
                       <div className="mt-1.5 rounded-sm bg-pergaminho/60 p-2.5 text-[0.95rem]">
+                        {inativo && (
+                          <p className="mb-1.5 text-sm italic text-ardosia">
+                            <IconeAlternativa /> {mecanica.texto(estado === "bloqueado" ? "bloqueado" : "adormecido")}
+                          </p>
+                        )}
+                        {s.id !== "inventario" && (
+                          <label className="mb-1.5 flex items-center gap-2 text-sm">
+                            <input type="checkbox" className="!w-4" checked={!!i.na_ficha_50} onChange={(e) => mudar(i, { na_ficha_50: e.target.checked })} />
+                            {mestreMec?.textos.opcao50 ?? mecanica.texto("opcao50")}
+                          </label>
+                        )}
+                        {vestivel && (
+                          <label className="mb-1.5 flex items-center gap-2 text-sm">
+                            <input type="checkbox" className="!w-4" checked={!!i.equipado} onChange={(e) => mudar(i, { equipado: e.target.checked })} />
+                            Vestindo (conta na Defesa)
+                          </label>
+                        )}
                         {(c?.resumo || i.resumo) && <p>{c?.resumo || i.resumo}</p>}
                         {c?.descricao && <p className="mt-1.5 whitespace-pre-wrap">{c.descricao}</p>}
                         {aceitaMelhoria(i) && (

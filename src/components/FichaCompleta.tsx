@@ -1,14 +1,17 @@
 "use client";
 
+import { IconeAlternativa } from "@/components/IconeAlternativa";
 import { useState } from "react";
 import { BarraStatus } from "./BarraStatus";
 import { Condicoes } from "./Condicoes";
 import { EditorFicha } from "./EditorFicha";
 import { FotoPersonagem } from "./FotoPersonagem";
-import { condicoesDoPersonagem, deslocamentoComCondicoes, type EstadoCondicoes } from "@/lib/condicoes";
+import { condicoesDoPersonagem, type EstadoCondicoes } from "@/lib/condicoes";
+import { textoPartes, useEstatisticas } from "@/lib/estatisticas";
 import { ATRIBUTOS, NOME_ATRIBUTO, descricaoPersonagem, varianteAtiva } from "@/lib/regras";
 import type { CampoStatus, Ficha, Personagem } from "@/lib/tipos";
 import type { DadosMesa } from "@/lib/useMesa";
+import { useNomeMecanica, useTextoMestre } from "@/lib/mecanicas";
 
 export const CAMPOS_STATUS: {
   campo: CampoStatus; rotulo: string; nome: string; cor: string; corViva: string; max: keyof Ficha;
@@ -36,6 +39,8 @@ interface Props {
 /** A ficha inteira de um personagem, em pergaminho. Usada pelo jogador e pelo mestre. */
 export function FichaCompleta({ personagem: p, dados, eMestre }: Props) {
   const [editando, setEditando] = useState(false);
+  const mecanica = useNomeMecanica("ficha_alternativa");
+  const mestre = useTextoMestre("ficha_alternativa");
   const v = varianteAtiva(p);
   const minhasFichas = dados.fichas.linhas.filter((f) => f.personagem_id === p.id);
   const meusDetalhes = dados.detalhes.linhas.filter((d) => d.personagem_id === p.id);
@@ -43,12 +48,11 @@ export function FichaCompleta({ personagem: p, dados, eMestre }: Props) {
   const d = meusDetalhes.find((x) => x.variante === v);
   const pericias = [...(d?.pericias ?? [])].sort((a, b) => a.nome.localeCompare(b.nome));
   const cond = condicoesDoPersonagem(p, f);
-  const defesaFinal = d?.defesa != null && cond.defesa ? d.defesa - cond.defesa.penalidade : null;
-  const deslFinal = deslocamentoComCondicoes(d?.deslocamento, cond.deslocamento);
+  const est = useEstatisticas(p.mesa_id, dados.fichas.linhas, dados.detalhes.linhas).de(p);
 
   return (
     <>
-      <section className={`folha relative px-4 pb-5 pt-4 ${p.ancora_ativa ? "sob-ancora" : ""}`} aria-label={`Ficha de ${p.nome}`}>
+      <section className={`folha relative px-4 pb-5 pt-4 ${p.ancora_ativa ? "ficha-alternativa" : ""}`} aria-label={`Ficha de ${p.nome}`}>
         <span className="fita" aria-hidden />
         <div className="flex items-start gap-3">
           <FotoPersonagem
@@ -73,9 +77,11 @@ export function FichaCompleta({ personagem: p, dados, eMestre }: Props) {
           </div>
         </div>
 
-        <div className={`meandro my-3 ${p.ancora_ativa ? "meandro-ancora" : ""}`} aria-hidden />
+        <div className={`meandro my-3 ${p.ancora_ativa ? "meandro-alternativo" : ""}`} aria-hidden />
         {p.ancora_ativa && (
-          <p className="-mt-1 mb-3 italic text-ardosia">⚓ A Âncora está ativa: você está usando a ficha de 50%.</p>
+          <p className="-mt-1 mb-3 italic text-ardosia">
+            <IconeAlternativa /> {mestre ? `${mestre.nome} ativa (jogador vê “${mecanica.nome}”): ficha de 50% em uso.` : mecanica.texto("avisoFicha")}
+          </p>
         )}
 
         <div className="grid gap-5">
@@ -102,8 +108,9 @@ export function FichaCompleta({ personagem: p, dados, eMestre }: Props) {
           <div className="rounded-sm border border-ouro-escuro/30 px-3 py-2 text-center">
             <dt className="text-sm italic text-tinta-suave">Defesa</dt>
             <dd className="numeros text-3xl leading-tight text-marinho">
-              {defesaFinal != null ? <ValorAlterado base={d?.defesa ?? 0} final={defesaFinal} /> : (d?.defesa ?? "–")}
+              {!est ? "–" : est.defesa.penalidade ? <ValorAlterado base={est.defesa.base} final={est.defesa.total} /> : est.defesa.total}
             </dd>
+            {est && <dd className="text-xs text-tinta-suave">{textoPartes(est.defesa.partes)}</dd>}
             {cond.defesa && <dd className="text-xs text-sangue">–{cond.defesa.penalidade} ({cond.defesa.de.join(", ").toLowerCase()})</dd>}
             {cond.caido && <dd className="text-xs text-sangue">Caído: –5 contra corpo a corpo, +5 contra distância</dd>}
             {cond.falhaReflexos && <dd className="text-xs text-sangue">Falha automática em Reflexos</dd>}
@@ -112,8 +119,13 @@ export function FichaCompleta({ personagem: p, dados, eMestre }: Props) {
           <div className="rounded-sm border border-ouro-escuro/30 px-3 py-2 text-center">
             <dt className="text-sm italic text-tinta-suave">Deslocamento</dt>
             <dd className="numeros text-3xl leading-tight text-marinho">
-              {deslFinal ? <ValorAlterado base={d?.deslocamento ?? ""} final={deslFinal} /> : (d?.deslocamento || "–")}
+              {!est ? "–" : est.deslocamento.condicao ? <ValorAlterado base={`${est.deslocamento.base}m`} final={est.deslocamento.texto} /> : est.deslocamento.texto}
             </dd>
+            {est && (
+              <dd className="text-xs text-tinta-suave">
+                {est.deslocamento.quadrados} quadrados{est.deslocamento.partes.length > 1 ? ` · ${textoPartes(est.deslocamento.partes)}` : ""}
+              </dd>
+            )}
             {cond.deslocamento && (
               <dd className="text-xs text-sangue">
                 {cond.deslocamento.tipo === "zero" ? "Imóvel" : cond.deslocamento.tipo === "metade" ? "Pela metade" : "Rastejando"} ({cond.deslocamento.de.toLowerCase()})

@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { calcularEstatisticas, textoPartes, useEstatisticas } from "@/lib/estatisticas";
 import { ATRIBUTOS, NOME_ATRIBUTO } from "@/lib/regras";
 import type { Atributo, Ficha, FichaDetalhes, Pericia, Personagem, Variante } from "@/lib/tipos";
 import type { DadosMesa } from "@/lib/useMesa";
+import { useNomeMecanica, useTextoMestre } from "@/lib/mecanicas";
 
 interface Props {
   personagem: Personagem;
@@ -16,7 +18,7 @@ interface Props {
 
 type Rascunho = {
   ficha: Pick<Ficha, "nex" | "pv_max" | "san_max" | "pe_max" | "pd_max">;
-  det: Pick<FichaDetalhes, "defesa" | "deslocamento" | "atributos" | "pericias">;
+  det: Pick<FichaDetalhes, "atributos" | "pericias"> & { defesa_ajuste: number; deslocamento_ajuste: number };
 };
 
 function rascunhoDe(v: Variante, fichas: Ficha[], detalhes: FichaDetalhes[]): Rascunho {
@@ -31,8 +33,8 @@ function rascunhoDe(v: Variante, fichas: Ficha[], detalhes: FichaDetalhes[]): Ra
       pd_max: f?.pd_max ?? null,
     },
     det: {
-      defesa: d?.defesa ?? null,
-      deslocamento: d?.deslocamento ?? "",
+      defesa_ajuste: d?.defesa_ajuste ?? 0,
+      deslocamento_ajuste: Number(d?.deslocamento_ajuste ?? 0),
       atributos: { AGI: 0, FOR: 0, INT: 0, PRE: 0, VIG: 0, ...(d?.atributos ?? {}) },
       pericias: [...(d?.pericias ?? [])],
     },
@@ -63,6 +65,8 @@ function Numero({
 
 export function EditorFicha({ personagem, fichas, detalhes, eMestre, dados, onFechar }: Props) {
   const [aba, setAba] = useState<Variante>(personagem.ancora_ativa ? "50" : "99");
+  const mecanica = useNomeMecanica("ficha_alternativa");
+  const mestre = useTextoMestre("ficha_alternativa");
   const [id, setId] = useState({
     nome: personagem.nome,
     classe: personagem.classe ?? "",
@@ -79,6 +83,17 @@ export function EditorFicha({ personagem, fichas, detalhes, eMestre, dados, onFe
   const [erro, setErro] = useState<string | null>(null);
 
   const atual = r[aba];
+  const est = useEstatisticas(personagem.mesa_id, dados.fichas.linhas, dados.detalhes.linhas);
+  const calc = calcularEstatisticas({
+    personagem,
+    variante: aba,
+    detalhes: atual.det,
+    ficha: undefined,
+    itens: est.itens.filter((i) => i.personagem_id === personagem.id),
+    porId: est.porId,
+  });
+  const [textoAjusteDesl, setTextoAjusteDesl] = useState(String(atual.det.deslocamento_ajuste || ""));
+  useEffect(() => setTextoAjusteDesl(String(r[aba].det.deslocamento_ajuste || "")), [aba]); // eslint-disable-line react-hooks/exhaustive-deps
   const outra: Variante = aba === "99" ? "50" : "99";
 
   function mudarFicha(patch: Partial<Rascunho["ficha"]>) {
@@ -109,7 +124,6 @@ export function EditorFicha({ personagem, fichas, detalhes, eMestre, dados, onFe
         await dados.atualizarFicha(personagem.id, v, r[v].ficha);
         await dados.atualizarDetalhes(personagem.id, v, {
           ...r[v].det,
-          deslocamento: r[v].det.deslocamento || null,
           pericias: r[v].det.pericias.filter((p) => p.nome.trim()),
         });
       }
@@ -155,7 +169,7 @@ export function EditorFicha({ personagem, fichas, detalhes, eMestre, dados, onFe
                 <p className="titulo text-sm text-marinho">Só o mestre</p>
                 <label className="flex items-center gap-2">
                   <input type="checkbox" className="!w-4" checked={id.tem_marca} onChange={(e) => setId({ ...id, tem_marca: e.target.checked })} />
-                  Tem a Marca do Império
+                  {mestre?.textos.marca ?? "Marca"}
                 </label>
                 <label className="flex items-center gap-2">
                   <input
@@ -184,21 +198,36 @@ export function EditorFicha({ personagem, fichas, detalhes, eMestre, dados, onFe
             ))}
           </div>
           <p className="mt-1.5 text-sm italic text-tinta-suave">
-            {aba === "99" ? "Ficha normal." : "Ficha usada quando a Âncora está ativa."}
+            {aba === "99" ? "Ficha normal." : (mestre?.textos.abaEditor ?? mecanica.texto("abaEditor"))}
           </p>
 
           <section className="mt-3 grid grid-cols-3 gap-3">
             <Numero rotulo="NEX %" valor={atual.ficha.nex} onChange={(n) => mudarFicha({ nex: n ?? 0 })} />
-            <Numero rotulo="Defesa" valor={atual.det.defesa} vazio onChange={(n) => mudarDet({ defesa: n })} />
+            <Numero rotulo="Ajuste de Defesa" valor={atual.det.defesa_ajuste} onChange={(n) => mudarDet({ defesa_ajuste: n ?? 0 })} />
             <label className="grid gap-0.5 text-sm">
-              <span className="text-tinta-suave">Deslocamento</span>
+              <span className="text-tinta-suave">Ajuste desloc. (m)</span>
               <input
-                className="campo !py-1.5 text-lg"
-                value={atual.det.deslocamento ?? ""}
-                placeholder="9m"
-                onChange={(e) => mudarDet({ deslocamento: e.target.value })}
+                className="campo numeros !py-1.5 text-lg"
+                inputMode="decimal"
+                value={textoAjusteDesl}
+                placeholder="0"
+                onChange={(e) => {
+                  setTextoAjusteDesl(e.target.value);
+                  const n = Number(e.target.value.replace(",", "."));
+                  if (Number.isFinite(n)) mudarDet({ deslocamento_ajuste: n });
+                }}
               />
             </label>
+            {calc && (
+              <p className="col-span-3 -mt-1 rounded-sm bg-pergaminho/60 px-2.5 py-1.5 text-sm text-tinta-suave">
+                Defesa <b className="numeros text-marinho">{calc.defesa.base}</b> = {textoPartes(calc.defesa.partes)}
+                <br />
+                Deslocamento <b className="numeros text-marinho">{calc.deslocamento.texto}</b> ({calc.deslocamento.quadrados} quadrados)
+                {calc.deslocamento.partes.length > 1 ? ` = ${textoPartes(calc.deslocamento.partes)}` : ""}
+                <br />
+                <span className="italic">Use o ajuste para o que o site não calcula (itens de suplemento, bônus da mesa). Condições entram na ficha.</span>
+              </p>
+            )}
             <Numero rotulo="PV máximo" valor={atual.ficha.pv_max} onChange={(n) => mudarFicha({ pv_max: n ?? 0 })} />
             <Numero rotulo="SAN máxima" valor={atual.ficha.san_max} onChange={(n) => mudarFicha({ san_max: n ?? 0 })} />
             <Numero rotulo="PE máximo" valor={atual.ficha.pe_max} onChange={(n) => mudarFicha({ pe_max: n ?? 0 })} />

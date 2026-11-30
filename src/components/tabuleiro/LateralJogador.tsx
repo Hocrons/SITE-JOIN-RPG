@@ -1,14 +1,18 @@
 "use client";
 
+import { IconeAlternativa } from "@/components/IconeAlternativa";
 import { Condicoes } from "@/components/Condicoes";
 import { camposVisiveis } from "@/components/FichaCompleta";
 import { IconeArma } from "@/components/IconeArma";
 import { Rolador } from "@/components/Rolador";
 import { categoriaDaArma, useCatalogo, useItensPersonagem } from "@/lib/catalogo";
-import { condicoesDoPersonagem, deslocamentoComCondicoes } from "@/lib/condicoes";
+import { condicoesDoPersonagem } from "@/lib/condicoes";
+import { calcularEstatisticas } from "@/lib/estatisticas";
+import { itensEmUso } from "@/lib/fichaAlternativa";
 import { fichaAtiva, pct } from "@/lib/regras";
 import type { Ficha, Personagem } from "@/lib/tipos";
 import type { DadosMesa } from "@/lib/useMesa";
+import { useNomeMecanica } from "@/lib/mecanicas";
 
 export interface AlcanceEscolhido {
   id: string;
@@ -45,11 +49,12 @@ export function LateralJogador({
   const f = fichaAtiva(eu, dados.fichas.linhas as Ficha[]);
   const detalhes = dados.detalhes.linhas.find((d) => d.personagem_id === eu.id && d.variante === (eu.ancora_ativa ? "50" : "99"));
   const cond = condicoesDoPersonagem(eu, f);
+  const mecanica = useNomeMecanica("ficha_alternativa");
   const { todos: catalogo } = useCatalogo(mesaId);
   const itens = useItensPersonagem(mesaId, eu.id);
   const porId = new Map(catalogo.map((c) => [c.id, c]));
 
-  const acoes = itens.linhas
+  const acoes = itensEmUso(itens.linhas, porId, !!eu.ancora_ativa)
     .map((i) => {
       const c = i.catalogo_id ? porId.get(i.catalogo_id) : undefined;
       const cat = categoriaDaArma(c, i);
@@ -60,15 +65,30 @@ export function LateralJogador({
     })
     .filter((x): x is NonNullable<typeof x> => !!x);
 
-  const defesa = detalhes?.defesa != null ? detalhes.defesa - (cond.defesa?.penalidade ?? 0) : null;
-  const desl = deslocamentoComCondicoes(detalhes?.deslocamento, cond.deslocamento) ?? detalhes?.deslocamento;
+  const est = detalhes
+    ? calcularEstatisticas({
+        personagem: eu,
+        variante: eu.ancora_ativa ? "50" : "99",
+        detalhes,
+        ficha: f,
+        itens: itens.linhas,
+        porId,
+        comCondicoes: true,
+      })
+    : null;
+  const defesa = est?.defesa.total ?? null;
+  const desl = est ? `${est.deslocamento.texto} (${est.deslocamento.quadrados} q)` : null;
 
   return (
     <div className="grid gap-3">
       <section className="folha px-3 py-2.5" aria-label="Status">
         <div className="mb-1.5 flex items-baseline justify-between">
           <h2 className="titulo text-lg text-marinho">{eu.nome.split(" ")[0]}</h2>
-          {eu.ancora_ativa && <span className="carimbo !text-xs">Âncora</span>}
+          {eu.ancora_ativa && (
+            <span className="carimbo !text-xs" title={mecanica.texto("avisoFicha")}>
+              <IconeAlternativa /> {mecanica.nome}
+            </span>
+          )}
         </div>
         <div className="grid gap-1.5">
           {camposVisiveis(eu, f).map(({ campo, rotulo, corViva, max }) => {
@@ -134,7 +154,7 @@ export function LateralJogador({
         </section>
       )}
 
-      <Rolador mesaId={mesaId} personagemId={eu.id} atributos={detalhes?.atributos} pericias={detalhes?.pericias ?? []} eMestre={false} condicoes={cond} />
+      <Rolador mesaId={mesaId} personagemId={eu.id} atributos={detalhes?.atributos} pericias={detalhes?.pericias ?? []} eMestre={false} condicoes={cond} fichaAlternativa={eu.ancora_ativa} />
     </div>
   );
 }

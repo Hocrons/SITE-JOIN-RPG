@@ -37,6 +37,8 @@ export interface ItemPersonagem {
   melhorias?: Melhoria[];
   /** Habilidade que vale para um item escolhido (ex.: A Favorita → a arma). */
   alvo_id?: string | null;
+  /** Poder, habilidade ou ritual que também vale na ficha de 50%. */
+  na_ficha_50?: boolean | null;
 }
 
 export interface Melhoria {
@@ -142,7 +144,11 @@ export function detalhes(e: Pick<EntradaCatalogo, "tipo" | "dados">): [string, s
       lista.push(par("Elemento", d.elemento), par("Categoria", d.categoria), par("Espaços", d.espacos), par("Defesa", d.defesa ? `+${d.defesa}` : null),
         par("Grupo", d.subtipo));
   }
-  return lista.filter(Boolean) as [string, string][];
+  if (d.deslocamento != null && d.deslocamento !== "") lista.push(par("Deslocamento", `${Number(d.deslocamento) > 0 ? "+" : ""}${d.deslocamento}m`));
+  if (e.tipo !== "protecao" && d.defesa != null && d.defesa !== "") lista.push(par("Defesa", `+${d.defesa}`));
+  if ((d as Record<string, unknown>).paranormal === true) lista.push(par("Natureza", "Paranormal"));
+  const vistos = new Set<string>();
+  return (lista.filter(Boolean) as [string, string][]).filter(([r]) => (vistos.has(r) ? false : (vistos.add(r), true)));
 }
 
 /** Uma linha curta para a lista (ex.: "1d10 · crítico 19 · 2 espaços"). */

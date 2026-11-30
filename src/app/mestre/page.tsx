@@ -10,11 +10,12 @@ import { OrdemTurnos } from "@/components/OrdemTurnos";
 import { Rolador } from "@/components/Rolador";
 import { CascaMestre } from "@/components/mestre/CascaMestre";
 import { useCombateAtivo } from "@/lib/combate";
-import { alerta, descricaoPersonagem, fichaAtiva, pct, varianteAtiva } from "@/lib/regras";
+import { alerta, descricaoPersonagem, fichaAtiva, pct } from "@/lib/regras";
 import { useSessao } from "@/lib/sessao";
 import { supabase } from "@/lib/supabase";
 import type { Personagem } from "@/lib/tipos";
 import { useMesa } from "@/lib/useMesa";
+import { textoPartes, useEstatisticas, type Estatisticas } from "@/lib/estatisticas";
 
 const NOME_CAMPO: Record<string, string> = {
   pv_atual: "PV", pv_temp: "PV temporário", san_atual: "SAN", pe_atual: "PE", pd_atual: "PD",
@@ -57,8 +58,30 @@ function ConteudoEscudo({ mesaId, ancoraGlobal, dados }: { mesaId: string; ancor
   const sel = [...selecionados];
   const sobAncora = pjs.filter((p) => p.ancora_ativa);
 
-  const ancora = (ativa: boolean, ids: string[] | null, modo: "zona" | "marca" = "zona") =>
-    rpc("ancora_definir", { p_mesa: mesaId, p_ativa: ativa, p_personagens: ids, p_modo: modo });
+  const est = useEstatisticas(mesaId, dados.fichas.linhas, dados.detalhes.linhas);
+
+  /** A ficha de 50% está sem nada preenchido? */
+  const fichaVazia = (id: string) => {
+    const f = dados.fichas.linhas.find((x) => x.personagem_id === id && x.variante === "50");
+    const d = dados.detalhes.linhas.find((x) => x.personagem_id === id && x.variante === "50");
+    const semAtributos = !d || Object.values(d.atributos ?? {}).every((v) => !v);
+    return (!f || !f.pv_max) && semAtributos && !(d?.pericias?.length);
+  };
+
+  async function ancora(ativa: boolean, ids: string[] | null, modo: "zona" | "marca" = "zona") {
+    if (ativa) {
+      const alvos = (ids ?? pjs.map((p) => p.id)).filter((id) => !pjs.find((p) => p.id === id)?.ancora_ativa);
+      const vazios = alvos.filter(fichaVazia).map((id) => pjs.find((p) => p.id === id)?.nome ?? "?");
+      if (
+        vazios.length &&
+        !confirm(
+          `A ficha de 50% está vazia para: ${vazios.join(", ")}.\n\nCom a Âncora ligada, ${vazios.length > 1 ? "eles ficam" : "fica"} com PV, atributos e perícias zerados. Ligar mesmo assim?`,
+        )
+      )
+        return;
+    }
+    return rpc("ancora_definir", { p_mesa: mesaId, p_ativa: ativa, p_personagens: ids, p_modo: modo });
+  }
 
   function alternar(id: string) {
     setSelecionados((s) => {
@@ -194,6 +217,8 @@ function ConteudoEscudo({ mesaId, ancoraGlobal, dados }: { mesaId: string; ancor
                 selecionado={selecionados.has(p.id)}
                 onSelecionar={() => alternar(p.id)}
                 onMarca={() => ancora(!p.ancora_ativa, [p.id], "marca")}
+                estatisticas={est.de(p)}
+                vazia50={fichaVazia(p.id)}
               />
             ))}
           </div>
@@ -228,8 +253,10 @@ function ConteudoEscudo({ mesaId, ancoraGlobal, dados }: { mesaId: string; ancor
 // ------------------------------------------------------------------ cartão de personagem
 
 function CartaoEscudo({
-  p, dados, selecionado, onSelecionar, onMarca,
+  p, dados, selecionado, onSelecionar, onMarca, estatisticas, vazia50,
 }: {
+  estatisticas: Estatisticas | null;
+  vazia50: boolean;
   p: Personagem;
   dados: Dados;
   selecionado: boolean;
@@ -240,14 +267,13 @@ function CartaoEscudo({
   const [condicao, setCondicao] = useState(false);
   const [lendo, setLendo] = useState<string | null>(null);
   const f = fichaAtiva(p, dados.fichas.linhas);
-  const d = dados.detalhes.linhas.find((x) => x.personagem_id === p.id && x.variante === varianteAtiva(p));
   const campos = camposVisiveis(p, f);
   const perigo = !!f && (alerta(p.pv_atual, f.pv_max) !== "ok" || alerta(p.san_atual, f.san_max) !== "ok");
   const campoAberto = campos.find((c) => c.campo === aberto);
 
   return (
     <article
-      className={`painel relative p-3 ${p.ancora_ativa ? "sob-ancora" : ""} ${perigo ? "em-perigo" : ""} ${selecionado ? "outline outline-2 outline-offset-2 outline-ouro" : ""}`}
+      className={`painel relative p-3 ${p.ancora_ativa ? "ficha-alternativa" : ""} ${perigo ? "em-perigo" : ""} ${selecionado ? "outline outline-2 outline-offset-2 outline-ouro" : ""}`}
     >
       <header className="flex items-center gap-2.5">
         <input
@@ -270,8 +296,11 @@ function CartaoEscudo({
         </div>
         <div className="shrink-0 text-right leading-tight">
           <p className="numeros">NEX {f?.nex ?? "–"}%</p>
-          <p className="text-sm text-nevoa/60">
-            Def. <span className="numeros text-nevoa">{d?.defesa ?? "–"}</span>
+          <p className="text-sm text-nevoa/60" title={estatisticas ? `Defesa: ${textoPartes(estatisticas.defesa.partes)}` : undefined}>
+            Def.{" "}
+            <span className={`numeros ${estatisticas?.defesa.penalidade ? "text-pv-vivo" : "text-nevoa"}`}>{estatisticas?.defesa.total ?? "–"}</span>
+            {" · "}
+            <span className={`numeros ${estatisticas?.deslocamento.condicao ? "text-pv-vivo" : "text-nevoa"}`}>{estatisticas?.deslocamento.texto ?? "–"}</span>
           </p>
         </div>
       </header>
@@ -339,7 +368,13 @@ function CartaoEscudo({
               + condição
             </button>
             <span className="ml-auto flex items-center gap-2">
-              {p.ancora_ativa && <span className="datilo text-sm text-nevoa/60">ficha 50%</span>}
+              <span
+                className={`datilo text-sm ${p.ancora_ativa ? "text-nevoa" : "text-nevoa/45"}`}
+                title={!p.ancora_ativa && vazia50 ? "A ficha de 50% ainda está vazia" : "Ficha em uso"}
+              >
+                ficha {p.ancora_ativa ? "50%" : "99%"}
+                {!p.ancora_ativa && vazia50 && <span className="ml-1 text-pv-vivo">· 50% vazia</span>}
+              </span>
               {p.tem_marca ? (
                 <button
                   onClick={onMarca}

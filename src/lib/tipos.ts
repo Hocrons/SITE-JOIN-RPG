@@ -8,6 +8,9 @@ export interface Mesa {
   codigo: string;
   nome: string;
   ancora_global: boolean;
+  /** Nome que os jogadores veem para cada mecânica secreta (ver lib/mecanicas). */
+  rotulos?: Record<string, string> | null;
+  patente?: string | null;
 }
 
 export interface Membro {
@@ -68,8 +71,13 @@ export interface FichaDetalhes {
   personagem_id: string;
   variante: Variante;
   mesa_id: string;
+  /** Valores antigos digitados à mão (a migração 0032 os converteu em ajuste). */
   defesa: number | null;
   deslocamento: string | null;
+  /** Somado à Defesa calculada (itens de suplemento, bônus que o site não conhece). */
+  defesa_ajuste?: number | null;
+  /** Metros somados aos 9m base. */
+  deslocamento_ajuste?: number | null;
   atributos: Record<Atributo, number>;
   pericias: Pericia[];
 }

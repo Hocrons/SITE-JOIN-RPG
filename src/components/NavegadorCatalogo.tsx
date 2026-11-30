@@ -214,7 +214,12 @@ function Chip({ ativo, onClick, children, pequeno }: { ativo: boolean; onClick: 
   );
 }
 
-const TIPOS_CRIAVEIS = ["item", "arma", "protecao", "item_amaldicoado", "ritual", "poder_paranormal", "poder_classe"];
+const TIPOS_CRIAVEIS = [
+  "item", "arma", "protecao", "item_amaldicoado", "modificacao", "maldicao",
+  "ritual", "poder_paranormal", "poder_classe", "poder_geral", "habilidade_trilha", "aliado",
+];
+const ITENS = ["item", "arma", "protecao", "item_amaldicoado"];
+const COM_ELEMENTO = ["ritual", "poder_paranormal", "item_amaldicoado", "maldicao"];
 
 function NovoItem({
   mesaId, userId, onCriado, onCancelar,
@@ -222,31 +227,45 @@ function NovoItem({
   const [tipo, setTipo] = useState("item");
   const [nome, setNome] = useState("");
   const [resumo, setResumo] = useState("");
+  const [descricao, setDescricao] = useState("");
   const [categoria, setCategoria] = useState("");
   const [espacos, setEspacos] = useState("");
-  const [extra, setExtra] = useState("");
+  const [dano, setDano] = useState("");
+  const [elemento, setElemento] = useState("");
+  const [defesa, setDefesa] = useState("");
+  const [desloc, setDesloc] = useState("");
+  const [paranormal, setParanormal] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  const ehItem = ITENS.includes(tipo);
+  const amaldicoado = tipo === "item_amaldicoado" || tipo === "maldicao";
 
   async function salvar(ev: React.FormEvent) {
     ev.preventDefault();
     if (!nome.trim()) return setErro("Dê um nome.");
+    const num = (t: string) => Number(t.replace(",", "."));
+    if (espacos && !Number.isFinite(num(espacos))) return setErro("Espaços precisa ser um número (ex.: 1 ou 0,5).");
+    if (defesa && !Number.isFinite(num(defesa))) return setErro("Bônus de Defesa precisa ser um número (ex.: 5).");
+    if (desloc && !Number.isFinite(num(desloc))) return setErro("Deslocamento precisa ser em metros (ex.: 3).");
     const dados: Record<string, unknown> = {};
-    if (categoria) dados.categoria = categoria;
-    if (espacos) dados.espacos = Number(espacos);
-    if (extra) {
-      if (tipo === "arma") dados.dano = extra;
-      else if (tipo === "ritual" || tipo === "poder_paranormal" || tipo === "item_amaldicoado") dados.elemento = extra;
-    }
+    if (categoria.trim()) dados.categoria = categoria.trim().toUpperCase();
+    if (espacos) dados.espacos = num(espacos);
+    if (tipo === "arma" && dano.trim()) dados.dano = dano.trim();
+    if (COM_ELEMENTO.includes(tipo) && elemento) dados.elemento = elemento;
+    if (ehItem && defesa) dados.defesa = num(defesa);
+    if (ehItem && desloc) dados.deslocamento = num(desloc);
+    if (ehItem && (paranormal || amaldicoado)) dados.paranormal = true;
     const { data, error } = await supabase()
       .from("catalogo")
-      .insert({ mesa_id: mesaId, tipo, nome: nome.trim(), resumo: resumo.trim(), dados, criado_por: userId, fonte: "Criado pela mesa" })
+      .insert({
+        mesa_id: mesaId, tipo, nome: nome.trim(), resumo: resumo.trim(), descricao: descricao.trim(),
+        dados, criado_por: userId, fonte: "Criado pela mesa",
+      })
       .select()
       .single();
     if (error) return setErro(error.message);
     onCriado(data as EntradaCatalogo);
   }
-
-  const rotuloExtra = tipo === "arma" ? "Dano (ex.: 1d8)" : ["ritual", "poder_paranormal", "item_amaldicoado"].includes(tipo) ? "Elemento" : null;
 
   return (
     <form onSubmit={salvar} className="grid gap-2">
@@ -260,14 +279,40 @@ function NovoItem({
           ))}
         </select>
       </div>
-      <textarea className="campo min-h-16 w-full" placeholder="O que faz" value={resumo} onChange={(e) => setResumo(e.target.value)} aria-label="O que faz" />
+      <input className="campo w-full" placeholder="Resumo (uma linha: o que faz)" value={resumo} onChange={(e) => setResumo(e.target.value)} aria-label="Resumo" />
+      <textarea
+        className="campo min-h-16 w-full"
+        placeholder="Descrição completa (opcional)"
+        value={descricao}
+        onChange={(e) => setDescricao(e.target.value)}
+        aria-label="Descrição"
+      />
       <div className="grid grid-cols-3 gap-2">
-        <input className="campo w-full min-w-0" placeholder="Categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria" />
-        <input className="campo w-full min-w-0" placeholder="Espaços" inputMode="numeric" value={espacos} onChange={(e) => setEspacos(e.target.value)} aria-label="Espaços" />
-        {rotuloExtra && (
-          <input className="campo w-full min-w-0" placeholder={rotuloExtra} value={extra} onChange={(e) => setExtra(e.target.value)} aria-label={rotuloExtra} />
+        <Campo rotulo="Categoria" valor={categoria} onChange={setCategoria} dica="0, I, II…" />
+        {ehItem && <Campo rotulo="Espaços" valor={espacos} onChange={setEspacos} dica="1" numerico />}
+        {tipo === "arma" && <Campo rotulo="Dano" valor={dano} onChange={setDano} dica="1d8" />}
+        {ehItem && (tipo === "protecao" || tipo === "item_amaldicoado" || tipo === "item") && (
+          <Campo rotulo="Bônus de Defesa" valor={defesa} onChange={setDefesa} dica="+5" numerico />
+        )}
+        {ehItem && <Campo rotulo="Deslocamento (m)" valor={desloc} onChange={setDesloc} dica="+3" numerico />}
+        {COM_ELEMENTO.includes(tipo) && (
+          <label className="grid gap-0.5 text-sm">
+            <span className="text-tinta-suave">Elemento</span>
+            <select className="campo w-full min-w-0" value={elemento} onChange={(e) => setElemento(e.target.value)}>
+              <option value="">—</option>
+              {["Sangue", "Morte", "Conhecimento", "Energia", "Medo"].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
         )}
       </div>
+      {ehItem && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="!w-4" checked={paranormal || amaldicoado} disabled={amaldicoado} onChange={(e) => setParanormal(e.target.checked)} />
+          Item amaldiçoado ou paranormal
+        </label>
+      )}
       {erro && <p className="text-sm text-pv">{erro}</p>}
       <div className="flex justify-end gap-3">
         <button type="button" onClick={onCancelar} className="px-3 text-tinta-suave underline">
@@ -276,5 +321,16 @@ function NovoItem({
         <button className="botao-ouro px-4 py-1.5">Criar e adicionar</button>
       </div>
     </form>
+  );
+}
+
+function Campo({
+  rotulo, valor, onChange, dica, numerico,
+}: { rotulo: string; valor: string; onChange: (v: string) => void; dica?: string; numerico?: boolean }) {
+  return (
+    <label className="grid gap-0.5 text-sm">
+      <span className="text-tinta-suave">{rotulo}</span>
+      <input className="campo w-full min-w-0" placeholder={dica} inputMode={numerico ? "decimal" : undefined} value={valor} onChange={(e) => onChange(e.target.value)} />
+    </label>
   );
 }

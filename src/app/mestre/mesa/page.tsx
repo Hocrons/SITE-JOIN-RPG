@@ -20,6 +20,7 @@ import { useCenas } from "@/lib/cenas";
 import { useSessao } from "@/lib/sessao";
 import { useTokens } from "@/lib/tokens";
 import { useMesa } from "@/lib/useMesa";
+import { useEstatisticas } from "@/lib/estatisticas";
 
 const Tabuleiro = dynamic(() => import("@/components/tabuleiro/Tabuleiro").then((m) => m.Tabuleiro), {
   ssr: false,
@@ -37,6 +38,7 @@ export default function MesaMestre() {
   const [raioNevoa, setRaioNevoa] = useState(1.5);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const fichas = useMesa(mesa?.id, true);
+  const est = useEstatisticas(mesa?.id, fichas.fichas.linhas, fichas.detalhes.linhas);
   const vistaAtual = useRef<{ v: Vista; w: number; h: number } | null>(null);
 
   // abre a cena ativa (ou a primeira) ao chegar
@@ -234,6 +236,12 @@ export default function MesaMestre() {
                 selecionado,
                 destacado: tokenVez?.id ?? null,
                 derrotados: tokensDerrotados(derrotados, dt.tokens),
+                iconeMestre: true,
+                resumo: (id) => {
+                  const p = fichas.personagens.linhas.find((x) => x.id === id);
+                  const e = p && p.tipo === "pj" ? est.de(p) : null;
+                  return e ? { defesa: e.defesa.total, deslocamento: e.deslocamento.texto, alterado: !!(e.defesa.penalidade || e.deslocamento.condicao) } : null;
+                },
                 onSelecionar: (t) => {
                   setSelecionado(t.id);
                   setLado("tokens");

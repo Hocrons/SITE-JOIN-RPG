@@ -11,6 +11,8 @@ import { normalizar } from "@/lib/catalogo";
 import { ATRIBUTOS, NOME_ATRIBUTO, expressaoTeste } from "@/lib/regras";
 import { supabase } from "@/lib/supabase";
 import type { Atributo, Pericia, Rolagem } from "@/lib/tipos";
+import { useNomeMecanica, useTextoMestre } from "@/lib/mecanicas";
+import { itensEmUso } from "@/lib/fichaAlternativa";
 
 type L<T> = T & Record<string, unknown>;
 
@@ -24,10 +26,12 @@ interface Props {
   escuro?: boolean;
   /** Condições do personagem: tiram dados dos testes e ataques. */
   condicoes?: EstadoCondicoes;
+  /** Ficha alternativa em uso: poderes bloqueados e itens adormecidos não rolam. */
+  fichaAlternativa?: boolean;
 }
 
 
-export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestre, escuro, condicoes }: Props) {
+export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestre, escuro, condicoes, fichaAlternativa }: Props) {
   /** Penalidade das condições num teste (perícia achada pelo título do preset). */
   function penalidade(p: { atributo: Atributo | null; titulo?: string; tipo?: string }, atributoFixo?: Atributo) {
     if (!condicoes) return { n: 0, de: [] as string[] };
@@ -61,7 +65,10 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
   const itensFicha = useItensPersonagem(personagemId ? mesaId : null, personagemId);
   const { todos: catalogo } = useCatalogo(personagemId ? mesaId : null);
   const daFicha = personagemId
-    ? rolagensDaFicha(itensFicha.linhas, new Map(catalogo.map((c) => [c.id, c])), pericias, atributos)
+    ? (() => {
+        const porId = new Map(catalogo.map((c) => [c.id, c]));
+        return rolagensDaFicha(itensEmUso(itensFicha.linhas, porId, !!fichaAlternativa), porId, pericias, atributos);
+      })()
     : [];
   const totalFicha = daFicha.reduce((n, g) => n + g.itens.length, 0);
   const [abaPresets, setAbaPresets] = useState<"ficha" | "meus">("ficha");
@@ -481,6 +488,8 @@ function EditorPreset({
 }) {
   const [p, setP] = useState<Partial<Preset>>(inicial);
   const [erro, setErro] = useState<string | null>(null);
+  const mecanica = useNomeMecanica("ficha_alternativa");
+  const mestreMec = useTextoMestre("ficha_alternativa");
   const tipos = temAtributos ? TIPOS : TIPOS.filter((x) => x.id === "dano" || x.id === "livre");
   const usaAtributo = p.tipo === "teste" || p.tipo === "arma";
   const usaExpressao = p.tipo !== "teste";
@@ -586,7 +595,7 @@ function EditorPreset({
           </div>
         )}
         {usaAtributo && (
-          <p className="mt-2 text-sm italic text-tinta-suave">O atributo é lido da ficha ativa: com a Âncora ligada, o teste usa os valores da ficha de 50%.</p>
+          <p className="mt-2 text-sm italic text-tinta-suave">{mestreMec?.textos.atributoRolador ?? mecanica.texto("atributoRolador")}</p>
         )}
 
         {erro && <p className="mt-2 text-sm text-pv">{erro}</p>}

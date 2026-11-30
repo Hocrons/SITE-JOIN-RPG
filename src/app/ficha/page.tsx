@@ -123,6 +123,7 @@ export default function PaginaFicha() {
             pericias={meusDetalhes?.pericias ?? []}
             eMestre={false}
             condicoes={condicoesDoPersonagem(eu, fichaAtiva(eu, dados.fichas.linhas))}
+            fichaAlternativa={eu.ancora_ativa}
           />
         )}
 

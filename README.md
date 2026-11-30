@@ -31,6 +31,17 @@ src/
 - **Dados no servidor:** `rolar()` sorteia no banco, então o feed é confiável. Rolagens secretas só aparecem para o autor e o mestre.
 - **Lore:** entradas e conexões "só o mestre" nunca saem do banco para jogadores (nem pelo tempo real). Revelar ou esconder avisa os jogadores na hora (broadcast), e eles recarregam o que podem ver. A lore inicial vem de `supabase/lore/paratus.py` (gerada para `0008_codice.sql`): tudo "só o mestre", exceto Cidadãos e o resumo da Temporada 1.
 
+## Mecânicas secretas (sem spoiler para os jogadores)
+
+Regra do projeto: **toda mecânica que os jogadores não devem entender tem dois textos.**
+
+- **Texto neutro** (`src/lib/mecanicas.ts`): o único que pode aparecer para jogadores, em ficha, edição, tokens, avisos, notificações, tooltips e glossário. Usa o nome visível que o mestre escolhe em *Opções → Nomes para os jogadores* (fica em `mesas.rotulos`) e um ícone neutro.
+- **Texto do mestre** (`src/lib/mecanicasMestre.ts`): nome real e explicação da regra. Só as telas de `/mestre` recebem esse texto (por contexto, em `src/app/mestre/layout.tsx`).
+
+Para criar uma mecânica nova: some um `id` em `IdMecanica`, escreva os textos neutros em `MECANICAS`, os do mestre em `MECANICAS_MESTRE` e use `useNomeMecanica(id)` / `useTextoMestre(id)` nos componentes. Nunca escreva o nome real direto num componente que o jogador abre.
+
+Hoje existe uma: a Âncora (`ficha_alternativa`), que os jogadores veem como “Pressão da membrana”.
+
 ## Configuração (passo a passo)
 
 ### 1. Supabase

@@ -6,6 +6,8 @@ import { Sigilo } from "@/components/Sigilo";
 import { useCenas } from "@/lib/cenas";
 import { tokenDaVez, tokensDerrotados, useVez } from "@/lib/combate";
 import type { DadosMesa } from "@/lib/useMesa";
+import { useEstatisticas } from "@/lib/estatisticas";
+import type { FichaDetalhes } from "@/lib/tipos";
 import { LateralJogador, type AlcanceEscolhido } from "./LateralJogador";
 import { useNevoa } from "@/lib/nevoa";
 import { corDe, useSinais } from "@/lib/sinais";
@@ -37,6 +39,7 @@ export function MesaJogador({
   fichas: Ficha[];
 }) {
   const { ativa } = useCenas(mesaId);
+  const est = useEstatisticas(mesaId, fichas, (dados?.detalhes.linhas ?? []) as FichaDetalhes[]);
   const dt = useTokens(mesaId, ativa?.id);
   const [foco, setFoco] = useState<{ x: number; y: number; n: number; largura?: number } | null>(null);
   const nevoa = useNevoa(ativa, false);
@@ -185,6 +188,12 @@ export function MesaJogador({
             podeMover: (t) => !comRegua && !!meuPersonagem && t.personagem_id === meuPersonagem,
             destacado: tokenVez?.id ?? null,
             derrotados: derrotadosIds,
+            resumo: (id) => {
+              // só o próprio agente: a ficha dos outros não chega ao jogador
+              const p = id === meuPersonagem ? personagens.find((x) => x.id === id) : undefined;
+              const e = p ? est.de(p) : null;
+              return e ? { defesa: e.defesa.total, deslocamento: e.deslocamento.texto, alterado: !!(e.defesa.penalidade || e.deslocamento.condicao) } : null;
+            },
           bloqueado: (t, c, l) => {
             const b = ativa.bloqueios ?? [];
             if (!b.length) return false;

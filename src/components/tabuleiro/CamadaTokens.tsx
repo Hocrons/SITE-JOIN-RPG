@@ -2,7 +2,7 @@
 
 import type Konva from "konva";
 import { useEffect, useRef, useState } from "react";
-import { Circle, Ellipse, Group, Image as KImage, Layer, Line, Rect, Text } from "react-konva";
+import { Arc, Circle, Ellipse, Group, Image as KImage, Layer, Line, Rect, Text } from "react-konva";
 import type { Cena } from "@/lib/cenas";
 import { useUrlArquivo } from "@/lib/quadro";
 import { fichaAtiva } from "@/lib/regras";
@@ -28,6 +28,10 @@ export interface PropsCamadaTokens {
   onSelecionar?: (t: Token) => void;
   onMover: (t: Token, coluna: number, linha: number) => void;
   onArrastar?: (t: Token, x: number, y: number, fim?: boolean) => void;
+  /** Defesa e deslocamento do personagem do token (null = não mostrar para quem olha). */
+  resumo?: (personagemId: string) => { defesa: number; deslocamento: string; alterado?: boolean } | null;
+  /** O mestre vê a âncora no token; os jogadores, um ícone neutro. */
+  iconeMestre?: boolean;
 }
 
 /** Camada dos tokens: imagem de corpo inteiro em pé sobre a base colorida pela facção. */
@@ -62,6 +66,8 @@ export function CamadaTokens(p: PropsCamadaTokens) {
             onSelecionar={p.onSelecionar}
             onMover={p.onMover}
             onArrastar={p.onArrastar}
+            resumo={pers && p.resumo ? p.resumo(pers.id) : null}
+            iconeMestre={!!p.iconeMestre}
           />
         );
       })}
@@ -92,7 +98,11 @@ function NoToken({
   onSelecionar,
   onMover,
   onArrastar,
+  resumo,
+  iconeMestre = false,
 }: {
+  resumo?: { defesa: number; deslocamento: string; alterado?: boolean } | null;
+  iconeMestre?: boolean;
   escala?: number;
   derrotado?: boolean;
   bloqueado?: (t: Token, coluna: number, linha: number) => boolean;
@@ -222,9 +232,13 @@ function NoToken({
   // plaqueta sob os pés: nome e, embaixo dele, as barras (a cabeça fica livre)
   const nomeExibido = derrotado ? `${t.nome} (derrotado)` : t.nome;
   const larguraNome = medirTexto(nomeExibido, fonte);
-  const larguraPlaca = Math.max(larguraNome + px(12), barras ? px(64) : 0);
+  const textoResumo = resumo && barras ? `DEF ${resumo.defesa} · ${resumo.deslocamento}` : null;
+  const fonteResumo = fonte * 0.78;
+  const larguraResumo = textoResumo ? medirTexto(textoResumo, fonteResumo) : 0;
+  const larguraPlaca = Math.max(larguraNome + px(12), barras ? px(64) : 0, larguraResumo + px(12));
   const alturaBarra = px(3.5);
-  const alturaPlaca = fonte + px(6) + (barras ? barras.length * (alturaBarra + px(2)) + px(2) : 0);
+  const alturaBarras = barras ? barras.length * (alturaBarra + px(2)) + px(2) : 0;
+  const alturaPlaca = fonte + px(6) + alturaBarras + (textoResumo ? fonteResumo + px(3) : 0);
 
   return (
     <Group
@@ -316,10 +330,27 @@ function NoToken({
               </Group>
             );
           })}
+          {textoResumo && (
+            <Text
+              x={-larguraResumo / 2}
+              y={fonte + px(6) + alturaBarras}
+              text={textoResumo}
+              fontSize={fonteResumo}
+              fontFamily={fonteDe("corpo")}
+              fill={resumo?.alterado ? "#f08a8f" : "#d9cfb6"}
+            />
+          )}
           {personagem?.ancora_ativa && (
             <Group x={-larguraPlaca / 2 - px(10)} y={alturaPlaca / 2}>
               <Circle radius={px(9)} fill="#1a2440" stroke="#e2c277" strokeWidth={px(1.5)} />
-              <Text text="⚓" fontSize={px(11)} x={-px(6)} y={-px(6.5)} width={px(12)} align="center" fill="#e2c277" />
+              {iconeMestre ? (
+                <Text text="⚓" fontSize={px(11)} x={-px(6)} y={-px(6.5)} width={px(12)} align="center" fill="#e2c277" />
+              ) : (
+                <>
+                  <Circle radius={px(5)} stroke="#e2c277" strokeWidth={px(1.2)} />
+                  <Arc innerRadius={0} outerRadius={px(5)} angle={180} rotation={90} fill="#e2c277" />
+                </>
+              )}
             </Group>
           )}
         </Group>
