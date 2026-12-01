@@ -1,0 +1,104 @@
+{
+  "$schema": "https://paratus-three.vercel.app/ficha-paratus.schema.json",
+  "_comentario": "Modelo de ficha do Paratus. Defesa, deslocamento e carga NÃO entram: o site calcula. Seções que você incluir (inventario, habilidades, rituais) substituem as da ficha; as que tirar ficam como estão. Nomes são conferidos com o catálogo; o que não existir aparece como 'fora do catálogo' antes de importar.",
+  "formato": "paratus-ficha",
+  "versao": 1,
+  "personagem": {
+    "nome": "Agente Exemplo",
+    "classe": "Combatente",
+    "trilha": "Aniquilador",
+    "origem": "Militar"
+  },
+  "fichas": {
+    "50": {
+      "nex": 35,
+      "pv_max": 30,
+      "san_max": 16,
+      "pe_max": 5,
+      "atributos": {
+        "AGI": 2,
+        "FOR": 1,
+        "INT": 1,
+        "PRE": 1,
+        "VIG": 1
+      },
+      "pericias": [
+        {
+          "nome": "Luta",
+          "grau": "treinado"
+        }
+      ]
+    },
+    "99": {
+      "nex": 35,
+      "pv_max": 44,
+      "san_max": 24,
+      "pe_max": 9,
+      "atributos": {
+        "AGI": 3,
+        "FOR": 2,
+        "INT": 1,
+        "PRE": 1,
+        "VIG": 2
+      },
+      "pericias": [
+        {
+          "nome": "Luta",
+          "grau": "veterano"
+        },
+        {
+          "nome": "Reflexos",
+          "grau": "treinado"
+        },
+        {
+          "nome": "Pontaria",
+          "grau": "treinado",
+          "bonus": 2
+        },
+        {
+          "nome": "Profissão (mecânico)",
+          "atributo": "INT",
+          "grau": "treinado"
+        }
+      ]
+    }
+  },
+  "inventario": [
+    {
+      "nome": "Katana",
+      "modificacoes": [
+        "Certeira"
+      ]
+    },
+    {
+      "nome": "Proteção leve",
+      "vestido": true
+    },
+    {
+      "nome": "Granada de fragmentação",
+      "quantidade": 2
+    },
+    {
+      "nome": "Relógio do avô",
+      "categoria": "I",
+      "espacos": 0.5,
+      "descricao": "Item inventado pela mesa (fora do catálogo).",
+      "paranormal": true
+    }
+  ],
+  "habilidades": [
+    {
+      "nome": "A Favorita",
+      "alvo": "Katana",
+      "na_ficha_50": true
+    },
+    {
+      "nome": "Técnica Letal"
+    }
+  ],
+  "rituais": [
+    {
+      "nome": "Amaldiçoar Arma"
+    }
+  ]
+}

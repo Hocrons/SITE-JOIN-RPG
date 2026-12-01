@@ -5,6 +5,7 @@ import { useState } from "react";
 import { BarraStatus } from "./BarraStatus";
 import { Condicoes } from "./Condicoes";
 import { EditorFicha } from "./EditorFicha";
+import { ImportarFicha } from "./ImportarFicha";
 import { FotoPersonagem } from "./FotoPersonagem";
 import { condicoesDoPersonagem, type EstadoCondicoes } from "@/lib/condicoes";
 import { textoPartes, useEstatisticas } from "@/lib/estatisticas";
@@ -39,6 +40,7 @@ interface Props {
 /** A ficha inteira de um personagem, em pergaminho. Usada pelo jogador e pelo mestre. */
 export function FichaCompleta({ personagem: p, dados, eMestre }: Props) {
   const [editando, setEditando] = useState(false);
+  const [importando, setImportando] = useState(false);
   const mecanica = useNomeMecanica("ficha_alternativa");
   const mestre = useTextoMestre("ficha_alternativa");
   const v = varianteAtiva(p);
@@ -182,7 +184,12 @@ export function FichaCompleta({ personagem: p, dados, eMestre }: Props) {
         <button onClick={() => setEditando(true)} className="botao-ouro mt-6 w-full py-2.5">
           Editar ficha
         </button>
+        <button onClick={() => setImportando(true)} className="mt-2 w-full py-1.5 text-sm text-marinho underline underline-offset-2">
+          Importar ou exportar ficha (JSON)
+        </button>
       </section>
+
+      {importando && <ImportarFicha p={p} dados={dados} onFechar={() => setImportando(false)} />}
 
       {editando && (
         <EditorFicha

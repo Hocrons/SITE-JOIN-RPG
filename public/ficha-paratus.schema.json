@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paratus-three.vercel.app/ficha-paratus.schema.json",
+  "title": "Ficha do Paratus (paratus-ficha, versão 1)",
+  "description": "Ficha de agente para importar no site Paratus. Defesa, deslocamento e carga NÃO entram: o site calcula. Seções incluídas (inventario, habilidades, rituais) substituem as da ficha; seções ausentes ficam como estão. Nomes são conferidos com o catálogo do site.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "formato": {
+      "const": "paratus-ficha"
+    },
+    "versao": {
+      "const": 1
+    },
+    "_comentario": {
+      "type": "string"
+    },
+    "personagem": {
+      "type": "object",
+      "properties": {
+        "nome": {
+          "type": "string"
+        },
+        "classe": {
+          "type": "string",
+          "examples": [
+            "Combatente",
+            "Especialista",
+            "Ocultista",
+            "Sobrevivente"
+          ]
+        },
+        "trilha": {
+          "type": "string"
+        },
+        "origem": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "fichas": {
+      "type": "object",
+      "description": "\"99\" é a ficha normal; \"50\" é a ficha alternativa. Cada uma é opcional.",
+      "properties": {
+        "99": {
+          "$ref": "#/$defs/ficha"
+        },
+        "50": {
+          "$ref": "#/$defs/ficha"
+        }
+      },
+      "additionalProperties": false
+    },
+    "inventario": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/$defs/item"
+          }
+        ]
+      }
+    },
+    "habilidades": {
+      "type": "array",
+      "description": "Poderes, habilidades de classe e de trilha, origem, aliados.",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/$defs/habilidade"
+          }
+        ]
+      }
+    },
+    "rituais": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/$defs/habilidade"
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ficha": {
+      "type": "object",
+      "properties": {
+        "nex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        },
+        "pv_max": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "san_max": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pe_max": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pd_max": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Só para quem usa Determinação."
+        },
+        "atributos": {
+          "type": "object",
+          "properties": {
+            "AGI": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "FOR": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "INT": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "PRE": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "VIG": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            }
+          },
+          "additionalProperties": false
+        },
+        "pericias": {
+          "type": "array",
+          "description": "Só as perícias com bônus. O atributo é o do livro se omitido.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "nome": {
+                "type": "string",
+                "examples": [
+                  "Luta",
+                  "Pontaria",
+                  "Profissão (mecânico)"
+                ]
+              },
+              "atributo": {
+                "enum": [
+                  "AGI",
+                  "FOR",
+                  "INT",
+                  "PRE",
+                  "VIG"
+                ]
+              },
+              "grau": {
+                "enum": [
+                  "destreinado",
+                  "treinado",
+                  "veterano",
+                  "expert"
+                ],
+                "description": "0, +5, +10, +15."
+              },
+              "bonus": {
+                "type": "integer",
+                "description": "Sem grau: bônus total. Com grau: bônus extra (itens, poderes)."
+              }
+            },
+            "required": [
+              "nome"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "item": {
+      "type": "object",
+      "properties": {
+        "nome": {
+          "type": "string",
+          "description": "Igual ao catálogo (acentos e maiúsculas não importam)."
+        },
+        "quantidade": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vestido": {
+          "type": "boolean",
+          "description": "Proteções: conta na Defesa. Padrão: true."
+        },
+        "nota": {
+          "type": "string"
+        },
+        "modificacoes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "maldicoes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "categoria": {
+          "type": [
+            "string",
+            "integer"
+          ],
+          "description": "Só para itens fora do catálogo (0, I, II, III, IV)."
+        },
+        "espacos": {
+          "type": "number",
+          "description": "Só para itens fora do catálogo."
+        },
+        "descricao": {
+          "type": "string",
+          "description": "Só para itens fora do catálogo."
+        },
+        "paranormal": {
+          "type": "boolean",
+          "description": "Só para itens fora do catálogo: adormece na ficha alternativa."
+        },
+        "tipo": {
+          "type": "string",
+          "description": "Só para itens fora do catálogo: item, arma, protecao, item_amaldicoado…"
+        }
+      },
+      "required": [
+        "nome"
+      ],
+      "additionalProperties": false
+    },
+    "habilidade": {
+      "type": "object",
+      "properties": {
+        "nome": {
+          "type": "string"
+        },
+        "na_ficha_50": {
+          "type": "boolean",
+          "description": "Também vale na ficha de 50%. Padrão: false."
+        },
+        "alvo": {
+          "type": "string",
+          "description": "Nome de um item do inventário (ex.: A Favorita → \"Katana\")."
+        },
+        "nota": {
+          "type": "string"
+        },
+        "descricao": {
+          "type": "string",
+          "description": "Só para o que está fora do catálogo."
+        },
+        "tipo": {
+          "type": "string",
+          "description": "Só para o que está fora do catálogo: poder_geral, poder_classe, habilidade_trilha…"
+        }
+      },
+      "required": [
+        "nome"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
