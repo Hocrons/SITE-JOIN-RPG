@@ -126,6 +126,7 @@ export default function PaginaFicha() {
             fichaAlternativa={eu.ancora_ativa}
             personagem={eu}
             ajustar={dados.ajustar}
+            nex={fichaAtiva(eu, dados.fichas.linhas)?.nex ?? 0}
           />
         )}
 

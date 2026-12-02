@@ -11,7 +11,11 @@ import { normalizar } from "@/lib/catalogo";
 import { ATRIBUTOS, NOME_ATRIBUTO, expressaoTeste } from "@/lib/regras";
 import { supabase } from "@/lib/supabase";
 import type { Atributo, CampoStatus, Pericia, Personagem, Rolagem } from "@/lib/tipos";
-import { aplicarPreparados, preparaveisDaFicha, type Preparado, type Preparavel, type TipoAtaque } from "@/lib/efeitos";
+import type { TipoAtaque } from "@/lib/efeitos";
+import {
+  ativaveisDaFicha, campoDoRecurso, contextoDaFicha, custoDaProxima, descreverEfeito, podeMais, regraDaHabilidade,
+  somarAtaque, somarTeste, type AlvoTeste, type Ativavel, type Contexto, type Preparado, type Regra,
+} from "@/lib/habilidades";
 import { useNomeMecanica, useTextoMestre } from "@/lib/mecanicas";
 import { itensEmUso } from "@/lib/fichaAlternativa";
 
@@ -32,10 +36,12 @@ interface Props {
   /** Para gastar PE nas habilidades que se ativam antes do ataque. */
   personagem?: Personagem;
   ajustar?: (p: Personagem, campo: CampoStatus, delta: number) => Promise<void>;
+  /** NEX da ficha em uso (habilidades que crescem com o NEX). */
+  nex?: number;
 }
 
 
-export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestre, escuro, condicoes, fichaAlternativa, personagem, ajustar }: Props) {
+export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestre, escuro, condicoes, fichaAlternativa, personagem, ajustar, nex = 0 }: Props) {
   /** Penalidade das condições num teste (perícia achada pelo título do preset). */
   function penalidade(p: { atributo: Atributo | null; titulo?: string; tipo?: string }, atributoFixo?: Atributo) {
     if (!condicoes) return { n: 0, de: [] as string[] };
@@ -70,10 +76,16 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
   const { todos: catalogo } = useCatalogo(personagemId ? mesaId : null);
   const porIdCat = new Map(catalogo.map((c) => [c.id, c]));
   const emUso = personagemId ? itensEmUso(itensFicha.linhas, porIdCat, !!fichaAlternativa) : [];
-  const daFicha = personagemId ? rolagensDaFicha(emUso, porIdCat, pericias, atributos) : [];
-  const preparaveis = personagemId ? preparaveisDaFicha(emUso) : [];
+  const daFicha = personagemId ? rolagensDaFicha(emUso, porIdCat, pericias, atributos, nex) : [];
+  const resumos = new Map(emUso.map((i) => [i.id, (i.catalogo_id ? porIdCat.get(i.catalogo_id)?.resumo : null) ?? i.resumo ?? ""]));
+  const ativaveis = personagemId ? ativaveisDaFicha(emUso, resumos) : [];
+  const ctx: Contexto = contextoDaFicha(emUso, nex, atributos);
+  const nomesPericias = pericias.map((p) => p.nome);
+  const habilidadesFicha = emUso
+    .filter((i) => i.secao === "habilidades")
+    .map((i) => ({ item: i, regra: regraDaHabilidade(i.nome, resumos.get(i.id) ?? "") }));
 
-  // habilidades pagas antes do ataque (ficam guardadas neste aparelho até o ataque sair)
+  // ativações pagas antes do ataque ou do teste (guardadas neste aparelho até a rolagem sair)
   const chavePrep = personagemId ? `paratus:preparados:${personagemId}` : null;
   const [preparados, setPreparadosEstado] = useState<Preparado[]>([]);
   useEffect(() => {
@@ -96,27 +108,51 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
       return n;
     });
   }
-  // se a habilidade saiu da ficha, o preparado some (sem devolver: o PE já foi gasto na mesa)
-  const prepValidos = preparados.filter((p) => preparaveis.some((d) => d.id === p.id));
+  // se a habilidade saiu da ficha, a ativação some (sem devolver: o custo já foi pago na mesa)
+  const prepValidos = preparados.filter((p) => ativaveis.some((d) => d.id === p.id));
   const [pagando, setPagando] = useState<string | null>(null);
+  const sigla = personagem?.usa_determinacao ? "PD" : "PE";
 
-  async function preparar(d: Preparavel) {
-    if (!personagem) return;
-    const campo: Preparado["campo"] = personagem.usa_determinacao ? "pd_atual" : "pe_atual";
-    // ações sem custo (Mirar) não passam pelo PE
-    if (!d.custo) {
-      setPreparados((l) => (l.some((x) => x.id === d.id) ? l : [...l, { id: d.id, vezes: 1, pago: 0, campo: "pe_atual" }]));
-      return;
-    }
-    if (!ajustar) return;
-    const custo = d.custo + (condicoes?.custoPE ?? 0);
+  /** Desconta o custo e registra na mesa; sem a migração 0037, só desconta. */
+  async function pagar(nome: string, custo: number, recurso: "PE" | "PV" | "SAN", detalhe?: string): Promise<boolean> {
+    if (!personagem) return false;
+    const campo = campoDoRecurso(recurso, personagem.usa_determinacao);
+    const rot = campo === "pd_atual" ? "PD" : recurso;
     const saldo = (personagem[campo] as number | null) ?? 0;
-    const sigla = campo === "pd_atual" ? "PD" : "PE";
-    if (saldo < custo) return setErro(`Você tem ${saldo} ${sigla}; ${d.nome} custa ${custo}.`);
+    if (custo > 0 && saldo < custo) {
+      setErro(`Você tem ${saldo} ${rot}; ${nome} custa ${custo}.`);
+      return false;
+    }
+    const { data, error } = await supabase().rpc("usar_habilidade", {
+      p_mesa: mesaId, p_personagem: personagem.id, p_nome: nome, p_custo: custo,
+      p_recurso: campo === "pd_atual" ? "pd" : recurso.toLowerCase(), p_detalhe: detalhe ?? null, p_secreta: secreta,
+    });
+    if (error) {
+      if (/usar_habilidade|function/i.test(error.message) && ajustar) {
+        if (custo > 0) await ajustar(personagem, campo, -custo);
+        return true;
+      }
+      setErro(error.message);
+      return false;
+    }
+    if (data) feed.setLinhas((l) => (l.some((x) => x.id === (data as Rolagem).id) ? l : [data as L<Rolagem>, ...l]));
+    if (custo > 0 && ajustar) {
+      // o banco já descontou; atualiza a tela sem mexer de novo no valor
+      await ajustar(personagem, campo, 0);
+    }
+    return true;
+  }
+
+  async function ativar(d: Ativavel) {
+    if (!personagem) return;
     setErro(null);
+    const recurso = d.recurso ?? "PE";
+    const base = custoDaProxima(d, ativaveis, prepValidos);
+    const custo = base ? base + (recurso === "PE" ? condicoes?.custoPE ?? 0 : 0) : 0;
+    const campo = campoDoRecurso(recurso, personagem.usa_determinacao);
     setPagando(d.id);
     try {
-      await ajustar(personagem, campo, -custo);
+      if (custo > 0 && !(await pagar(d.nome, custo, recurso, d.textoVale))) return;
       setPreparados((l) => {
         const ja = l.find((x) => x.id === d.id);
         return ja
@@ -133,16 +169,60 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
     if (personagem && ajustar && p.pago) await ajustar(personagem, p.campo, p.pago);
   }
 
-  /** Preset da arma com o que está preparado para ela. */
+  function fimDaCena() {
+    setPreparados((l) => l.filter((p) => ativaveis.find((d) => d.id === p.id)?.duracao !== "cena"));
+  }
+
+  /** Preset da arma com o que está ativado para ela. */
   function comPreparados(p: Preset, ataque: TipoAtaque | undefined) {
     if (!ataque || !prepValidos.length) return { p, usados: [] as string[], nomes: [] as string[] };
-    const a = aplicarPreparados(prepValidos, preparaveis, ataque);
-    if (!a.usados.length) return { p, usados: [], nomes: [] };
+    const a = somarAtaque(prepValidos, ativaveis, ataque, ctx);
+    if (!a.nomes.length) return { p, usados: [], nomes: [] };
+    let expressao = p.expressao;
+    if (a.dadoArma) expressao = expressao.replace(/^(\d*)d(\d+)/, (_, q, f) => `${(Number(q) || 1) + a.dadoArma}d${f}`);
+    if (a.dano.length) expressao += `+${a.dano.join("+")}`;
+    if (a.danoFixo) expressao += `+${a.danoFixo}`;
     return {
-      p: { ...p, margem: Math.max(2, p.margem - a.margem), multiplicador: p.multiplicador + a.multiplicador },
+      p: {
+        ...p,
+        margem: Math.max(2, p.margem - a.margem),
+        multiplicador: p.multiplicador + a.mult,
+        bonus: p.bonus + a.bonus,
+        dadosAtaque: (p.dadosAtaque ?? 0) + a.d20 || undefined,
+        expressao,
+      },
       usados: a.usados,
       nomes: a.nomes,
     };
+  }
+
+  /** Teste com o que está ativado (e os bônus que valem sempre). */
+  function testeComAtivos(alvo: AlvoTeste, bonus: number, penalidadeDados: number) {
+    const s = somarTeste(prepValidos, ativaveis, alvo, ctx, nomesPericias);
+    const soma = s.soma.reduce((n, a) => n + (atributos?.[a] ?? 0), 0);
+    let expressao = exprComPenalidade(alvo.atributo, bonus + s.bonus + soma, penalidadeDados - s.d20);
+    if (s.dados.length) expressao += `+${s.dados.join("+")}`;
+    return { expressao, usados: s.usados, nomes: s.nomes };
+  }
+  function gastar(usados: string[]) {
+    if (usados.length) setPreparados((l) => l.filter((x) => !usados.includes(x.id)));
+  }
+
+  async function usarHabilidade(nome: string, regra: Regra, custo: number, dados: string | null) {
+    setErro(null);
+    setPagando(`uso:${nome}`);
+    try {
+      const recurso = regra.recurso ?? "PE";
+      const total = custo ? custo + (recurso === "PE" ? condicoes?.custoPE ?? 0 : 0) : 0;
+      if (!(await pagar(nome, total, recurso, regra.limite))) return;
+      // Agente de Saúde soma Intelecto nas curas
+      const intCura = regra.cura && ctx.tem("agente de saude") ? atributos?.INT ?? 0 : 0;
+      const expr = dados && intCura ? `${dados}+${intCura}` : dados;
+      if (expr && expressaoValida(expr))
+        await executar(() => ({ ...base, expressao: expr, titulo: `${nome}${intCura ? " (Agente de Saúde)" : ""}` }));
+    } finally {
+      setPagando(null);
+    }
   }
   const totalFicha = daFicha.reduce((n, g) => n + g.itens.length, 0);
   const [abaPresets, setAbaPresets] = useState<"ficha" | "meus">("ficha");
@@ -174,13 +254,21 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
 
   async function rolarPreset(p: Preset, usados: string[] = []) {
     const pen = penalidade(p);
+    // presets de teste: aplica o que estiver ativado para a perícia do título
+    const atributo = (p.atributo ?? "AGI") as Atributo;
+    const periciaDoTitulo = pericias.find((x) => normalizar(p.titulo).includes(normalizar(x.nome)))?.nome ?? null;
+    const doTeste = p.tipo === "teste" ? testeComAtivos({ pericia: periciaDoTitulo, atributo }, p.bonus, pen.n) : null;
     const teste = () => ({
       ...base,
-      expressao: exprComPenalidade((p.atributo ?? "AGI") as Atributo, p.bonus, pen.n),
-      titulo: `${p.tipo === "arma" ? `${p.titulo}: ataque` : p.titulo}${pen.n ? ` ${textoPenalidade(pen)}` : ""}`,
+      expressao: doTeste?.expressao ?? exprComPenalidade(atributo, p.bonus, pen.n - (p.dadosAtaque ?? 0)),
+      titulo: `${p.tipo === "arma" ? `${p.titulo}: ataque` : p.titulo}${pen.n ? ` ${textoPenalidade(pen)}` : ""}${doTeste?.nomes.length ? ` (${doTeste.nomes.join(", ")})` : ""}`,
       margem: p.margem,
     });
-    if (p.tipo === "teste") return executar(teste);
+    if (p.tipo === "teste") {
+      const feitos = await executar(teste);
+      if (feitos.length) gastar(doTeste?.usados ?? []);
+      return feitos;
+    }
     if (p.tipo === "arma") {
       // ataque + dano num toque só; se o ataque critar, o dano já sai crítico
       const feitos = await executar(teste, ([ataque]) => {
@@ -312,11 +400,12 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
                   title={NOME_ATRIBUTO[a]}
                   onClick={() => {
                     const pen = penalidade({ atributo: a });
-                    executar(() => ({
+                    const t = testeComAtivos({ pericia: null, atributo: a }, 0, pen.n);
+                    void executar(() => ({
                       ...base,
-                      expressao: exprComPenalidade(a, 0, pen.n),
-                      titulo: `Teste de ${NOME_ATRIBUTO[a]}${pen.n ? ` ${textoPenalidade(pen)}` : ""}`,
-                    }));
+                      expressao: t.expressao,
+                      titulo: `Teste de ${NOME_ATRIBUTO[a]}${pen.n ? ` ${textoPenalidade(pen)}` : ""}${t.nomes.length ? ` (${t.nomes.join(", ")})` : ""}`,
+                    })).then((f) => f.length && gastar(t.usados));
                   }}
                   className={`flex flex-col items-center rounded-sm py-1.5 ${t.chip}`}
                   disabled={rolando}
@@ -360,20 +449,27 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
         )}
         {mostrarFicha ? (
           <div className="grid min-w-0 gap-3">
-            {preparaveis.length > 0 && (
-              <AntesDoAtaque
-                defs={preparaveis}
-                preparados={prepValidos}
-                custoExtra={condicoes?.custoPE ?? 0}
-                sigla={personagem?.usa_determinacao ? "PD" : "PE"}
-                saldo={personagem ? ((personagem.usa_determinacao ? personagem.pd_atual : personagem.pe_atual) ?? 0) : null}
-                podePagar={!!personagem && !!ajustar}
-                pagando={pagando}
-                onUsar={preparar}
-                onDesfazer={desfazer}
-                escuro={escuro}
-              />
-            )}
+            {(["ataque", "teste"] as const).map((tipo) => {
+              const lista = ativaveis.filter((d) => d.tipo === tipo && d.duracao !== "sempre");
+              return lista.length ? (
+                <BlocoAtivaveis
+                  key={tipo}
+                  titulo={tipo === "ataque" ? "Antes de atacar" : "Antes do teste"}
+                  defs={lista}
+                  todos={ativaveis}
+                  preparados={prepValidos}
+                  ctx={ctx}
+                  custoExtra={condicoes?.custoPE ?? 0}
+                  sigla={sigla}
+                  saldo={personagem ? ((personagem.usa_determinacao ? personagem.pd_atual : personagem.pe_atual) ?? 0) : null}
+                  pagando={pagando}
+                  onUsar={ativar}
+                  onDesfazer={desfazer}
+                  onFimDaCena={fimDaCena}
+                  escuro={escuro}
+                />
+              ) : null;
+            })}
             {daFicha.map((g) => (
               <div key={g.titulo} className="min-w-0">
                 <h3 className={`titulo mb-0.5 text-sm ${t.sutil}`}>{g.titulo}</h3>
@@ -436,7 +532,19 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
                 </ul>
               </div>
             ))}
-            {totalFicha === 0 && (
+            <PainelHabilidades
+              lista={habilidadesFicha.map(({ item, regra }) => ({
+                item: { id: item.id, nome: item.nome, resumo: resumos.get(item.id) ?? "" },
+                regra,
+                dados: regra.dados ?? (regra.modo === "uso" ? (resumos.get(item.id) ?? "").match(/\d+d\d+(?:\s*\+\s*\d+(?!d))?/i)?.[0].replace(/\s/g, "") ?? null : null),
+              }))}
+              custoExtra={condicoes?.custoPE ?? 0}
+              sigla={sigla}
+              pagando={pagando}
+              onUsar={usarHabilidade}
+              escuro={escuro}
+            />
+            {totalFicha === 0 && !habilidadesFicha.length && (
               <p className={`py-1 italic ${t.sutil}`}>
                 Armas, rituais e itens com dados que você adicionar na aba Itens aparecem aqui prontos para rolar, já com as
                 modificações e maldições.
@@ -525,11 +633,12 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
                   key={per.nome}
                   onClick={() => {
                     const pen = condicoes ? condicoes.dados({ atributo: per.atributo, pericia: per.nome }) : { n: 0, de: [] };
-                    executar(() => ({
+                    const t = testeComAtivos({ pericia: per.nome, atributo: per.atributo }, per.bonus, pen.n);
+                    void executar(() => ({
                       ...base,
-                      expressao: exprComPenalidade(per.atributo, per.bonus, pen.n),
-                      titulo: `${per.nome}${pen.n ? ` ${textoPenalidade(pen)}` : ""}`,
-                    }));
+                      expressao: t.expressao,
+                      titulo: `${per.nome}${pen.n ? ` ${textoPenalidade(pen)}` : ""}${t.nomes.length ? ` (${t.nomes.join(", ")})` : ""}`,
+                    })).then((f) => f.length && gastar(t.usados));
                   }}
                   className={`rounded-sm px-2.5 py-1 ${t.chip}`}
                   disabled={rolando}
@@ -722,51 +831,59 @@ function EditorPreset({
   );
 }
 
-/** Habilidades pagas antes de atacar (margem de ameaça, multiplicador). */
-function AntesDoAtaque({
-  defs, preparados, custoExtra, sigla, saldo, podePagar, pagando, onUsar, onDesfazer, escuro,
+/** Ativações antes de atacar ou de testar. */
+function BlocoAtivaveis({
+  titulo, defs, todos, preparados, ctx, custoExtra, sigla, saldo, pagando, onUsar, onDesfazer, onFimDaCena, escuro,
 }: {
-  defs: Preparavel[];
+  titulo: string;
+  defs: Ativavel[];
+  todos: Ativavel[];
   preparados: Preparado[];
+  ctx: Contexto;
   custoExtra: number;
   sigla: string;
   saldo: number | null;
-  podePagar: boolean;
   pagando: string | null;
-  onUsar: (d: Preparavel) => void;
+  onUsar: (d: Ativavel) => void;
   onDesfazer: (p: Preparado) => void;
+  onFimDaCena: () => void;
   escuro?: boolean;
 }) {
   const sutil = escuro ? "text-nevoa/60" : "text-tinta-suave";
   const forte = escuro ? "text-ouro-claro" : "text-marinho";
+  const temCena = defs.some((d) => d.duracao === "cena" && preparados.some((p) => p.id === d.id));
   return (
     <div className={`rounded-sm border p-3 ${escuro ? "border-ouro/30 bg-ouro/5" : "border-ouro-escuro/30 bg-ouro-claro/15"}`}>
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className={`titulo ${forte}`}>Antes de atacar</h3>
+        <h3 className={`titulo ${forte}`}>{titulo}</h3>
         {saldo != null && (
           <span className={`numeros text-sm ${sutil}`}>
             {sigla} {saldo}
           </span>
         )}
       </div>
-      <p className={`text-sm italic ${sutil}`}>Toque para usar. O efeito entra no próximo ataque que valer e some depois dele.</p>
+      <p className={`text-sm italic ${sutil}`}>
+        Toque para ativar. Entra na próxima rolagem que valer e some depois dela; os marcados “na cena” ficam até o fim da cena.
+      </p>
       <ul className="mt-2 grid gap-2">
         {defs.map((d) => {
           const p = preparados.find((x) => x.id === d.id);
-          const custo = d.custo ? d.custo + custoExtra : 0;
-          const efeito = [
-            d.margem ? `+${d.margem[Math.min(p ? p.vezes : 1, d.margem.length) - 1]} na margem` : null,
-            d.multiplicador ? `+${d.multiplicador} no multiplicador` : null,
-          ]
-            .filter(Boolean)
-            .join(", ");
-          const podeMais = !p || p.vezes < d.maxVezes;
+          const recurso = d.recurso ?? "PE";
+          const base = custoDaProxima(d, todos, preparados);
+          const custo = base ? base + (recurso === "PE" ? custoExtra : 0) : 0;
+          const rot = recurso === "PE" ? sigla : recurso;
+          const mais = podeMais(d, todos, preparados, ctx);
+          const efeito = descreverEfeito(d.efeito(p ? p.vezes : 1, ctx), d.tipo);
           return (
             <li key={d.id} className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
                 <span className={`titulo block ${forte}`}>
                   {d.nome}
-                  {p && <span className="ml-1.5 text-sm font-normal">{p.vezes > 1 ? `pronto ×${p.vezes}` : "pronto"}</span>}
+                  {p && (
+                    <span className="ml-1.5 text-sm font-normal">
+                      {d.duracao === "cena" ? "ativo na cena" : p.vezes > 1 ? `pronto ×${p.vezes}` : "pronto"}
+                    </span>
+                  )}
                 </span>
                 <span className={`block text-sm ${sutil}`}>
                   {efeito} no {d.textoVale}
@@ -777,21 +894,109 @@ function AntesDoAtaque({
                 <button
                   onClick={() => onDesfazer(p)}
                   className={`shrink-0 px-1 text-sm underline underline-offset-2 ${sutil}`}
-                  title={p.pago ? `Devolve ${p.pago} ${sigla}` : "Cancela"}
+                  title={p.pago ? `Devolve ${p.pago} ${rot}` : "Cancela"}
                 >
                   Desfazer
                 </button>
               )}
-              {podeMais && (
+              {mais && (
                 <button
                   onClick={() => onUsar(d)}
-                  disabled={(!!custo && !podePagar) || pagando === d.id || (saldo != null && saldo < custo)}
+                  disabled={pagando === d.id || (recurso === "PE" && saldo != null && saldo < custo)}
                   className={`numeros shrink-0 rounded-sm px-2.5 py-1 text-sm disabled:opacity-40 ${
                     p ? (escuro ? "border border-ouro/40 text-ouro-claro" : "border border-marinho/40 text-marinho") : "botao-ouro"
                   }`}
                 >
-                  {pagando === d.id ? "…" : !custo ? d.nome : p ? `+1 vez (${custo} ${sigla})` : `Usar (${custo} ${sigla})`}
+                  {pagando === d.id ? "…" : p ? `+1 (${custo} ${rot})` : custo ? `Usar (${custo} ${rot})` : "Aplicar"}
                 </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {temCena && (
+        <button onClick={onFimDaCena} className={`mt-2 text-sm underline underline-offset-2 ${sutil}`}>
+          Fim da cena: encerrar os efeitos de cena
+        </button>
+      )}
+    </div>
+  );
+}
+
+const ROTULO_MODO: Record<Regra["modo"], string> = {
+  auto: "Automática",
+  antes: "Ativável",
+  uso: "Usar",
+  ficha: "Na ficha",
+  passiva: "Passiva",
+};
+
+/** Todas as habilidades da ficha e como cada uma entra no site. */
+function PainelHabilidades({
+  lista, custoExtra, sigla, pagando, onUsar, escuro,
+}: {
+  lista: { item: { id: string; nome: string; resumo: string }; regra: Regra; dados: string | null }[];
+  custoExtra: number;
+  sigla: string;
+  pagando: string | null;
+  onUsar: (nome: string, regra: Regra, custo: number, dados: string | null) => void;
+  escuro?: boolean;
+}) {
+  const [variavel, setVariavel] = useState<Record<string, number>>({});
+  const [filtro, setFiltro] = useState<"todas" | "usar">("todas");
+  const sutil = escuro ? "text-nevoa/60" : "text-tinta-suave";
+  const forte = escuro ? "text-ouro-claro" : "text-marinho";
+  const chip = escuro ? "border-ouro/30 text-nevoa/80" : "border-ouro-escuro/40 text-tinta-suave";
+  const mostradas = filtro === "usar" ? lista.filter((x) => x.regra.modo === "uso") : lista;
+  if (!lista.length) return null;
+  return (
+    <div className="min-w-0">
+      <div className="mb-1 flex items-baseline justify-between gap-2">
+        <h3 className={`titulo text-sm ${sutil}`}>Habilidades e poderes</h3>
+        <button onClick={() => setFiltro((f) => (f === "todas" ? "usar" : "todas"))} className={`text-sm underline underline-offset-2 ${sutil}`}>
+          {filtro === "todas" ? "Só as de usar" : "Ver todas"}
+        </button>
+      </div>
+      <ul className={`divide-y ${escuro ? "divide-ouro/10" : "divide-ouro-escuro/15"}`}>
+        {mostradas.map(({ item, regra, dados }) => {
+          const recurso = regra.recurso ?? "PE";
+          const rot = recurso === "PE" ? sigla : recurso;
+          const base = regra.custo === "variavel" ? variavel[item.id] ?? regra.custoMin ?? 1 : regra.custo ?? 0;
+          const custo = base ? base + (recurso === "PE" ? custoExtra : 0) : 0;
+          return (
+            <li key={item.id} className="flex items-center gap-2 py-1.5">
+              <div className="min-w-0 flex-1">
+                <span className={`titulo ${forte}`}>{item.nome}</span>
+                <span className={`ml-2 inline-block rounded-sm border px-1.5 text-xs ${chip}`}>{ROTULO_MODO[regra.modo]}</span>
+                <span className={`block text-sm ${sutil}`}>
+                  {regra.texto}
+                  {regra.limite ? ` ${regra.limite}.` : ""}
+                </span>
+              </div>
+              {regra.modo === "uso" && (
+                <span className="flex shrink-0 items-center gap-1">
+                  {regra.custo === "variavel" && (
+                    <input
+                      type="number"
+                      min={regra.custoMin ?? 1}
+                      max={20}
+                      value={variavel[item.id] ?? regra.custoMin ?? 1}
+                      onChange={(e) =>
+                        setVariavel((v) => ({ ...v, [item.id]: Math.max(regra.custoMin ?? 1, Math.min(20, Number(e.target.value) || 1)) }))
+                      }
+                      aria-label={`${rot} gastos em ${item.nome}`}
+                      className={`numeros w-12 rounded-sm border px-1 py-1 text-sm ${escuro ? "border-ouro/30 bg-noite text-nevoa" : "border-ouro-escuro/40 bg-pergaminho-claro"}`}
+                    />
+                  )}
+                  <button
+                    onClick={() => onUsar(item.nome, regra, base, dados)}
+                    disabled={pagando === `uso:${item.nome}`}
+                    className="botao-ouro numeros px-2.5 py-1 text-sm disabled:opacity-40"
+                    title={dados ? `Desconta o custo, registra na mesa e rola ${dados}` : "Desconta o custo e registra na mesa"}
+                  >
+                    {pagando === `uso:${item.nome}` ? "…" : custo ? `Usar (${custo} ${rot})` : "Usar"}
+                  </button>
+                </span>
               )}
             </li>
           );

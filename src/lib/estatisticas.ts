@@ -33,7 +33,14 @@ const MELHORIA_DESLOC: Record<string, number> = { lepida: 3 };
 /** Itens conhecidos que mudam o deslocamento sem ter o campo no catálogo. */
 const ITEM_DESLOC: Record<string, number> = { "tenis lepidos": 3 };
 /** Poderes com bônus fixo. */
-const PODER_DESLOC: Record<string, number> = { atletico: 3, "correria desesperada": 3 };
+const PODER_DESLOC: Record<string, number> = { atletico: 3, "correria desesperada": 3, chispa: 9 };
+/** Poderes, origens e aliados que somam na Defesa sempre. */
+const PODER_DEFESA: [string, string, number][] = [
+  ["policial", "Policial", 2],
+  ["precognicao", "Precognição", 2],
+  ["reflexos defensivos", "Reflexos Defensivos", 2],
+  ["drone protetor", "Drone Protetor", 5],
+];
 
 function semParenteses(n: string) {
   return normalizar(n).replace(/\s*\(.*\)\s*$/, "").trim();
@@ -75,6 +82,11 @@ export function calcularEstatisticas(args: {
   const poderes = new Set(itens.filter((i) => i.secao === "habilidades").map((i) => chaveHabilidade(i.nome)));
   if (poderes.has("tanque de guerra") && temPesada) partesDef.push({ rotulo: "Tanque de Guerra", valor: 2 });
   if (poderes.has("especialista em protecao leve") && temLeve) partesDef.push({ rotulo: "Especialista em Proteção Leve", valor: 2 });
+  for (const [k, rotulo, v] of PODER_DEFESA) if (poderes.has(k)) partesDef.push({ rotulo, valor: v });
+  // Inquebrável: machucado (menos da metade do PV) ganha +5 na Defesa
+  const pvMax = args.ficha?.pv_max ?? 0;
+  if (args.comCondicoes && poderes.has("inquebravel") && pvMax > 0 && args.personagem.pv_atual < pvMax / 2)
+    partesDef.push({ rotulo: "Inquebrável (machucado)", valor: 5 });
   const ajusteDef = detalhes?.defesa_ajuste ?? 0;
   if (ajusteDef) partesDef.push({ rotulo: "Ajuste", valor: ajusteDef });
   const baseDef = partesDef.reduce((s, p) => s + p.valor, 0);

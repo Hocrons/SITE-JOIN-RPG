@@ -117,7 +117,8 @@ export interface Rolagem {
   titulo: string | null;
   expressao: string;
   detalhes: { termos: TermoRolagem[]; margem: number; critico_aplicado: boolean;
-    dados_crit?: number | null; multiplicador: number; maximo?: boolean };
+    dados_crit?: number | null; multiplicador: number; maximo?: boolean;
+    uso?: boolean; custo?: number; recurso?: string; detalhe?: string | null };
   total: number;
   critico: boolean;
   secreta: boolean;

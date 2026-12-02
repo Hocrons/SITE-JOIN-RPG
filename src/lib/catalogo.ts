@@ -307,10 +307,12 @@ export function armaComMelhorias(
   multiplicador: number,
   melhorias: Melhoria[] = [],
   forca = 0,
-  extra: { ameaca?: number; dadoExtra?: number; fixo?: number } = {},
+  extra: { ameaca?: number; dadoExtra?: number; fixo?: number; ataque?: number; dadosExtras?: string[] } = {},
 ) {
   const e = efeitosArma(melhorias);
   e.ameaca += extra.ameaca ?? 0;
+  e.ataque += extra.ataque ?? 0;
+  e.dadosExtras.push(...(extra.dadosExtras ?? []));
   e.dadoExtra += extra.dadoExtra ?? 0;
   e.fixo += extra.fixo ?? 0;
   // dobrar a margem vem antes dos aumentos (ex.: 19 → 17, depois −2)

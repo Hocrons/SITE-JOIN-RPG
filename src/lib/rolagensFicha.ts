@@ -2,7 +2,8 @@ import { armaComMelhorias, type EntradaCatalogo, type ItemPersonagem } from "./c
 import type { Preset } from "./dados";
 import { normalizar } from "./catalogo";
 import { municaoCarregada, melhoriasComMunicao } from "./municao";
-import { efeitosDaFicha, ehArmaDeFogo, temMiraDePrecisao, type TipoAtaque } from "./efeitos";
+import { chaveHabilidade, efeitosDaFicha, ehArmaDeFogo, type TipoAtaque } from "./efeitos";
+import { temMiraDePrecisao } from "./habilidades";
 import type { Atributo, Pericia } from "./tipos";
 
 export interface RolagemFicha {
@@ -61,12 +62,21 @@ export function rolagensDaFicha(
   catalogo: Map<string, EntradaCatalogo>,
   pericias: Pericia[],
   atributos: Partial<Record<Atributo, number>> = {},
+  nex = 0,
 ): GrupoFicha[] {
   const armas: RolagemFicha[] = [];
   const rituais: RolagemFicha[] = [];
   const outros: RolagemFicha[] = [];
   const habilidades: RolagemFicha[] = [];
   const efeitos = efeitosDaFicha(itens, catalogo, atributos);
+  const poderes = new Set(itens.filter((i) => i.secao === "habilidades").map((i) => chaveHabilidade(i.nome)));
+  // Ritual Potente (+Int) e Ritual Intenso (+Pre) no dano e na cura dos rituais
+  const somaRitual =
+    (poderes.has("ritual potente") ? atributos.INT ?? 0 : 0) + (poderes.has("ritual intenso") ? atributos.PRE ?? 0 : 0);
+  const notaRitual = [poderes.has("ritual potente") ? "Ritual Potente" : null, poderes.has("ritual intenso") ? "Ritual Intenso" : null]
+    .filter(Boolean)
+    .join(" e ");
+  const comSoma = (expr: string) => (somaRitual ? `${expr}+${somaRitual}` : expr);
 
   for (const i of itens) {
     const c = i.catalogo_id ? catalogo.get(i.catalogo_id) : undefined;
@@ -107,6 +117,7 @@ export function rolagensDaFicha(
           expressao: arma.dano,
           dadosCrit: arma.dadosCrit,
           critMaximo: !!bonus.critMaximo,
+          dadosAtaque: bonus.d20 || undefined,
         }),
         nota: [
           bonus.favorita ? "★ Favorita" : null,
@@ -127,8 +138,8 @@ export function rolagensDaFicha(
       if (base) {
         rituais.push({
           origem: i.nome,
-          preset: presetVirtual(`${i.id}:b`, { titulo: i.nome, tipo: "livre", expressao: base }),
-          nota: custo ? `${custo} PE` : undefined,
+          preset: presetVirtual(`${i.id}:b`, { titulo: i.nome, tipo: "livre", expressao: comSoma(base) }),
+          nota: [custo ? `${custo} PE` : null, somaRitual ? `${notaRitual} +${somaRitual}` : null].filter(Boolean).join("; ") || undefined,
         });
       }
       for (const [forma, rotulo] of [["discente", "discente"], ["verdadeiro", "verdadeiro"]] as const) {
@@ -138,7 +149,7 @@ export function rolagensDaFicha(
         if (expr) {
           rituais.push({
             origem: i.nome,
-            preset: presetVirtual(`${i.id}:${forma}`, { titulo: `${i.nome} (${rotulo})`, tipo: "livre", expressao: expr }),
+            preset: presetVirtual(`${i.id}:${forma}`, { titulo: `${i.nome} (${rotulo})`, tipo: "livre", expressao: comSoma(expr) }),
             nota: extra ? `${custo + Number(extra)} PE` : undefined,
           });
         }
@@ -148,7 +159,9 @@ export function rolagensDaFicha(
 
     // demais itens, poderes e habilidades: qualquer dado citado no texto
     const textos = dadosNoTexto(c?.resumo ?? i.resumo);
-    const destino = i.secao === "inventario" ? outros : habilidades;
+    // habilidades e poderes ficam no painel de habilidades da aba Dados
+    if (i.secao !== "inventario") continue;
+    const destino = outros;
     textos.forEach((expr, k) =>
       destino.push({
         origem: i.nome,
@@ -160,6 +173,29 @@ export function rolagensDaFicha(
         nota: (c?.resumo ?? i.resumo)?.slice(0, 90),
       }),
     );
+  }
+
+  // Artista Marcial: o ataque desarmado vira arma com o dado do NEX
+  if (poderes.has("artista marcial")) {
+    const dado = nex >= 70 ? "1d10" : nex >= 35 ? "1d8" : "1d6";
+    const forca = atributos.FOR ?? 0;
+    const sem: TipoAtaque = { corpo: true, fogo: false, disparo: false, favorita: false };
+    const extra = (poderes.has("lutador") ? 2 : 0) + forca;
+    armas.push({
+      origem: "Artista Marcial",
+      ataque: sem,
+      preset: presetVirtual("desarmado", {
+        titulo: "Desarmado (Artista Marcial)",
+        tipo: "arma",
+        atributo: "FOR",
+        bonus: bonusPericia(pericias, "Luta"),
+        margem: 20 - (poderes.has("golpe de sorte") ? 1 : 0),
+        multiplicador: 2,
+        expressao: `${dado}${extra ? `+${extra}` : ""}`,
+        dadosCrit: 1,
+      }),
+      nota: ["Luta", forca ? `Força +${forca} no dano` : null, poderes.has("lutador") ? "Lutador +2" : null, "arma ágil: pode usar Agilidade"].filter(Boolean).join("; "),
+    });
   }
 
   return [

@@ -22,6 +22,8 @@ export interface Preset {
   dadosCrit?: number | null;
   /** Só nas rolagens da ficha: no crítico o dano sai no máximo (Atirar para Matar). */
   critMaximo?: boolean;
+  /** Só nas rolagens da ficha: d20 a mais no teste de ataque (aliados, poderes). */
+  dadosAtaque?: number;
 }
 
 const RE_EXPRESSAO = /^[+-]?(\d*d\d+(k[hl]\d+)?|\d+)([+-](\d*d\d+(k[hl]\d+)?|\d+))*$/;
@@ -78,9 +80,9 @@ export function descreverPreset(p: Preset): string {
   const margem = p.margem && p.margem < 20 ? `, crítico ${p.margem}` : "";
   switch (p.tipo) {
     case "teste":
-      return `Teste de ${p.atributo ?? "?"}${bonus}${margem}`;
+      return `Teste de ${p.atributo ?? "?"}${p.dadosAtaque ? ` +${p.dadosAtaque}d20` : ""}${bonus}${margem}`;
     case "arma":
-      return `Ataque ${p.atributo ?? "?"}${bonus}${margem}; dano ${p.expressao} ×${p.multiplicador}`;
+      return `Ataque ${p.atributo ?? "?"}${p.dadosAtaque ? ` +${p.dadosAtaque}d20` : ""}${bonus}${margem}; dano ${p.expressao} ×${p.multiplicador}`;
     case "dano":
       return `Dano ${p.expressao}, crítico ×${p.multiplicador}`;
     default:

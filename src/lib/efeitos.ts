@@ -36,6 +36,7 @@ const REGRAS: Record<string, Regra> = {
   "disparo da morte": { automatico: "Na aba Dados: 3 PE para +2 na margem do ataque com arma de fogo ou de disparo." },
   "alvo-prioritario": { lembrete: "5 PE marca um alvo: VD até 200 zera com qualquer dano; acima disso, +5 na margem contra ele." },
   "ataque furtivo": { lembrete: "Contra alvo desprevenido ou flanqueado, 1 PE: dano furtivo extra." },
+  operario: { alvo: "arma", automatico: "+1 no ataque, no dano e na margem da arma escolhida." },
   "lamina maldita": { alvo: "arma", automatico: "Ataca com Ocultismo usando a arma escolhida (amaldiçoada)." },
   "inventario otimizado": { automatico: "Carga calculada com Força + Intelecto." },
   "inventario organizado": { automatico: "Soma Intelecto na carga; itens de 0,5 espaço ocupam 0,25." },
@@ -71,6 +72,11 @@ export interface BonusArma {
   /** De onde vieram os bônus e lembretes para a hora do ataque. */
   notas: string[];
   favorita: boolean;
+  /** Bônus fixo e dados de d20 a mais no teste de ataque. */
+  ataque: number;
+  d20: number;
+  /** Dados de dano a mais que não multiplicam no crítico (aliados, poderes). */
+  dadosExtras: string[];
   /** Crítico causa dano máximo (Atirar para Matar). */
   critMaximo?: boolean;
 }
@@ -145,7 +151,18 @@ export function efeitosDaFicha(
   const FOR = atributos.FOR ?? 0;
 
   const arma = (i: ItemPersonagem, c: EntradaCatalogo | undefined): BonusArma => {
-    const b: BonusArma = { ameaca: 0, dadoExtra: 0, fixo: 0, notas: [], favorita: favoritaId === i.id, critMaximo: false };
+    const b: BonusArma = { ameaca: 0, dadoExtra: 0, fixo: 0, notas: [], favorita: favoritaId === i.id, critMaximo: false, ataque: 0, d20: 0, dadosExtras: [] };
+    const sub = String(c?.dados.subtipo ?? "");
+    const fogo = ehArmaDeFogo(c);
+    const disparo = /disparo/i.test(sub);
+    const taticas = /t[aá]ticas/i.test(sub);
+    const improvisada = /improvisad/i.test(`${sub} ${c?.nome ?? ""} ${i.nome}`);
+    const AGI = atributos.AGI ?? 0;
+    const add = (cond: boolean, nota: string, f: () => void) => {
+      if (!cond) return;
+      f();
+      b.notas.push(nota);
+    };
     const corpo = ehCorpoACorpo(c);
     if (b.favorita) {
       if (tem.has("maquina de matar")) {
@@ -160,6 +177,29 @@ export function efeitosDaFicha(
       b.ameaca += 2;
       b.notas.push("Técnica Letal: +2 margem");
     }
+    add(corpo && tem.has("golpe pesado"), "Golpe Pesado: +1 dado", () => (b.dadoExtra += 1));
+    add(corpo && tem.has("ana"), "Ana: +1 dado", () => (b.dadoExtra += 1));
+    add(improvisada && tem.has("especialista em armas improvisadas"), "Armas Improvisadas: +1 dado", () => (b.dadoExtra += 1));
+    add(corpo && tem.has("lutador"), "Lutador: +2 no dano", () => (b.fixo += 2));
+    add(fogo && tem.has("militar"), "Militar: +2 no dano", () => (b.fixo += 2));
+    add(fogo && taticas && tem.has("balistica avancada"), "Balística Avançada: +2 no dano", () => (b.fixo += 2));
+    add(taticas && !fogo && (corpo || disparo) && tem.has("ninja urbano"), "Ninja Urbano: +2 no dano", () => (b.fixo += 2));
+    add(disparo && !!AGI && tem.has("tiro certeiro"), `Tiro Certeiro: +${AGI} (Agi) no dano`, () => (b.fixo += AGI));
+    const operario = tem.get("operario");
+    add(!!operario && alvoDe(operario) === i.id, "Operário: +1 ataque, dano e margem", () => {
+      b.ataque += 1;
+      b.fixo += 1;
+      b.ameaca += 1;
+    });
+    add(tem.has("jonas aguiar"), "Jonas Aguiar: +1d20 no ataque", () => (b.d20 += 1));
+    add(tem.has("drone atirador"), "Drone Atirador: +1d20 no ataque", () => (b.d20 += 1));
+    add(corpo && tem.has("tuco"), "Tuco: +1d20 e +1d6", () => {
+      b.d20 += 1;
+      b.dadosExtras.push("1d6");
+    });
+    add(tem.has("argano"), "Argano: +1d12", () => b.dadosExtras.push("1d12"));
+    add(tem.has("dalmo magno"), "Dalmo Magno: +1d10", () => b.dadosExtras.push("1d10"));
+    add(tem.has("kemi"), "Kemi: +3d4", () => b.dadosExtras.push("3d4"));
     if (tem.has("golpe de sorte")) {
       b.ameaca += 1;
       b.notas.push("Golpe de Sorte: +1 margem");
@@ -178,7 +218,7 @@ export function efeitosDaFicha(
       b.pericia = { nome: "Ocultismo", atributo: "INT" };
       b.notas.push("Lâmina Maldita: ataque com Ocultismo");
     }
-    if (tem.has("ataque furtivo")) b.notas.push("Ataque Furtivo se o alvo estiver desprevenido");
+
     return b;
   };
 
@@ -250,103 +290,4 @@ export interface TipoAtaque {
   favorita: boolean;
   /** Arma que ganha +5 na margem ao mirar (fuzil de precisão e afins) e o atirador é veterano em Pontaria. */
   miraPrecisa?: boolean;
-}
-
-/** Armas com a regra do fuzil de precisão: mirando, veterano em Pontaria ganha +5 na margem. */
-export function temMiraDePrecisao(nome: string) {
-  return /fuzil de precis|\bdmr\b|marksman|sniper fantasma/.test(normalizar(nome));
-}
-
-export interface Preparavel {
-  /** Identificador estável (habilidade + efeito). */
-  id: string;
-  /** Nome do item na ficha que libera o efeito. */
-  habilidade: string;
-  nome: string;
-  /** Custo em PE de cada uso. */
-  custo: number;
-  /** Aumento da margem de ameaça por número de usos no mesmo ataque (índice 0 = 1 uso). */
-  margem?: number[];
-  multiplicador?: number;
-  /** Quantas vezes pode ser pago para o mesmo ataque. */
-  maxVezes: number;
-  /** Condição que o sistema não confere sozinho. */
-  requisito?: string;
-  /** Para quais ataques vale. */
-  vale: (a: TipoAtaque) => boolean;
-  textoVale: string;
-}
-
-const distancia = (a: TipoAtaque) => !a.corpo;
-
-const PREPARAVEIS: (Omit<Preparavel, "habilidade"> & { chave: string; emQualquerSecao?: boolean })[] = [
-  { id: "disparo-letal", chave: "disparo letal", nome: "Disparo Letal", custo: 1, margem: [2], maxVezes: 1, requisito: "Só depois de mirar", vale: distancia, textoVale: "próximo ataque à distância" },
-  { id: "tiro-intuitivo", chave: "tiro intuitivo", nome: "Tiro Intuitivo", custo: 2, margem: [2], maxVezes: 1, requisito: "Sem ter mirado", vale: distancia, textoVale: "próximo ataque à distância" },
-  { id: "disparo-da-morte", chave: "disparo da morte", nome: "Disparo da Morte", custo: 3, margem: [2], maxVezes: 1, vale: (a) => a.fogo || a.disparo, textoVale: "próximo ataque com arma de fogo ou de disparo" },
-  { id: "sublime-letal", chave: "tecnica sublime", nome: "Letal (Técnica Sublime)", custo: 2, margem: [2, 5], maxVezes: 2, vale: (a) => a.favorita, textoVale: "próximo ataque com a favorita" },
-  { id: "secreta-destruidor", chave: "tecnica secreta", nome: "Destruidor (Técnica Secreta)", custo: 2, multiplicador: 1, maxVezes: 1, vale: (a) => a.favorita, textoVale: "próximo ataque com a favorita" },
-  { id: "jasper-letalidade", chave: "jasper", nome: "Letalidade do Ceifador (Jasper)", custo: 2, margem: [2], maxVezes: 1, vale: () => true, textoVale: "próximo ataque", emQualquerSecao: true },
-];
-
-const MIRAR: Preparavel = {
-  id: "mirar",
-  habilidade: "Mirar",
-  nome: "Mirar",
-  custo: 0,
-  margem: [5],
-  maxVezes: 1,
-  requisito: "Ação de movimento; só vale sendo veterano em Pontaria",
-  vale: (a) => !!a.miraPrecisa,
-  textoVale: "próximo ataque com fuzil de precisão",
-};
-
-/** Efeitos de margem e crítico que a ficha pode ativar antes de atacar. */
-export function preparaveisDaFicha(itens: ItemPersonagem[]): Preparavel[] {
-  const base = itens.some((i) => i.secao === "inventario" && temMiraDePrecisao(i.nome)) ? [MIRAR] : [];
-  return [...base, ...preparaveisDeHabilidades(itens)];
-}
-
-function preparaveisDeHabilidades(itens: ItemPersonagem[]): Preparavel[] {
-  const nomes = new Map<string, string>();
-  for (const i of itens) {
-    const k = `${i.secao === "habilidades" ? "h" : "o"}:${chaveHabilidade(i.nome)}`;
-    if (!nomes.has(k)) nomes.set(k, i.nome);
-  }
-  const out: Preparavel[] = [];
-  for (const p of PREPARAVEIS) {
-    const nome = nomes.get(`h:${p.chave}`) ?? (p.emQualquerSecao ? nomes.get(`o:${p.chave}`) : undefined);
-    if (!nome) continue;
-    const { chave: _c, emQualquerSecao: _e, ...resto } = p;
-    void _c;
-    void _e;
-    out.push({ ...resto, habilidade: nome });
-  }
-  return out;
-}
-
-/** Uma habilidade já paga, esperando o próximo ataque. */
-export interface Preparado {
-  id: string;
-  vezes: number;
-  /** PE (ou PD) pagos, para devolver se cancelar. */
-  pago: number;
-  campo: "pe_atual" | "pd_atual";
-}
-
-/** Soma o que os preparados dão para um ataque e diz quais deles serão gastos. */
-export function aplicarPreparados(prep: Preparado[], defs: Preparavel[], ataque: TipoAtaque) {
-  let margem = 0;
-  let multiplicador = 0;
-  const usados: string[] = [];
-  const nomes: string[] = [];
-  for (const p of prep) {
-    const d = defs.find((x) => x.id === p.id);
-    if (!d || !d.vale(ataque)) continue;
-    const m = d.margem ? d.margem[Math.min(p.vezes, d.margem.length) - 1] ?? 0 : 0;
-    margem += m;
-    multiplicador += (d.multiplicador ?? 0) * p.vezes;
-    usados.push(p.id);
-    nomes.push(p.vezes > 1 ? `${d.nome} ×${p.vezes}` : d.nome);
-  }
-  return { margem, multiplicador, usados, nomes };
 }

@@ -154,7 +154,7 @@ export function LateralJogador({
         </section>
       )}
 
-      <Rolador mesaId={mesaId} personagemId={eu.id} atributos={detalhes?.atributos} pericias={detalhes?.pericias ?? []} eMestre={false} condicoes={cond} fichaAlternativa={eu.ancora_ativa} personagem={eu} ajustar={dados.ajustar} />
+      <Rolador mesaId={mesaId} personagemId={eu.id} atributos={detalhes?.atributos} pericias={detalhes?.pericias ?? []} eMestre={false} condicoes={cond} fichaAlternativa={eu.ancora_ativa} personagem={eu} ajustar={dados.ajustar} nex={f?.nex ?? 0} />
     </div>
   );
 }

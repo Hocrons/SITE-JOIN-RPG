@@ -59,6 +59,29 @@ export function CartaoRolagem({ r, escuro, destaque }: Props) {
   const hora = new Date(r.criado_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   const fundo = escuro ? "border-ouro/20 bg-noite-2" : "border-ouro-escuro/30 bg-pergaminho-claro";
 
+  // uso de habilidade: sem dados, só quem usou, o quê e quanto custou
+  if (r.detalhes?.uso) {
+    const d = r.detalhes;
+    return (
+      <article className={`min-w-0 rounded-sm border border-dashed px-3 py-1.5 ${fundo} ${destaque ? "ring-2 ring-ouro/60" : ""}`}>
+        <p className="flex min-w-0 items-baseline gap-2">
+          <span className={`titulo shrink-0 ${escuro ? "text-ouro-claro" : "text-marinho"}`}>{r.autor}</span>
+          <span className="min-w-0 truncate">
+            usou <span className="titulo">{r.titulo}</span>
+            {d.custo ? <span className="numeros opacity-80"> ({d.custo} {d.recurso})</span> : null}
+          </span>
+          <span className="ml-auto shrink-0 text-xs opacity-50">{hora}</span>
+        </p>
+        {(d.detalhe || r.secreta) && (
+          <p className="text-sm italic opacity-70">
+            {d.detalhe}
+            {r.secreta ? `${d.detalhe ? " · " : ""}🔒 só o mestre vê` : ""}
+          </p>
+        )}
+      </article>
+    );
+  }
+
   return (
     <article
       className={`min-w-0 rounded-sm border px-3 py-2 ${fundo} ${r.critico ? "!border-ouro shadow-[0_0_0_1px_var(--color-ouro)]" : ""} ${
