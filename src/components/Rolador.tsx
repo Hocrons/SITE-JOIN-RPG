@@ -101,8 +101,14 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
   const [pagando, setPagando] = useState<string | null>(null);
 
   async function preparar(d: Preparavel) {
-    if (!personagem || !ajustar) return;
+    if (!personagem) return;
     const campo: Preparado["campo"] = personagem.usa_determinacao ? "pd_atual" : "pe_atual";
+    // ações sem custo (Mirar) não passam pelo PE
+    if (!d.custo) {
+      setPreparados((l) => (l.some((x) => x.id === d.id) ? l : [...l, { id: d.id, vezes: 1, pago: 0, campo: "pe_atual" }]));
+      return;
+    }
+    if (!ajustar) return;
     const custo = d.custo + (condicoes?.custoPE ?? 0);
     const saldo = (personagem[campo] as number | null) ?? 0;
     const sigla = campo === "pd_atual" ? "PD" : "PE";
@@ -372,7 +378,7 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
               <div key={g.titulo} className="min-w-0">
                 <h3 className={`titulo mb-0.5 text-sm ${t.sutil}`}>{g.titulo}</h3>
                 <ul className={`divide-y ${escuro ? "divide-ouro/10" : "divide-ouro-escuro/15"}`}>
-                  {g.itens.map(({ preset: original, nota, ataque }) => {
+                  {g.itens.map(({ preset: original, nota, ataque, municao, aviso }) => {
                     const { p, usados, nomes } = comPreparados(original, ataque);
                     return (
                     <li key={p.id} className="flex items-center gap-2 py-1.5">
@@ -382,6 +388,13 @@ export function Rolador({ mesaId, personagemId, atributos, pericias = [], eMestr
                           {descreverPreset(p)}
                           {nota ? ` (${nota})` : ""}
                         </span>
+                        {municao && (
+                          <span className={`block text-sm ${municao.falta ? "font-semibold text-pv-vivo" : escuro ? "text-nevoa/75" : "text-tinta"}`}>
+                            {municao.falta ? "⚠ " : ""}
+                            {municao.texto}
+                          </span>
+                        )}
+                        {aviso && <span className={`block text-sm italic ${t.sutil}`}>{aviso}</span>}
                         {nomes.length > 0 && (
                           <span className={`block text-sm font-semibold ${escuro ? "text-ouro-claro" : "text-marinho"}`}>
                             Entra neste ataque: {nomes.join(", ")}
@@ -736,11 +749,11 @@ function AntesDoAtaque({
           </span>
         )}
       </div>
-      <p className={`text-sm italic ${sutil}`}>Toque para pagar. O efeito entra no próximo ataque que valer e some depois dele.</p>
+      <p className={`text-sm italic ${sutil}`}>Toque para usar. O efeito entra no próximo ataque que valer e some depois dele.</p>
       <ul className="mt-2 grid gap-2">
         {defs.map((d) => {
           const p = preparados.find((x) => x.id === d.id);
-          const custo = d.custo + custoExtra;
+          const custo = d.custo ? d.custo + custoExtra : 0;
           const efeito = [
             d.margem ? `+${d.margem[Math.min(p ? p.vezes : 1, d.margem.length) - 1]} na margem` : null,
             d.multiplicador ? `+${d.multiplicador} no multiplicador` : null,
@@ -764,7 +777,7 @@ function AntesDoAtaque({
                 <button
                   onClick={() => onDesfazer(p)}
                   className={`shrink-0 px-1 text-sm underline underline-offset-2 ${sutil}`}
-                  title={`Devolve ${p.pago} ${sigla}`}
+                  title={p.pago ? `Devolve ${p.pago} ${sigla}` : "Cancela"}
                 >
                   Desfazer
                 </button>
@@ -772,12 +785,12 @@ function AntesDoAtaque({
               {podeMais && (
                 <button
                   onClick={() => onUsar(d)}
-                  disabled={!podePagar || pagando === d.id || (saldo != null && saldo < custo)}
+                  disabled={(!!custo && !podePagar) || pagando === d.id || (saldo != null && saldo < custo)}
                   className={`numeros shrink-0 rounded-sm px-2.5 py-1 text-sm disabled:opacity-40 ${
                     p ? (escuro ? "border border-ouro/40 text-ouro-claro" : "border border-marinho/40 text-marinho") : "botao-ouro"
                   }`}
                 >
-                  {pagando === d.id ? "…" : p ? `+1 vez (${custo} ${sigla})` : `Usar (${custo} ${sigla})`}
+                  {pagando === d.id ? "…" : !custo ? d.nome : p ? `+1 vez (${custo} ${sigla})` : `Usar (${custo} ${sigla})`}
                 </button>
               )}
             </li>

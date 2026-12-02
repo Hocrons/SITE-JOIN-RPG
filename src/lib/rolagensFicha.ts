@@ -1,7 +1,8 @@
 import { armaComMelhorias, type EntradaCatalogo, type ItemPersonagem } from "./catalogo";
 import type { Preset } from "./dados";
 import { normalizar } from "./catalogo";
-import { efeitosDaFicha, ehArmaDeFogo, type TipoAtaque } from "./efeitos";
+import { municaoCarregada, melhoriasComMunicao } from "./municao";
+import { efeitosDaFicha, ehArmaDeFogo, temMiraDePrecisao, type TipoAtaque } from "./efeitos";
 import type { Atributo, Pericia } from "./tipos";
 
 export interface RolagemFicha {
@@ -12,6 +13,10 @@ export interface RolagemFicha {
   nota?: string;
   /** Só armas: tipo do ataque, para as habilidades preparadas. */
   ataque?: TipoAtaque;
+  /** Só armas que usam munição: qual pacote entra na rolagem. */
+  municao?: { texto: string; falta: boolean };
+  /** Regra da arma que não pôde ser aplicada (ex.: mirar sem ser veterano). */
+  aviso?: string;
 }
 
 export interface GrupoFicha {
@@ -69,6 +74,9 @@ export function rolagensDaFicha(
     const mel = i.melhorias ?? [];
 
     if (c?.tipo === "arma" && d.dano) {
+      const mun = municaoCarregada(i, c, itens, catalogo);
+      const melArma = melhoriasComMunicao(i, mun.carregada);
+      const daMunicao = (mun.carregada?.melhorias ?? []).filter((m) => !mel.some((x) => x.nome === m.nome));
       const sub = String(d.subtipo ?? "");
       const corpo = /corpo a corpo/i.test(sub);
       const arremesso = /arremess/i.test(`${sub} ${c.resumo}`);
@@ -77,10 +85,18 @@ export function rolagensDaFicha(
       const atributo: Atributo = bonus.pericia?.atributo ?? (corpo ? "FOR" : "AGI");
       // corpo a corpo e arremesso somam a Força no dano (não multiplica no crítico)
       const forca = corpo || arremesso ? atributos.FOR ?? 0 : 0;
-      const arma = armaComMelhorias(String(d.dano).split("/")[0], Number(d.margem ?? 20), Number(d.multiplicador ?? 2), mel, forca, bonus);
+      const precisao = temMiraDePrecisao(`${c.nome} ${i.nome}`);
+      const veterano = bonusPericia(pericias, "Pontaria") >= 10;
+      const arma = armaComMelhorias(String(d.dano).split("/")[0], Number(d.margem ?? 20), Number(d.multiplicador ?? 2), melArma, forca, bonus);
       armas.push({
         origem: i.nome,
-        ataque: { corpo, fogo: ehArmaDeFogo(c), disparo: /disparo/i.test(sub), favorita: bonus.favorita },
+        municao: mun.carregada
+          ? { texto: `Munição: ${mun.carregada.nome}${daMunicao.length ? ` (${daMunicao.map((m) => m.nome).join(", ")})` : ""}`, falta: false }
+          : mun.falta
+            ? { texto: "Escolha a munição na aba Itens", falta: true }
+            : undefined,
+        ataque: { corpo, fogo: ehArmaDeFogo(c), disparo: /disparo/i.test(sub), favorita: bonus.favorita, miraPrecisa: precisao && veterano },
+        aviso: precisao && !veterano ? "Mirar dá +5 na margem só para veterano em Pontaria" : undefined,
         preset: presetVirtual(i.id, {
           titulo: i.nome,
           tipo: "arma",

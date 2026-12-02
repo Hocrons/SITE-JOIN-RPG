@@ -1,5 +1,7 @@
 "use client";
 
+import { municaoCarregada, melhoriasComMunicao, NOME_MUNICAO } from "@/lib/municao";
+
 import { AvisoLimite, type ResultadoAdicionar } from "@/components/AvisoLimite";
 import { useSessao } from "@/lib/sessao";
 import { IconeAlternativa } from "@/components/IconeAlternativa";
@@ -330,13 +332,15 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                 const regra = s.id === "habilidades" ? regraDe(i.nome) : undefined;
                 const bonusArma = c?.tipo === "arma" ? efeitos.arma(i, c) : null;
                 const temBonus = !!bonusArma && (bonusArma.ameaca || bonusArma.dadoExtra || bonusArma.fixo);
+                const mun = c?.tipo === "arma" ? municaoCarregada(i, c, itens.linhas, porId) : null;
+                const melArma = melhoriasComMunicao(i, mun?.carregada ?? null);
                 const arma =
-                  c?.tipo === "arma" && c.dados.dano && (mel.length || temBonus)
+                  c?.tipo === "arma" && c.dados.dano && (melArma.length || temBonus)
                     ? armaComMelhorias(
                         String(c.dados.dano).split("/")[0],
                         Number(c.dados.margem ?? 20),
                         Number(c.dados.multiplicador ?? 2),
-                        mel,
+                        melArma,
                         /corpo a corpo|arremess/i.test(String(c.dados.subtipo ?? "")) ? forca : 0,
                         bonusArma ?? {},
                       )
@@ -398,6 +402,38 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                         </button>
                       ) : null}
                     </div>
+                    {mun?.usa && mun.compativeis.length > 0 && (
+                      <label className="mt-1 flex items-center gap-2 text-sm">
+                        <span className={mun.falta ? "font-semibold text-pv" : "text-tinta-suave"}>
+                          {mun.falta ? "⚠ Munição:" : "Munição:"}
+                        </span>
+                        {mun.compativeis.length === 1 ? (
+                          <span className="min-w-0 truncate text-tinta">
+                            {mun.carregada?.nome}
+                            {mun.carregada?.melhorias?.length ? ` (${mun.carregada.melhorias.map((m) => m.nome).join(", ")})` : ""}
+                          </span>
+                        ) : (
+                          <select
+                            className="campo min-w-0 flex-1 py-1 text-sm"
+                            value={mun.carregada?.id ?? ""}
+                            onChange={(e) => mudar(i, { alvo_id: e.target.value || null })}
+                            aria-label={`Munição de ${i.nome}`}
+                          >
+                            <option value="">— escolha o pacote —</option>
+                            {mun.compativeis.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.nome}
+                                {m.melhorias?.length ? ` (${m.melhorias.map((x) => x.nome).join(", ")})` : " (comum)"}
+                                {m.quantidade > 1 ? ` ×${m.quantidade}` : ""}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </label>
+                    )}
+                    {mun?.usa && mun.compativeis.length === 0 && exp && (
+                      <p className="mt-1 text-sm italic text-tinta-suave">Usa {NOME_MUNICAO[mun.usa].toLowerCase()}; nenhum pacote na ficha.</p>
+                    )}
                     {regra?.alvo === "arma" && (
                       <label className="mt-1 flex items-center gap-2 text-sm">
                         <span className={efeitos.alvoDe(i) ? "text-tinta-suave" : "font-semibold text-pv"}>

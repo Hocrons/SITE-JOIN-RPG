@@ -248,6 +248,13 @@ export interface TipoAtaque {
   fogo: boolean;
   disparo: boolean;
   favorita: boolean;
+  /** Arma que ganha +5 na margem ao mirar (fuzil de precisão e afins) e o atirador é veterano em Pontaria. */
+  miraPrecisa?: boolean;
+}
+
+/** Armas com a regra do fuzil de precisão: mirando, veterano em Pontaria ganha +5 na margem. */
+export function temMiraDePrecisao(nome: string) {
+  return /fuzil de precis|\bdmr\b|marksman|sniper fantasma/.test(normalizar(nome));
 }
 
 export interface Preparavel {
@@ -281,8 +288,25 @@ const PREPARAVEIS: (Omit<Preparavel, "habilidade"> & { chave: string; emQualquer
   { id: "jasper-letalidade", chave: "jasper", nome: "Letalidade do Ceifador (Jasper)", custo: 2, margem: [2], maxVezes: 1, vale: () => true, textoVale: "próximo ataque", emQualquerSecao: true },
 ];
 
+const MIRAR: Preparavel = {
+  id: "mirar",
+  habilidade: "Mirar",
+  nome: "Mirar",
+  custo: 0,
+  margem: [5],
+  maxVezes: 1,
+  requisito: "Ação de movimento; só vale sendo veterano em Pontaria",
+  vale: (a) => !!a.miraPrecisa,
+  textoVale: "próximo ataque com fuzil de precisão",
+};
+
 /** Efeitos de margem e crítico que a ficha pode ativar antes de atacar. */
 export function preparaveisDaFicha(itens: ItemPersonagem[]): Preparavel[] {
+  const base = itens.some((i) => i.secao === "inventario" && temMiraDePrecisao(i.nome)) ? [MIRAR] : [];
+  return [...base, ...preparaveisDeHabilidades(itens)];
+}
+
+function preparaveisDeHabilidades(itens: ItemPersonagem[]): Preparavel[] {
   const nomes = new Map<string, string>();
   for (const i of itens) {
     const k = `${i.secao === "habilidades" ? "h" : "o"}:${chaveHabilidade(i.nome)}`;
