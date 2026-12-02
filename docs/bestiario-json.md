@@ -8,7 +8,7 @@ Bestiário → **Importar** → escolher o `.json`. A janela mostra a prévia (o
 { "formato": "paratus-bestiario", "versao": 1, "fichas": [ { "nome": "Guarda Imperial", "...": "..." } ] }
 ```
 
-Também aceita uma lista de fichas solta ou uma ficha só. O **nome** identifica a ficha: importar de novo com o mesmo nome atualiza.
+Também aceita uma lista de fichas solta ou uma ficha só. **Nome + token + variante** identificam a ficha: importar de novo atualiza. Fichas de variantes diferentes podem ter o mesmo nome (ex.: seis "Guarda Imperial", uma por variante).
 
 | Campo | O que é |
 |---|---|
@@ -17,6 +17,7 @@ Também aceita uma lista de fichas solta ou uma ficha só. O **nome** identifica
 | `faccao` | `imperio`, `rebeliao`, `cidade`, `independentes`, `criaturas` (sem ela, vem do grupo do token) |
 | `vd` | número |
 | `token` | id do token no `manifest.json` do pacote de tokens (sem ele, procura um token com o mesmo nome) |
+| `variante` | opcional: a variante do token (ex.: `recruta`). Com ela, a ficha vale só para aquela variante; sem ela, para todas. A da variante tem prioridade |
 | `descritores`, `tamanho` | texto |
 | `presenca` | `{ "dt": 20, "dano": "2d6 mental", "imunidade": "NEX 40%" }` |
 | `sentidos` | `{ "percepcao": "2O+5", "iniciativa": "2O+10", "especiais": "Visão no escuro" }` |

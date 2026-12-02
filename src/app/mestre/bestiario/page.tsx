@@ -11,7 +11,7 @@ import {
   FACCOES_BESTIARIO, adicionarAoCombate, colocarAmeacas, dificuldade, fichaVazia, somaVD,
   useBestiario, useTokensAmeaca, type EntradaBestiario, type FaccaoBestiario,
 } from "@/lib/bestiario";
-import { basePersonagem, nomeDoPersonagem, useBiblioteca } from "@/lib/biblioteca";
+import { basePersonagem, nomeDoPersonagem, rotuloVariante, useBiblioteca } from "@/lib/biblioteca";
 import { useCenas } from "@/lib/cenas";
 import { useCombateAtivo, type Participante } from "@/lib/combate";
 import { fichaAtiva } from "@/lib/regras";
@@ -66,13 +66,18 @@ export default function Bestiario() {
     if (id) setSel(id);
   }, []);
 
+  // cada token aparece "para todas as variantes" e, se tiver mais de uma, também variante por variante
   const tokensBib = useMemo(() => {
-    const grupos = new Map<string, { chave: string; nome: string }>();
+    const grupos = new Map<string, { chave: string; nome: string; variantes: { chave: string; nome: string }[] }>();
     for (const i of bib.itens) {
       const k = basePersonagem(i);
-      if (!grupos.has(k)) grupos.set(k, { chave: k, nome: nomeDoPersonagem(bib.itens.filter((x) => basePersonagem(x) === k)) });
+      const g = grupos.get(k) ?? { chave: k, nome: nomeDoPersonagem(bib.itens.filter((x) => basePersonagem(x) === k)), variantes: [] };
+      g.variantes.push({ chave: i.chave, nome: `${g.nome}: só ${rotuloVariante(i).toLowerCase()}` });
+      grupos.set(k, g);
     }
-    return [...grupos.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    return [...grupos.values()]
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+      .flatMap((g) => (g.variantes.length > 1 ? [{ chave: g.chave, nome: `${g.nome}: todas as variantes` }, ...g.variantes] : [{ chave: g.chave, nome: g.nome }]));
   }, [bib.itens]);
 
   const lista = useMemo(() => {
@@ -228,6 +233,7 @@ export default function Bestiario() {
                     <span className="text-xs text-nevoa/55">
                       {nomeFaccao(e.faccao)}
                       {e.tipo === "npc" ? " · NPC" : ""}
+                      {e.token_chave?.includes(":") ? ` · variante ${e.token_chave.split(":")[1].replace(/_/g, " ")}` : ""}
                     </span>
                     <span className="numeros text-xs text-nevoa/55">
                       PV {e.ficha.pv ?? "—"} · Def {e.ficha.defesa ?? "—"}

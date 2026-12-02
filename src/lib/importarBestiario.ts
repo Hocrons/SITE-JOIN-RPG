@@ -8,7 +8,8 @@ import type { Atributo } from "./tipos";
  * Arquivo de fichas do bestiário ("paratus-bestiario", versão 1).
  * Aceita: { formato, versao, fichas: [...] }, uma lista de fichas ou uma ficha só.
  * Os campos da ficha podem vir soltos (como no modelo) ou dentro de "ficha".
- * O nome identifica a ficha: importar de novo com o mesmo nome atualiza em vez de duplicar.
+ * "variante" (opcional) liga a ficha só àquela variante do token; sem ela, vale para todas.
+ * Nome + token + variante identificam a ficha: importar de novo atualiza em vez de duplicar.
  */
 export const FORMATO_BESTIARIO = "paratus-bestiario";
 
@@ -63,11 +64,12 @@ export function lerArquivoBestiario(conteudo: string): Bruta[] {
   throw new Error('Não achei fichas no arquivo. Use o modelo: { "formato": "paratus-bestiario", "fichas": [ … ] }.');
 }
 
-/** Acha a imagem do token: pelo "token" do arquivo (id do manifest) ou pelo nome. */
-function acharToken(chave: string, nome: string, itens: ItemBiblioteca[]) {
+/** Acha a imagem do token: pelo "token" do arquivo (id do manifest, e a variante se houver) ou pelo nome. */
+function acharToken(chave: string, variante: string, nome: string, itens: ItemBiblioteca[]) {
   if (chave) {
     const k = sem(chave);
     const doId = itens.filter((i) => sem(basePersonagem(i)) === k || sem(i.chave) === k);
+    if (variante) return doId.find((i) => sem(i.variante) === sem(variante)) ?? null;
     if (doId.length) return doId.find((i) => /^(padrao|normal|base)?$/i.test(i.variante)) ?? doId[0];
     return null;
   }
@@ -94,15 +96,29 @@ export function planejarBestiario(brutas: Bruta[], existentes: EntradaBestiario[
     if (!b || typeof b !== "object") return erros.push(`Ficha ${k + 1}: não é um objeto.`);
     const nome = texto(b.nome).slice(0, 80);
     if (!nome) return erros.push(`Ficha ${k + 1}: falta o "nome".`);
-    if (vistos.has(sem(nome))) return erros.push(`${nome}: aparece duas vezes no arquivo (só a primeira entra).`);
-    vistos.add(sem(nome));
     const avisos: string[] = [];
     // campos soltos ou dentro de "ficha"
     const f = (b.ficha && typeof b.ficha === "object" ? { ...b, ...(b.ficha as Bruta) } : b) as Bruta;
 
-    const chaveToken = texto(b.token ?? b.token_chave);
-    const token = acharToken(chaveToken, nome, itens);
-    if (chaveToken && !token) avisos.push(`Token “${chaveToken}” ainda não está na biblioteca: a ficha fica ligada a ele e a imagem aparece quando você importar os tokens.`);
+    // "token" pode vir como "id:variante"; "variante" separado também vale
+    const tokenBruto = texto(b.token ?? b.token_chave);
+    const [idToken, varDoToken] = tokenBruto.split(":");
+    const variante = (texto(b.variante) || varDoToken || "").trim();
+    const chaveToken = idToken ? (variante ? `${idToken}:${variante}` : idToken) : "";
+    if (variante && !idToken) avisos.push(`Tem "variante" (${variante}) mas não tem "token": a variante foi ignorada.`);
+
+    // a mesma ficha (nome + token + variante) só entra uma vez
+    const identidade = `${sem(nome)}|${sem(chaveToken)}`;
+    if (vistos.has(identidade)) return erros.push(`${nome}${variante ? ` (${variante})` : ""}: aparece duas vezes no arquivo (só a primeira entra).`);
+    vistos.add(identidade);
+
+    const token = acharToken(idToken ?? "", idToken ? variante : "", nome, itens);
+    if (idToken && !token)
+      avisos.push(
+        variante && itens.some((i) => sem(basePersonagem(i)) === sem(idToken))
+          ? `O token “${idToken}” não tem a variante “${variante}” na biblioteca: a ficha fica ligada a ela e vale quando essa variante existir.`
+          : `Token “${chaveToken}” ainda não está na biblioteca: a ficha fica ligada a ele e a imagem aparece quando você importar os tokens.`,
+      );
 
     const fac = texto(b.faccao);
     let faccao: FaccaoBestiario;
@@ -194,7 +210,11 @@ export function planejarBestiario(brutas: Bruta[], existentes: EntradaBestiario[
     fichas.push({
       nome,
       dados: { nome, tipo, faccao, vd, token_chave: chaveToken || (token ? basePersonagem(token) : null), ficha, nota: texto(b.nota) },
-      existente: existentes.find((e) => sem(e.nome) === sem(nome)) ?? null,
+      // a mesma ficha já cadastrada: mesmo nome e mesma ligação de token (com variante, a variante conta)
+      existente:
+        existentes.find((e) => sem(e.nome) === sem(nome) && sem(e.token_chave ?? "") === sem(chaveToken || (token ? basePersonagem(token) : ""))) ??
+        (variante ? null : existentes.find((e) => sem(e.nome) === sem(nome) && !(e.token_chave ?? "").includes(":"))) ??
+        null,
       token,
       avisos,
     });
@@ -212,7 +232,8 @@ export function exportarBestiario(entradas: EntradaBestiario[]) {
       tipo: e.tipo,
       faccao: e.faccao,
       vd: e.vd,
-      token: e.token_chave,
+      token: e.token_chave?.split(":")[0] ?? null,
+      ...(e.token_chave?.includes(":") ? { variante: e.token_chave.split(":")[1] } : {}),
       nota: e.nota || undefined,
       ...e.ficha,
     })),

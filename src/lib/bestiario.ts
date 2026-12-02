@@ -192,6 +192,28 @@ export function fichaVazia(): FichaAmeaca {
 // ------------------------------------------------------------------ tokens no mapa
 
 /** Variante da biblioteca para o token de uma ficha: prefere a "normal". */
+const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+/**
+ * Ficha de uma imagem da biblioteca. token_chave "id:variante" vale só para aquela variante
+ * e tem prioridade; "id" sozinho vale para todas as variantes do token.
+ */
+export function fichaDoItem(item: { chave: string }, entradas: EntradaBestiario[]): EntradaBestiario | undefined {
+  const exata = semAcento(item.chave);
+  const base = semAcento(basePersonagem(item));
+  return (
+    entradas.find((e) => e.token_chave && e.token_chave.includes(":") && semAcento(e.token_chave) === exata) ??
+    entradas.find((e) => e.token_chave && !e.token_chave.includes(":") && semAcento(e.token_chave) === base)
+  );
+}
+
+/** "guarda_imperial:recruta" → { id: "guarda_imperial", variante: "recruta" }. */
+export function partesDoToken(chave: string | null | undefined) {
+  if (!chave) return { id: null, variante: null };
+  const [id, variante] = chave.split(":");
+  return { id, variante: variante ?? null };
+}
+
 export function itemDoToken(chave: string | null | undefined, itens: ItemBiblioteca[]): ItemBiblioteca | null {
   if (!chave) return null;
   const doPersonagem = itens.filter((i) => basePersonagem(i) === chave || i.chave === chave);

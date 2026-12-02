@@ -6,7 +6,7 @@ import { basePersonagem, colocarNoMapa, nomeDoPersonagem, nomeGrupo, rotuloVaria
 import type { Cena } from "@/lib/cenas";
 import { corFaccao, FACCOES, type DadosTokens, type Faccao } from "@/lib/tokens";
 import type { Personagem } from "@/lib/tipos";
-import { ligarToken, proximoNumero } from "@/lib/bestiario";
+import { ligarToken, proximoNumero, fichaDoItem } from "@/lib/bestiario";
 import type { DadosAmeacas } from "./BlocoAmeaca";
 import { CampoAltura } from "./CampoAltura";
 
@@ -168,7 +168,7 @@ export function PainelBiblioteca({
                           <button
                             onClick={async () => {
                               const t = await colocarNoMapa(v, cena.id, centro(), dt);
-                              const ficha = t && !t.personagem_id ? ameacas?.entradas.find((e) => e.token_chave && e.token_chave === basePersonagem(v)) : undefined;
+                              const ficha = t && !t.personagem_id && ameacas ? fichaDoItem(v, ameacas.entradas) : undefined;
                               let nome = v.nome;
                               if (t && ficha && ameacas) {
                                 const n = proximoNumero(ficha, dt.tokens, ameacas.porToken);

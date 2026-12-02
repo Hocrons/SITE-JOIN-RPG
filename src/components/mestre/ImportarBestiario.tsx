@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { basePersonagem, type DadosBiblioteca } from "@/lib/biblioteca";
-import { FACCOES_BESTIARIO, type EntradaBestiario, type TokenAmeaca } from "@/lib/bestiario";
+import type { DadosBiblioteca } from "@/lib/biblioteca";
+import { FACCOES_BESTIARIO, fichaDoItem, type EntradaBestiario, type TokenAmeaca } from "@/lib/bestiario";
 import { exportarBestiario, lerArquivoBestiario, planejarBestiario, type PlanoBestiario } from "@/lib/importarBestiario";
 import { supabase } from "@/lib/supabase";
 
@@ -56,12 +56,13 @@ export function ImportarBestiario({
     let ligadosAgora = 0;
     if (ligarMapas && salvas.some((s) => s.token_chave)) {
       setProgresso("Ligando os tokens que já estão nos mapas…");
-      const baseDoItem = new Map(bib.itens.map((i) => [i.id, basePersonagem(i)]));
-      const porChave = new Map(salvas.filter((s) => s.token_chave).map((s) => [s.token_chave!.toLowerCase(), s]));
+      const itemPorId = new Map(bib.itens.map((i) => [i.id, i]));
+      // a ficha específica da variante ganha da ficha geral do token (entre as gravadas agora)
+      const comToken = salvas.filter((s) => s.token_chave);
       const { data: tokens } = await supabase().from("tokens").select("id, mesa_id, biblioteca_id").eq("mesa_id", mesaId).not("biblioteca_id", "is", null);
       for (const t of tokens ?? []) {
-        const chave = baseDoItem.get(String(t.biblioteca_id))?.toLowerCase();
-        const e = chave ? porChave.get(chave) : undefined;
+        const item = itemPorId.get(String(t.biblioteca_id));
+        const e = item ? fichaDoItem(item, comToken) : undefined;
         if (!e) continue;
         const atual = ligados.porToken.get(String(t.id));
         // ligado a outra ficha: não mexe
@@ -158,7 +159,7 @@ export function ImportarBestiario({
                 {plano.fichas.map((f) => {
                   const url = f.token?.imagem_caminho ? bib.urls[f.token.imagem_caminho] : null;
                   return (
-                    <li key={f.nome} className="flex gap-3 py-2">
+                    <li key={`${f.nome}|${f.dados.token_chave}`} className="flex gap-3 py-2">
                       <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-sm border border-ouro/20 bg-noite">
                         {url ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -176,7 +177,8 @@ export function ImportarBestiario({
                           <span className={`text-xs ${f.existente ? "text-ouro-claro" : "text-pd-vivo"}`}>{f.existente ? "atualiza a existente" : "nova"}</span>
                         </p>
                         <p className="text-sm text-nevoa/60">
-                          Token: {f.dados.token_chave ?? "nenhum"}
+                          Token: {f.dados.token_chave?.split(":")[0] ?? "nenhum"}
+                          {f.dados.token_chave?.includes(":") ? `, só a variante ${f.dados.token_chave.split(":")[1]}` : f.dados.token_chave ? ", todas as variantes" : ""}
                           {f.token ? ` (${f.token.nome})` : ""} · {f.dados.ficha.acoes?.length ?? 0} ações · {f.dados.ficha.habilidades?.length ?? 0} habilidades
                         </p>
                         {f.avisos.length > 0 && (
