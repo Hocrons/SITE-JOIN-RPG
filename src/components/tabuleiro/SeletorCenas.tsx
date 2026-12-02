@@ -138,7 +138,7 @@ export function SeletorCenas({
                   onClick={() => arquivoZip.current?.click()}
                   disabled={!!ocupado}
                   className="rounded-sm border border-ouro/35 px-3 py-1.5 text-left text-sm text-ouro-claro hover:bg-ouro/10 disabled:opacity-50"
-                  title="Cada mapa vira uma cena na região do local. A versão _mestre fica só para você."
+                  title="Cada mapa vira uma cena na região do local. Arquivos com _mestre no nome são ignorados."
                 >
                   Importar mapas (.zip)
                 </button>

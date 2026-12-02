@@ -10,9 +10,9 @@ O `id` também liga o token a uma ficha do Bestiário (campo "Token" da ficha).
 
 ## Mapas (Mesa → Escolher cena → Importar mapas)
 
-`mapas.json` com uma lista `mapas`. Campos: `id`, `nome`, `local` (vira a região), `andar` (entra antes do nome e define a ordem), `sessao`, `arquivo` (versão dos jogadores), `arquivo_mestre` (versão numerada, só o mestre vê), `visivel_para_jogadores` (falso marca o mapa como reservado), `legenda_mestre` (só o mestre vê).
+`mapas.json` com uma lista `mapas`. Campos: `id`, `nome`, `local` (vira a região), `andar` (entra antes do nome e define a ordem), `sessao`, `arquivo` (a imagem do mapa; `arquivo_mestre` é ignorado), `visivel_para_jogadores` (falso marca o mapa como reservado), `legenda_mestre` (só o mestre vê).
 
-Sem `mapas.json`, cada imagem vira um mapa e `x_mestre.png` é a versão do mestre de `x.png`.
+Sem `mapas.json`, cada imagem vira um mapa. Arquivos com `_mestre` no nome nunca são lidos.
 
 ## Ilustrações (Ilustrações → Importar pacote)
 

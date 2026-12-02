@@ -58,7 +58,7 @@ const ehImagem = (n: string) => /\.(png|webp|jpe?g)$/i.test(n);
 const tipoDe = (n: string) => (/\.webp$/i.test(n) ? "image/webp" : /\.jpe?g$/i.test(n) ? "image/jpeg" : "image/png");
 const titulo = (s: string) => s.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().replace(/^\w/, (c) => c.toUpperCase());
 
-/** Lê o pacote: com mapas.json usa nome, local, andar e legenda; sem ele, pareia "x.png" com "x_mestre.png". */
+/** Lê o pacote: com mapas.json usa nome, local, andar e legenda; sem ele, cada imagem (menos as "_mestre") vira um mapa. */
 function lerPacote(arquivos: Record<string, Uint8Array>): { mapas: MapaPacote[]; base: string } {
   const nomes = Object.keys(arquivos).filter((n) => !n.startsWith("__MACOSX") && !n.split("/").pop()!.startsWith("."));
   const indice = nomes.find((n) => /(^|\/)mapas\.json$/i.test(n));
@@ -83,7 +83,8 @@ function lerPacote(arquivos: Record<string, Uint8Array>): { mapas: MapaPacote[];
       const id = n.split("/").pop()!.replace(/\.[^.]+$/, "");
       const pasta = n.split("/").slice(-2, -1)[0] ?? "";
       const par = imagens.find((x) => x.replace(/_mestre(\.[a-z]+)$/i, "$1") === n && mestre.has(x)) ?? null;
-      return { id, nome: titulo(id), local: pasta && pasta !== "mapas" ? titulo(pasta) : "", arquivo: n, arquivo_mestre: par };
+      void par;
+      return { id, nome: titulo(id), local: pasta && pasta !== "mapas" ? titulo(pasta) : "", arquivo: n, arquivo_mestre: null };
     });
   return { mapas, base: "" };
 }
@@ -95,7 +96,7 @@ export function nomeDoMapa(m: { nome: string; andar?: string | null }) {
 
 /**
  * Importa um .zip de mapas: cada mapa vira (ou atualiza) uma cena do tabuleiro, na região do local.
- * A imagem limpa é a dos jogadores; a "_mestre" fica numa pasta que só o mestre lê.
+ * Só a imagem principal é usada; arquivos com "_mestre" no nome são ignorados.
  * Rodar de novo com o pacote atualizado troca as imagens e a legenda, sem duplicar.
  */
 export async function importarMapas(
@@ -161,14 +162,8 @@ export async function importarMapas(
       if (eC) throw new Error(eC.message);
       if (antigos.length) await sb.storage.from("midia").remove(antigos);
 
-      // versão do mestre: só otimizada e leve, na pasta do mestre
+      // arquivos "_mestre" não são lidos; se uma importação antiga subiu algum, sai agora
       const antes = mestre.porCena.get(cena.id);
-      let mestreCaminhos: { mapa: string; leve: string } | null = null;
-      const bytesMestre = m.arquivo_mestre ? arquivos[m.arquivo_mestre] : null;
-      if (bytesMestre) {
-        const v = await enviarVersoes(bytesMestre, m.arquivo_mestre!, `mestre/${mesaId}/mapas/${cena.id}`, false);
-        mestreCaminhos = { mapa: v.mapa, leve: v.leve };
-      }
       const { error: eM } = await sb.from("cenas_mestre").upsert(
         {
           cena_id: cena.id,
@@ -178,16 +173,15 @@ export async function importarMapas(
           andar: m.andar ?? null,
           legenda: m.legenda_mestre ?? "",
           secreta: m.visivel_para_jogadores === false,
-          ...(mestreCaminhos ? { mapa_mestre_caminho: mestreCaminhos.mapa, mapa_mestre_leve_caminho: mestreCaminhos.leve } : {}),
+          mapa_mestre_caminho: null,
+          mapa_mestre_leve_caminho: null,
           atualizado_em: new Date().toISOString(),
         },
         { onConflict: "cena_id" },
       );
       if (eM) throw new Error(eM.message);
-      if (mestreCaminhos && antes) {
-        const velhos = [antes.mapa_mestre_caminho, antes.mapa_mestre_leve_caminho].filter(Boolean) as string[];
-        if (velhos.length) await sb.storage.from("midia").remove(velhos);
-      }
+      const velhos = [antes?.mapa_mestre_caminho, antes?.mapa_mestre_leve_caminho].filter(Boolean) as string[];
+      if (velhos.length) await sb.storage.from("midia").remove(velhos);
     } catch (e) {
       erros.push(`${nome}: ${e instanceof Error ? e.message : String(e)}`);
     }
