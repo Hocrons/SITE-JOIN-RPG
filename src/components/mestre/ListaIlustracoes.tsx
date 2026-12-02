@@ -1,7 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { TRANSICOES, type DadosExibicao, type DadosIlustracoes, type Ilustracao, type Transicao } from "@/lib/ilustracoes";
+import { TRANSICOES, type DadosExibicao, type DadosIlustracoes, type Exibicao, type Ilustracao, type Transicao } from "@/lib/ilustracoes";
+
+/** Exibição só local, para o mestre ver como fica sem mandar nada aos jogadores. */
+export function previaDe(i: Ilustracao, op: { mostrarNome: boolean; transicao: Transicao }): Exibicao | null {
+  if (!i.imagem_caminho) return null;
+  return {
+    mesa_id: i.mesa_id,
+    ilustracao_id: i.id,
+    nome: op.mostrarNome ? i.nome : null,
+    imagem_caminho: i.imagem_caminho,
+    largura: i.largura,
+    altura: i.altura,
+    transicao: op.transicao,
+    iniciada_em: `previa-${Date.now()}`,
+  };
+}
 
 /** Opções de exibição guardadas neste aparelho (título e transição). */
 export function useOpcoesExibicao() {
@@ -60,13 +75,15 @@ export function OpcoesDeExibicao({ op }: { op: OpcoesExibicao }) {
  * compacta: versão para o atalho da Mesa (sem editar).
  */
 export function ListaIlustracoes({
-  il, exib, op, compacta, onEditar, filtro = "",
+  il, exib, op, compacta, onEditar, onPrevia, filtro = "",
 }: {
   il: DadosIlustracoes;
   exib: DadosExibicao;
   op: OpcoesExibicao;
   compacta?: boolean;
   onEditar?: (i: Ilustracao) => void;
+  /** Mostra só na tela do mestre (os jogadores não recebem nada). */
+  onPrevia?: (i: Ilustracao) => void;
   filtro?: string;
 }) {
   const grupos = useMemo(() => {
@@ -122,11 +139,22 @@ export function ListaIlustracoes({
                       {i.secreta && <span className="shrink-0 text-xs text-pv-vivo" title="Marcada no pacote como não visível para os jogadores">reservada</span>}
                     </p>
                     {!compacta && i.nota && <p className="line-clamp-3 text-sm text-nevoa/60">{i.nota}</p>}
-                    {!compacta && onEditar && (
-                      <button onClick={() => onEditar(i)} className="mt-1 text-sm text-nevoa/55 underline underline-offset-2 hover:text-ouro-claro">
-                        Editar
-                      </button>
-                    )}
+                    <span className="mt-1 flex gap-3">
+                      {onPrevia && (
+                        <button
+                          onClick={() => onPrevia(i)}
+                          className="text-sm text-nevoa/55 underline underline-offset-2 hover:text-ouro-claro"
+                          title="Toca a transição só na sua tela"
+                        >
+                          Prévia
+                        </button>
+                      )}
+                      {!compacta && onEditar && (
+                        <button onClick={() => onEditar(i)} className="text-sm text-nevoa/55 underline underline-offset-2 hover:text-ouro-claro">
+                          Editar
+                        </button>
+                      )}
+                    </span>
                   </div>
                 </li>
               );

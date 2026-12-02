@@ -25,7 +25,8 @@ import { useBestiario, useTokensAmeaca } from "@/lib/bestiario";
 import { useCenasMestre } from "@/lib/mapasMestre";
 import { useExibicao, useIlustracoes } from "@/lib/ilustracoes";
 import { CamadaIlustracao } from "@/components/tabuleiro/CamadaIlustracao";
-import { ListaIlustracoes, OpcoesDeExibicao, useOpcoesExibicao } from "@/components/mestre/ListaIlustracoes";
+import { ListaIlustracoes, OpcoesDeExibicao, previaDe, useOpcoesExibicao } from "@/components/mestre/ListaIlustracoes";
+import type { Exibicao } from "@/lib/ilustracoes";
 
 const Tabuleiro = dynamic(() => import("@/components/tabuleiro/Tabuleiro").then((m) => m.Tabuleiro), {
   ssr: false,
@@ -56,6 +57,7 @@ export default function MesaMestre() {
   const [atalhoIlu, setAtalhoIlu] = useState(false);
   // o mestre pode espiar o mapa por baixo sem encerrar para os jogadores
   const [espiando, setEspiando] = useState(false);
+  const [previa, setPrevia] = useState<Exibicao | null>(null);
   useEffect(() => setEspiando(false), [exib.atual?.iniciada_em]);
 
   // abre a cena ativa (ou a primeira) ao chegar
@@ -153,7 +155,16 @@ export default function MesaMestre() {
                     </button>
                   )}
                   <OpcoesDeExibicao op={opExib} />
-                  <ListaIlustracoes il={il} exib={exib} op={opExib} compacta />
+                  <ListaIlustracoes
+                    il={il}
+                    exib={exib}
+                    op={opExib}
+                    compacta
+                    onPrevia={(i) => {
+                      setPrevia(previaDe(i, opExib));
+                      setAtalhoIlu(false);
+                    }}
+                  />
                 </div>
               )}
             </div>
@@ -175,8 +186,16 @@ export default function MesaMestre() {
               mapaMestre={temNumerado && numerado ? { leve: doMestre!.mapa_mestre_leve_caminho, boa: doMestre!.mapa_mestre_caminho } : null}
               cobertura={
                 <CamadaIlustracao
-                  exibicao={espiando ? null : exib.atual}
+                  exibicao={previa ?? (espiando ? null : exib.atual)}
                   rodape={
+                    previa ? (
+                      <span className="flex items-center gap-3">
+                        <span className="text-sm italic text-nevoa/70">Prévia: só você está vendo</span>
+                        <button onClick={() => setPrevia(null)} className="botao-ouro px-3 py-1 text-sm">
+                          Fechar prévia
+                        </button>
+                      </span>
+                    ) : (
                     <span className="flex gap-2">
                       <button onClick={() => setEspiando(true)} className="rounded-sm border border-ouro/40 bg-noite/80 px-3 py-1 text-sm text-nevoa">
                         Ver o mapa (só eu)
@@ -185,6 +204,7 @@ export default function MesaMestre() {
                         Encerrar para todos
                       </button>
                     </span>
+                    )
                   }
                 />
               }

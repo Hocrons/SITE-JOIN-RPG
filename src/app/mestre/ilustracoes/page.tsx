@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CascaMestre } from "@/components/mestre/CascaMestre";
-import { ListaIlustracoes, OpcoesDeExibicao, useOpcoesExibicao } from "@/components/mestre/ListaIlustracoes";
-import { useExibicao, useIlustracoes, type Ilustracao } from "@/lib/ilustracoes";
+import { ListaIlustracoes, OpcoesDeExibicao, previaDe, useOpcoesExibicao } from "@/components/mestre/ListaIlustracoes";
+import { CamadaIlustracao } from "@/components/tabuleiro/CamadaIlustracao";
+import { useExibicao, useIlustracoes, type Exibicao, type Ilustracao } from "@/lib/ilustracoes";
 import { useSessao } from "@/lib/sessao";
 
 /** Ilustrações: imagens de cena e de itens que o mestre mostra por cima do mapa dos jogadores. */
@@ -19,6 +20,7 @@ export default function Ilustracoes() {
   const [progresso, setProgresso] = useState("");
   const [resultado, setResultado] = useState<string | null>(null);
   const [editando, setEditando] = useState<Ilustracao | null>(null);
+  const [previa, setPrevia] = useState<Exibicao | null>(null);
   const zip = useRef<HTMLInputElement>(null);
   const avulsa = useRef<HTMLInputElement>(null);
 
@@ -121,9 +123,23 @@ export default function Ilustracoes() {
           {resultado && <p className="whitespace-pre-line text-sm text-nevoa/80" role="status">{resultado}</p>}
         </div>
 
-        <ListaIlustracoes il={il} exib={exib} op={op} filtro={busca} onEditar={setEditando} />
+        <ListaIlustracoes il={il} exib={exib} op={op} filtro={busca} onEditar={setEditando} onPrevia={(i) => setPrevia(previaDe(i, op))} />
       </div>
 
+      {/* prévia: só nesta tela, nada vai para o banco nem para os jogadores */}
+      <div className={previa ? "fixed inset-0 z-50" : "hidden"}>
+        <CamadaIlustracao
+          exibicao={previa}
+          rodape={
+            <span className="flex items-center gap-3">
+              <span className="text-sm italic text-nevoa/70">Prévia: só você está vendo</span>
+              <button onClick={() => setPrevia(null)} className="botao-ouro px-3 py-1 text-sm">
+                Fechar prévia
+              </button>
+            </span>
+          }
+        />
+      </div>
       {editando && <EditarIlustracao i={editando} onFechar={() => setEditando(null)} il={il} />}
     </CascaMestre>
   );
