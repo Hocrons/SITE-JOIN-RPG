@@ -21,6 +21,7 @@ import { useSessao } from "@/lib/sessao";
 import { useTokens } from "@/lib/tokens";
 import { useMesa } from "@/lib/useMesa";
 import { useEstatisticas } from "@/lib/estatisticas";
+import { useBestiario, useTokensAmeaca } from "@/lib/bestiario";
 
 const Tabuleiro = dynamic(() => import("@/components/tabuleiro/Tabuleiro").then((m) => m.Tabuleiro), {
   ssr: false,
@@ -39,6 +40,9 @@ export default function MesaMestre() {
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const fichas = useMesa(mesa?.id, true);
   const est = useEstatisticas(mesa?.id, fichas.fichas.linhas, fichas.detalhes.linhas);
+  const bestiario = useBestiario(mesa?.id);
+  const ligados = useTokensAmeaca(mesa?.id);
+  const ameacas = { entradas: bestiario.entradas, porToken: ligados.porToken, mudarPV: ligados.mudarPV, recarregar: ligados.recarregar };
   const vistaAtual = useRef<{ v: Vista; w: number; h: number } | null>(null);
 
   // abre a cena ativa (ou a primeira) ao chegar
@@ -237,6 +241,10 @@ export default function MesaMestre() {
                 destacado: tokenVez?.id ?? null,
                 derrotados: tokensDerrotados(derrotados, dt.tokens),
                 iconeMestre: true,
+                pvAmeaca: (id) => {
+                  const l = ligados.porToken.get(id);
+                  return l ? { atual: l.pv_atual, max: l.pv_max } : null;
+                },
                 resumo: (id) => {
                   const p = fichas.personagens.linhas.find((x) => x.id === id);
                   const e = p && p.tipo === "pj" ? est.de(p) : null;
@@ -277,7 +285,7 @@ export default function MesaMestre() {
               ))}
             </div>
             {lado === "biblioteca" ? (
-              <PainelBiblioteca cena={cena} bib={bib} dt={dt} personagens={fichas.personagens.linhas} centro={centro} />
+              <PainelBiblioteca cena={cena} bib={bib} dt={dt} personagens={fichas.personagens.linhas} centro={centro} ameacas={ameacas} />
             ) : lado === "nevoa" ? (
               <PainelNevoa
                 cena={cena}
@@ -315,6 +323,7 @@ export default function MesaMestre() {
                 onSelecionar={setSelecionado}
                 centro={centro}
                 bib={bib}
+                ameacas={ameacas}
               />
             ) : null}
           </aside>

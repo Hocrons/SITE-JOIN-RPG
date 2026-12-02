@@ -32,6 +32,8 @@ export interface PropsCamadaTokens {
   resumo?: (personagemId: string) => { defesa: number; deslocamento: string; alterado?: boolean } | null;
   /** O mestre vê a âncora no token; os jogadores, um ícone neutro. */
   iconeMestre?: boolean;
+  /** PV de tokens ligados ao bestiário (só o mestre recebe). */
+  pvAmeaca?: (tokenId: string) => { atual: number; max: number } | null;
 }
 
 /** Camada dos tokens: imagem de corpo inteiro em pé sobre a base colorida pela facção. */
@@ -68,6 +70,7 @@ export function CamadaTokens(p: PropsCamadaTokens) {
             onArrastar={p.onArrastar}
             resumo={pers && p.resumo ? p.resumo(pers.id) : null}
             iconeMestre={!!p.iconeMestre}
+            pvAmeaca={!pers && p.pvAmeaca ? p.pvAmeaca(t.id) : null}
           />
         );
       })}
@@ -100,7 +103,9 @@ function NoToken({
   onArrastar,
   resumo,
   iconeMestre = false,
+  pvAmeaca,
 }: {
+  pvAmeaca?: { atual: number; max: number } | null;
   resumo?: { defesa: number; deslocamento: string; alterado?: boolean } | null;
   iconeMestre?: boolean;
   escala?: number;
@@ -227,7 +232,14 @@ function NoToken({
 
   // longe demais: só a figura (nome e barras virariam borrão em cima de tudo)
   const telaPx = lado * k;
-  const barras = personagem && ficha && telaPx >= 18 ? montarBarras(personagem, ficha) : null;
+  const barras =
+    telaPx < 18
+      ? null
+      : personagem && ficha
+        ? montarBarras(personagem, ficha)
+        : pvAmeaca && pvAmeaca.max > 0
+          ? [{ id: "pv", cor: "#d8262f", frac: Math.max(0, Math.min(1, pvAmeaca.atual / pvAmeaca.max)) }]
+          : null;
   const comNome = telaPx >= 30 || selecionado || destacado;
   // plaqueta sob os pés: nome e, embaixo dele, as barras (a cabeça fica livre)
   const nomeExibido = derrotado ? `${t.nome} (derrotado)` : t.nome;

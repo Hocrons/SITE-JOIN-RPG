@@ -6,6 +6,8 @@ import { basePersonagem, colocarNoMapa, nomeDoPersonagem, nomeGrupo, rotuloVaria
 import type { Cena } from "@/lib/cenas";
 import { corFaccao, FACCOES, type DadosTokens, type Faccao } from "@/lib/tokens";
 import type { Personagem } from "@/lib/tipos";
+import { ligarToken, proximoNumero } from "@/lib/bestiario";
+import type { DadosAmeacas } from "./BlocoAmeaca";
 import { CampoAltura } from "./CampoAltura";
 
 const CAMPO = "w-full rounded-sm border border-ouro/25 bg-noite px-2.5 py-1.5 text-nevoa placeholder:text-nevoa/40";
@@ -16,8 +18,10 @@ const sem = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCas
  * variantes lado a lado. Tocar numa miniatura põe o token no centro da tela.
  */
 export function PainelBiblioteca({
-  cena, bib, dt, personagens, centro,
+  cena, bib, dt, personagens, centro, ameacas,
 }: {
+  /** Ao pôr um token cujo id é o de uma ficha do bestiário, ele já entra com PV próprio. */
+  ameacas?: DadosAmeacas;
   cena: Cena;
   bib: DadosBiblioteca;
   dt: DadosTokens;
@@ -164,7 +168,18 @@ export function PainelBiblioteca({
                           <button
                             onClick={async () => {
                               const t = await colocarNoMapa(v, cena.id, centro(), dt);
-                              if (t) setResultado(`${v.nome} (${rotuloVariante(v).toLowerCase()}) no mapa${v.visivel ? "" : ", escondido dos jogadores"}.`);
+                              const ficha = t && !t.personagem_id ? ameacas?.entradas.find((e) => e.token_chave && e.token_chave === basePersonagem(v)) : undefined;
+                              let nome = v.nome;
+                              if (t && ficha && ameacas) {
+                                const n = proximoNumero(ficha, dt.tokens, ameacas.porToken);
+                                nome = `${ficha.nome} ${n}`;
+                                await ligarToken(t, ficha, n, dt).catch(() => undefined);
+                                ameacas.recarregar();
+                              }
+                              if (t)
+                                setResultado(
+                                  `${nome} (${rotuloVariante(v).toLowerCase()}) no mapa${v.visivel ? "" : ", escondido dos jogadores"}${ficha ? ", com o PV da ficha do bestiário" : ""}.`,
+                                );
                             }}
                             title={`Pôr ${v.nome} no mapa${v.nota ? ` · ${v.nota}` : ""}`}
                             aria-label={`Pôr ${v.nome}, ${rotuloVariante(v)}, no mapa`}

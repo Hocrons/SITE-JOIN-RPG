@@ -33,6 +33,9 @@ export interface Participante {
   anotacoes: string;
   pv_visivel: boolean;
   derrotado: boolean;
+  /** Ameaça do bestiário: o PV é o mesmo do token ligado. */
+  token_id?: string | null;
+  bestiario_id?: string | null;
 }
 
 export interface ParticipantePublico {

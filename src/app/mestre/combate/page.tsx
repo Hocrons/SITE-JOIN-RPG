@@ -8,7 +8,7 @@ import { CascaMestre } from "@/components/mestre/CascaMestre";
 import { useAoVivo } from "@/lib/aoVivo";
 import {
   descreverIniciativa, ordenarTurnos, porIniciativa, rolarIniciativa, useCombateAtivo,
-  type ModeloAmeaca, type Participante, type TipoParticipante,
+  type Participante, type TipoParticipante,
 } from "@/lib/combate";
 import { alerta, fichaAtiva, pct, varianteAtiva } from "@/lib/regras";
 import { useSessao } from "@/lib/sessao";
@@ -16,6 +16,10 @@ import { supabase } from "@/lib/supabase";
 import { avisarVez } from "@/lib/app";
 import type { Personagem } from "@/lib/tipos";
 import { useMesa } from "@/lib/useMesa";
+import Link from "next/link";
+import { adicionarAoCombate, mostrarTeste, useBestiario, useTokensAmeaca, type EntradaBestiario } from "@/lib/bestiario";
+import { useCenas } from "@/lib/cenas";
+import { useTokens } from "@/lib/tokens";
 
 type L<T> = T & Record<string, unknown>;
 
@@ -31,10 +35,10 @@ export default function Combate() {
   const dados = useMesa(mesa?.id, true);
   const { combates, ativo } = useCombateAtivo(mesa?.id);
   const participantes = useAoVivo<L<Participante>>("participantes", mesa?.id, { chave: (p) => String(p.id) });
-  const modelos = useAoVivo<L<ModeloAmeaca>>("modelos_ameaca", mesa?.id, {
-    chave: (m) => String(m.id),
-    ordenar: (a, b) => a.nome.localeCompare(b.nome),
-  });
+  const bestiario = useBestiario(eMestre ? mesa?.id : null);
+  const ligados = useTokensAmeaca(eMestre ? mesa?.id : null);
+  const { ativa: cena } = useCenas(eMestre ? mesa?.id : null);
+  const dt = useTokens(eMestre ? mesa?.id : null, cena?.id);
   const [arrastando, setArrastando] = useState<string | null>(null);
 
   useEffect(() => {
@@ -177,12 +181,34 @@ export default function Combate() {
     const data = await db<Participante[]>(supabase().from("participantes").insert(linhas).select());
     if (data) participantes.setLinhas((l) => [...l, ...(data as L<Participante>[])]);
     if (a.salvar) {
-      await db(
-        supabase().from("modelos_ameaca").insert({
-          mesa_id: mesa!.id, nome: a.nome, tipo: a.tipo, pv_max: a.pv, defesa: a.defesa,
-          iniciativa_dados: a.dados, iniciativa_bonus: a.bonus, anotacoes: a.anotacoes,
-        }),
-      );
+      const ini = `${a.dados > 0 ? a.dados : 0}O${a.bonus > 0 ? `+${a.bonus}` : a.bonus < 0 ? a.bonus : ""}`;
+      try {
+        await bestiario.salvar({
+          nome: a.nome, tipo: a.tipo, faccao: "independentes", vd: 0, token_chave: null, nota: a.anotacoes,
+          ficha: { pv: a.pv, machucado: Math.floor(a.pv / 2), defesa: a.defesa, sentidos: { iniciativa: ini } },
+        });
+      } catch (x) {
+        alert(x instanceof Error ? x.message : "Não foi possível salvar no bestiário.");
+      }
+    }
+  }
+
+  async function adicionarDoBestiario(escolhas: { e: EntradaBestiario; qtd: number }[]) {
+    if (!ativo) return null;
+    try {
+      const novos = await adicionarAoCombate({
+        combateId: ativo.id,
+        escolhas,
+        tokensDaCena: dt.tokens,
+        ligados: ligados.porToken,
+        jaNoCombate: new Set(lista.map((p) => p.token_id).filter((x): x is string => !!x)),
+        ordemInicial: lista.length,
+      });
+      participantes.setLinhas((l) => [...l, ...(novos as L<Participante>[])]);
+      const comToken = (novos as Participante[]).filter((p) => p.token_id).length;
+      return `${novos.length} na iniciativa${comToken ? `, ${comToken} ligada${comToken > 1 ? "s" : ""} a tokens da cena` : ""}.`;
+    } catch (x) {
+      return x instanceof Error ? x.message : "Não foi possível adicionar.";
     }
   }
 
@@ -286,21 +312,8 @@ export default function Combate() {
 
             <aside className="grid gap-3" aria-label="Adicionar ao combate">
               <AdicionarPJs pjs={pjs.filter((p) => !pjNoCombate.has(p.id))} onAdicionar={adicionarPJs} />
+              <DoBestiario entradas={bestiario.entradas} onAdicionar={adicionarDoBestiario} />
               <NovaAmeacaForm onAdicionar={adicionarAmeacas} />
-              <Modelos
-                modelos={modelos.linhas}
-                onUsar={(m, qtd) =>
-                  adicionarAmeacas({
-                    nome: m.nome, tipo: m.tipo, pv: m.pv_max, defesa: m.defesa, dados: m.iniciativa_dados,
-                    bonus: m.iniciativa_bonus, anotacoes: m.anotacoes, qtd, salvar: false,
-                  })
-                }
-                onApagar={async (m) => {
-                  if (!confirm(`Apagar o modelo "${m.nome}"?`)) return;
-                  modelos.setLinhas((l) => l.filter((x) => x.id !== m.id));
-                  await db(supabase().from("modelos_ameaca").delete().eq("id", m.id));
-                }}
-              />
             </aside>
           </div>
         )}
@@ -406,6 +419,11 @@ function LinhaParticipante({
               {p.defesa != null && `, Defesa ${p.defesa}`}
               {!pj && `, ${descreverIniciativa(p.iniciativa_dados, p.iniciativa_bonus)}`}
             </span>
+            {p.bestiario_id && (
+              <Link href={`/mestre/bestiario?id=${p.bestiario_id}`} className="text-sm text-ouro-claro/80 underline underline-offset-2">
+                ficha{p.token_id ? " · token" : ""}
+              </Link>
+            )}
           </div>
           {pv && (
             <div className="mt-1 flex items-center gap-2">
@@ -627,47 +645,71 @@ function NovaAmeacaForm({ onAdicionar }: { onAdicionar: (a: NovaAmeaca) => void 
       />
       <label className="flex items-center gap-2 text-nevoa/75">
         <input type="checkbox" checked={a.salvar} onChange={(e) => setA({ ...a, salvar: e.target.checked })} className="h-4 w-4 accent-[#b8912f]" />
-        Também salvar como modelo
+        Também salvar no bestiário
       </label>
       <button className="botao-ouro py-2">Adicionar ao combate</button>
     </form>
   );
 }
 
-function Modelos({
-  modelos, onUsar, onApagar,
-}: { modelos: ModeloAmeaca[]; onUsar: (m: ModeloAmeaca, qtd: number) => void; onApagar: (m: ModeloAmeaca) => void }) {
+function DoBestiario({
+  entradas, onAdicionar,
+}: { entradas: EntradaBestiario[]; onAdicionar: (e: { e: EntradaBestiario; qtd: number }[]) => Promise<string | null> }) {
+  const [busca, setBusca] = useState("");
   const [qtd, setQtd] = useState<Record<string, number>>({});
-  if (modelos.length === 0) return null;
+  const [aviso, setAviso] = useState<string | null>(null);
+  const q = busca.trim().toLocaleLowerCase("pt-BR");
+  const lista = entradas.filter((e) => !q || e.nome.toLocaleLowerCase("pt-BR").includes(q));
   return (
-    <section className="painel p-3 text-sm">
-      <h2 className="titulo mb-2 text-ouro-claro">Modelos salvos</h2>
-      <ul className="grid gap-1.5">
-        {modelos.map((m) => (
-          <li key={m.id} className="flex items-center gap-2">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-nevoa">{m.nome}</span>
-              <span className="block truncate text-xs italic text-nevoa/50">
-                PV {m.pv_max}
-                {m.defesa != null && `, Defesa ${m.defesa}`}, {descreverIniciativa(m.iniciativa_dados, m.iniciativa_bonus)}
-              </span>
-            </span>
-            <input
-              className="numeros w-10 rounded-sm border border-ouro/30 bg-noite px-1 py-0.5 text-center text-nevoa"
-              inputMode="numeric"
-              aria-label={`Quantidade de ${m.nome}`}
-              value={qtd[m.id] ?? 1}
-              onChange={(e) => setQtd({ ...qtd, [m.id]: Math.min(20, Math.max(1, parseInt(e.target.value, 10) || 1)) })}
-            />
-            <button onClick={() => onUsar(m, qtd[m.id] ?? 1)} className="rounded-sm border border-ouro/35 px-2 py-0.5 text-ouro-claro hover:bg-ouro/10">
-              +
-            </button>
-            <button onClick={() => onApagar(m)} className="px-1 text-nevoa/40 hover:text-pv-vivo" aria-label={`Apagar modelo ${m.nome}`}>
-              ×
-            </button>
-          </li>
-        ))}
-      </ul>
+    <section className="painel grid gap-2 p-3 text-sm">
+      <div className="flex items-center justify-between">
+        <h2 className="titulo text-ouro-claro">Do bestiário</h2>
+        <Link href="/mestre/bestiario" className="text-nevoa/60 underline underline-offset-2">
+          abrir
+        </Link>
+      </div>
+      {entradas.length === 0 ? (
+        <p className="italic text-nevoa/55">Nenhuma ficha no bestiário ainda.</p>
+      ) : (
+        <>
+          <input
+            className="rounded-sm border border-ouro/25 bg-noite px-2 py-1 text-nevoa placeholder:text-nevoa/35"
+            placeholder="Buscar"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            aria-label="Buscar no bestiário"
+          />
+          <ul className="grid max-h-64 gap-1.5 overflow-y-auto">
+            {lista.map((e) => (
+              <li key={e.id} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-nevoa">{e.nome}</span>
+                  <span className="block truncate text-xs italic text-nevoa/50">
+                    VD {e.vd} · PV {e.ficha.pv ?? "—"}
+                    {e.ficha.defesa != null && ` · Defesa ${e.ficha.defesa}`} · Inic. {mostrarTeste(e.ficha.sentidos?.iniciativa) || "1d20"}
+                  </span>
+                </span>
+                <input
+                  className="numeros w-10 rounded-sm border border-ouro/30 bg-noite px-1 py-0.5 text-center text-nevoa"
+                  inputMode="numeric"
+                  aria-label={`Quantidade de ${e.nome}`}
+                  value={qtd[e.id] ?? 1}
+                  onChange={(x) => setQtd({ ...qtd, [e.id]: Math.min(20, Math.max(1, parseInt(x.target.value, 10) || 1)) })}
+                />
+                <button
+                  onClick={async () => setAviso(await onAdicionar([{ e, qtd: qtd[e.id] ?? 1 }]))}
+                  className="rounded-sm border border-ouro/35 px-2 py-0.5 text-ouro-claro hover:bg-ouro/10"
+                  aria-label={`Pôr ${e.nome} na iniciativa`}
+                >
+                  +
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs italic text-nevoa/45">A Iniciativa de cada um já entra rolada. Tokens dessa ficha na cena ativa são ligados (mesmo PV).</p>
+          {aviso && <p className="text-nevoa/80">{aviso}</p>}
+        </>
+      )}
     </section>
   );
 }

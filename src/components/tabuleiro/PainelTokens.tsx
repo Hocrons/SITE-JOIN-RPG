@@ -1,5 +1,6 @@
 "use client";
 
+import { BlocoAmeaca, type DadosAmeacas } from "./BlocoAmeaca";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { basePersonagem, nomeBase, rotuloVariante, trocarVariante, type DadosBiblioteca, type ItemBiblioteca } from "@/lib/biblioteca";
@@ -19,8 +20,10 @@ const TAMANHOS = [
 
 /** Tokens da cena: colocar agentes, criar NPCs, mostrar/esconder e editar. */
 export function PainelTokens({
-  cena, dt, personagens, selecionado, onSelecionar, centro, bib,
+  cena, dt, personagens, selecionado, onSelecionar, centro, bib, ameacas,
 }: {
+  /** Bestiário e PV dos tokens ligados (só no mestre). */
+  ameacas?: DadosAmeacas;
   cena: Cena;
   dt: DadosTokens;
   bib?: DadosBiblioteca;
@@ -51,7 +54,7 @@ export function PainelTokens({
 
   return (
     <div className="grid gap-5">
-      {sel && <EditorToken key={sel.id} t={sel} dt={dt} personagens={personagens} bib={bib} onFechar={() => onSelecionar(null)} />}
+      {sel && <EditorToken key={sel.id} t={sel} dt={dt} personagens={personagens} bib={bib} ameacas={ameacas} onFechar={() => onSelecionar(null)} />}
 
       <section className="grid gap-2">
         <h3 className="titulo text-ouro-claro">Agentes</h3>
@@ -231,7 +234,9 @@ function NovoToken({
   );
 }
 
-function EditorToken({ t, dt, personagens, bib, onFechar }: { t: Token; dt: DadosTokens; personagens: Personagem[]; bib?: DadosBiblioteca; onFechar: () => void }) {
+function EditorToken({
+  t, dt, personagens, bib, ameacas, onFechar,
+}: { t: Token; dt: DadosTokens; personagens: Personagem[]; bib?: DadosBiblioteca; ameacas?: DadosAmeacas; onFechar: () => void }) {
   // variantes do mesmo personagem na biblioteca (ferido, caído…)
   const [escolhaManual, setEscolhaManual] = useState<string | null>(null);
   const variantes = bib ? acharVariantes(t, bib, personagens, escolhaManual) : [];
@@ -258,6 +263,7 @@ function EditorToken({ t, dt, personagens, bib, onFechar }: { t: Token; dt: Dado
         onChange={(e) => setNome(e.target.value)}
         onBlur={() => nome.trim() && nome !== t.nome && dt.salvar(t, { nome: nome.trim() })}
       />
+      {ameacas && !t.personagem_id && <BlocoAmeaca t={t} dt={dt} am={ameacas} />}
       <label className="flex items-center gap-2 text-sm text-nevoa/80">
         <input type="checkbox" className="h-4 w-4 accent-[#b8912f]" checked={!t.oculto} onChange={(e) => dt.salvar(t, { oculto: !e.target.checked })} />
         Visível para os jogadores

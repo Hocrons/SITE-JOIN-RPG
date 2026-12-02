@@ -20,6 +20,7 @@ const SECOES = [
   { href: "/mestre", rotulo: "Escudo", icone: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" },
   { href: "/mestre/mesa", rotulo: "Mesa", icone: "M3 5h18v14H3zM9 5v14M15 5v14M3 12h18" },
   { href: "/mestre/combate", rotulo: "Combate", icone: "M5 19 19 5M14 5h5v5M5 5l5 5M14 14l5 5M19 14v5h-5" },
+  { href: "/mestre/bestiario", rotulo: "Bestiário", icone: "M12 3c-4 0-7 3-7 7 0 3 2 5 3 6v4h8v-4c1-1 3-3 3-6 0-4-3-7-7-7zM9 10h.01M15 10h.01M10 14h4" },
   { href: "/mestre/lore", rotulo: "Códice", icone: "M5 4h9a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4zM5 16a4 4 0 0 1 4-4h9" },
   { href: "/mestre/linha", rotulo: "Linha", icone: "M3 12h18M7 12V7M12 12v5M17 12V7" },
   { href: "/mestre/quadro", rotulo: "Quadro", icone: "M4 5h16v14H4zM8 9l4 3 4-2" },
