@@ -185,6 +185,9 @@ export function efeitosDaFicha(
     add(fogo && taticas && tem.has("balistica avancada"), "Balística Avançada: +2 no dano", () => (b.fixo += 2));
     add(taticas && !fogo && (corpo || disparo) && tem.has("ninja urbano"), "Ninja Urbano: +2 no dano", () => (b.fixo += 2));
     add(disparo && !!AGI && tem.has("tiro certeiro"), `Tiro Certeiro: +${AGI} (Agi) no dano`, () => (b.fixo += AGI));
+    // avisos para quem procura o bônus e não acha
+    if (tem.has("tiro certeiro") && disparo && !AGI) b.notas.push("Tiro Certeiro: Agilidade 0, nada a somar");
+    if (tem.has("tiro certeiro") && !disparo && !corpo) b.notas.push("Tiro Certeiro não vale aqui: só em arma de disparo (arco, besta…)");
     const operario = tem.get("operario");
     add(!!operario && alvoDe(operario) === i.id, "Operário: +1 ataque, dano e margem", () => {
       b.ataque += 1;

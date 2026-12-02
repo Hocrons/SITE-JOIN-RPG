@@ -1,6 +1,7 @@
 "use client";
 
 import { municaoCarregada, melhoriasComMunicao, NOME_MUNICAO } from "@/lib/municao";
+import { regraDaHabilidade } from "@/lib/habilidades";
 
 import { AvisoLimite, type ResultadoAdicionar } from "@/components/AvisoLimite";
 import { useSessao } from "@/lib/sessao";
@@ -220,6 +221,19 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
     dados.ajustar(p, "pe_atual", -custo);
   }
 
+  // todas as habilidades que mexem na ficha ou nas rolagens (não só as de efeitos.ts)
+  const efeitosVisiveis = itens.linhas
+    .filter((i) => i.secao === "habilidades")
+    .map((i) => {
+      const r = regraDaHabilidade(i.nome, (i.catalogo_id ? porId.get(i.catalogo_id)?.resumo : null) ?? i.resumo ?? "");
+      const velho = efeitos.ativos.find((a) => a.nome === i.nome);
+      if (r.modo === "auto") return { nome: i.nome, automatico: r.texto, lembrete: undefined, pendente: velho?.pendente };
+      if (r.modo === "antes") return { nome: i.nome, automatico: `Na aba Dados: ${r.texto}`, lembrete: undefined, pendente: velho?.pendente };
+      if (r.modo === "ficha") return { nome: i.nome, automatico: undefined, lembrete: r.texto, pendente: velho?.pendente };
+      return velho ?? null;
+    })
+    .filter((x): x is NonNullable<typeof x> => !!x);
+
   return (
     <div className="grid gap-5">
       {SECOES.map((s) => {
@@ -271,14 +285,14 @@ export function Inventario({ personagem: p, forca, dados, userId }: Props) {
                 )}
               </div>
             )}
-            {s.id === "habilidades" && efeitos.ativos.length > 0 && (
-              <details className="mb-2 rounded-sm border border-ouro-escuro/30 bg-pergaminho/50 px-2.5 py-1.5 text-sm" open={efeitos.ativos.some((a) => a.pendente)}>
+            {s.id === "habilidades" && efeitosVisiveis.length > 0 && (
+              <details className="mb-2 rounded-sm border border-ouro-escuro/30 bg-pergaminho/50 px-2.5 py-1.5 text-sm" open={efeitosVisiveis.some((a) => a.pendente)}>
                 <summary className="cursor-pointer text-marinho">
-                  Efeitos na ficha ({efeitos.ativos.length})
-                  {efeitos.ativos.some((a) => a.pendente) && <span className="ml-1.5 font-semibold text-pv">· falta escolher</span>}
+                  Efeitos na ficha ({efeitosVisiveis.length})
+                  {efeitosVisiveis.some((a) => a.pendente) && <span className="ml-1.5 font-semibold text-pv">· falta escolher</span>}
                 </summary>
                 <ul className="mt-1 grid gap-1">
-                  {efeitos.ativos.map((a) => (
+                  {efeitosVisiveis.map((a) => (
                     <li key={a.nome}>
                       <b className="font-semibold text-marinho">{a.nome}</b>
                       {a.automatico && <span className="block">✓ {a.automatico}</span>}
