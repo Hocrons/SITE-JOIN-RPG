@@ -1,0 +1,139 @@
+{
+  "formato": "paratus-bestiario",
+  "versao": 1,
+  "_leia": [
+    "Modelo de fichas do Bestiário do Paratus. Os números são exemplos: troque pelos da sua campanha.",
+    "Obrigatório em cada ficha: nome. Todo o resto é opcional (o que faltar entra com um valor padrão e aparece como aviso na prévia).",
+    "token: o id do token no manifest.json do pacote de tokens (ex.: guarda_imperial). É ele que liga a ficha à imagem e aos tokens no mapa.",
+    "faccao: imperio, rebeliao, cidade, independentes ou criaturas. Sem faccao, o site usa o grupo do token.",
+    "tipo: ameaca ou npc.",
+    "Testes no formato do livro: 2O+12 (2 dados, fica com o maior, +12) ou 2d20+12. 0O+3 rola 2 dados e fica com o menor.",
+    "acoes[].tipo: padrao, movimento, completa, livre ou reacao. critico: 19/x3, x2…",
+    "Importar de novo uma ficha com o mesmo nome atualiza a ficha em vez de duplicar.",
+    "Este campo _leia é ignorado na importação; pode apagar."
+  ],
+  "fichas": [
+    {
+      "nome": "Guarda Imperial",
+      "tipo": "ameaca",
+      "faccao": "imperio",
+      "vd": 20,
+      "token": "guarda_imperial",
+      "descritores": "Pessoa",
+      "tamanho": "Médio",
+      "sentidos": { "percepcao": "1O+5", "iniciativa": "2O+5", "especiais": "" },
+      "defesa": 17,
+      "testes": { "fortitude": "2O+5", "reflexos": "2O", "vontade": "1O" },
+      "pv": 30,
+      "machucado": 15,
+      "resistencias": "Balístico 2 (escudo)",
+      "vulnerabilidades": "",
+      "imunidades": "",
+      "atributos": { "AGI": 2, "FOR": 2, "INT": 1, "PRE": 1, "VIG": 2 },
+      "pericias": [
+        { "nome": "Atletismo", "teste": "2O+5" },
+        { "nome": "Intimidação", "teste": "1O+5" }
+      ],
+      "deslocamento": "9m",
+      "acoes": [
+        {
+          "tipo": "padrao",
+          "nome": "Lança",
+          "alcance": "Corpo a corpo",
+          "teste": "2O+10",
+          "critico": "x3",
+          "dano": "1d8+4",
+          "tipo_dano": "perfuração"
+        },
+        {
+          "tipo": "movimento",
+          "nome": "Formação de escudos",
+          "descricao": "Até o próximo turno, um aliado adjacente recebe +2 na Defesa."
+        },
+        {
+          "tipo": "reacao",
+          "nome": "Bloqueio",
+          "descricao": "Uma vez por rodada, reduz em 5 o dano de um ataque corpo a corpo."
+        }
+      ],
+      "habilidades": [
+        { "nome": "Disciplina imperial", "descricao": "+5 em testes contra medo enquanto houver outro guarda em alcance curto." }
+      ],
+      "nota": "Patrulham o Mercatu em duplas. Fogem se o sargento cair."
+    },
+    {
+      "nome": "Sargento da Guarda",
+      "tipo": "ameaca",
+      "faccao": "imperio",
+      "vd": 45,
+      "token": "sargento_guarda",
+      "descritores": "Pessoa",
+      "tamanho": "Médio",
+      "sentidos": { "percepcao": "2O+5", "iniciativa": "2O+10" },
+      "defesa": 20,
+      "testes": { "fortitude": "2O+10", "reflexos": "2O+5", "vontade": "2O+5" },
+      "pv": 60,
+      "machucado": 30,
+      "atributos": { "AGI": 2, "FOR": 3, "INT": 1, "PRE": 2, "VIG": 3 },
+      "pericias": [{ "nome": "Intimidação", "teste": "2O+10" }],
+      "deslocamento": "9m",
+      "acoes": [
+        { "tipo": "padrao", "nome": "Gládio", "alcance": "Corpo a corpo", "teste": "3O+12", "critico": "19/x2", "dano": "1d10+6", "tipo_dano": "corte" },
+        { "tipo": "movimento", "nome": "Ordem de avanço", "descricao": "Um guarda em alcance médio pode se mover como reação." }
+      ],
+      "habilidades": [],
+      "nota": ""
+    },
+    {
+      "nome": "Entidade de energia",
+      "tipo": "ameaca",
+      "faccao": "criaturas",
+      "vd": 80,
+      "token": "entidade_energia",
+      "descritores": "Criatura de Energia",
+      "tamanho": "Grande",
+      "presenca": { "dt": 20, "dano": "2d6 mental", "imunidade": "NEX 40%" },
+      "sentidos": { "percepcao": "3O+5", "iniciativa": "4O+10", "especiais": "Percepção às cegas" },
+      "defesa": 24,
+      "testes": { "fortitude": "2O+5", "reflexos": "4O+10", "vontade": "3O+5" },
+      "pv": 140,
+      "machucado": 70,
+      "resistencias": "Energia 20, balístico 10",
+      "vulnerabilidades": "Conhecimento",
+      "imunidades": "Condições de fadiga",
+      "atributos": { "AGI": 4, "FOR": 1, "INT": 2, "PRE": 3, "VIG": 2 },
+      "pericias": [],
+      "deslocamento": "12m, voo 12m",
+      "acoes": [
+        { "tipo": "padrao", "nome": "Descarga", "alcance": "Médio", "teste": "4O+15", "critico": "19/x2", "dano": "4d8+5", "tipo_dano": "Energia" },
+        { "tipo": "completa", "nome": "Sobrecarga", "alcance": "Área de 6m", "dano": "6d6", "tipo_dano": "Energia", "descricao": "Reflexos DT 25 reduz à metade. Recarrega com 5 ou 6 em 1d6." }
+      ],
+      "habilidades": [
+        { "nome": "Instável", "descricao": "No começo de cada turno, rola 1d6: com 1, perde 2d6 PV." }
+      ],
+      "nota": "Aparece no subsolo 2 quando a tampa selada é aberta."
+    },
+    {
+      "nome": "Cosme",
+      "tipo": "npc",
+      "faccao": "cidade",
+      "vd": 5,
+      "token": "cosme",
+      "descritores": "Pessoa",
+      "sentidos": { "percepcao": "2O+5", "iniciativa": "1O" },
+      "defesa": 12,
+      "testes": { "fortitude": "1O", "reflexos": "1O", "vontade": "2O+5" },
+      "pv": 12,
+      "atributos": { "AGI": 1, "FOR": 1, "INT": 2, "PRE": 3, "VIG": 1 },
+      "pericias": [
+        { "nome": "Diplomacia", "teste": "3O+10" },
+        { "nome": "Enganação", "teste": "3O+5" }
+      ],
+      "acoes": [],
+      "habilidades": [
+        { "nome": "Comerciante", "descricao": "Sabe o preço de tudo no Mercatu e quem vende o quê." }
+      ],
+      "nota": "Guarda a esfera de vidro entre os potes."
+    }
+  ]
+}

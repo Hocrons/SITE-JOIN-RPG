@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CascaMestre } from "@/components/mestre/CascaMestre";
 import { EditorBestiario } from "@/components/mestre/EditorBestiario";
+import { ImportarBestiario } from "@/components/mestre/ImportarBestiario";
 import { FichaBestiario } from "@/components/mestre/FichaBestiario";
 import { useAoVivo } from "@/lib/aoVivo";
 import {
@@ -49,6 +50,7 @@ export default function Bestiario() {
   const [sel, setSel] = useState<string | null>(null);
   const [editando, setEditando] = useState<Rascunho | null>(null);
   const [encontro, setEncontro] = useState<Record<string, number>>({});
+  const [importando, setImportando] = useState(false);
   const [ausentes, setAusentes] = useState<Set<string>>(new Set());
   const [avisoEncontro, setAvisoEncontro] = useState<string | null>(null);
 
@@ -149,11 +151,28 @@ export default function Bestiario() {
 
   return (
     <CascaMestre subtitulo="Bestiário">
+      {importando && mesaId && (
+        <ImportarBestiario
+          mesaId={mesaId}
+          entradas={best.entradas}
+          salvar={best.salvar}
+          bib={bib}
+          ligados={ligados}
+          onFechar={() => setImportando(false)}
+        />
+      )}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(260px,340px)_1fr_300px]">
         {/* ------------------------------------------------ lista */}
         <section className="painel grid gap-2 p-3" aria-label="Fichas do bestiário">
           <div className="flex items-center justify-between gap-2">
             <h2 className="titulo text-lg text-ouro-claro">Fichas ({best.entradas.length})</h2>
+            <button
+              onClick={() => setImportando(true)}
+              className="ml-auto rounded-sm border border-ouro/35 px-2.5 py-1 text-sm text-ouro-claro hover:bg-ouro/10"
+              title="Importar uma ou muitas fichas de um arquivo .json"
+            >
+              Importar
+            </button>
             <button
               onClick={() => setEditando({ nome: "", tipo: "ameaca", faccao: faccao ?? "imperio", vd: 20, token_chave: null, ficha: fichaVazia(), nota: "" })}
               className="botao-ouro px-3 py-1 text-sm"
