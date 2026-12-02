@@ -1,7 +1,7 @@
 import { armaComMelhorias, type EntradaCatalogo, type ItemPersonagem } from "./catalogo";
 import type { Preset } from "./dados";
 import { normalizar } from "./catalogo";
-import { efeitosDaFicha } from "./efeitos";
+import { efeitosDaFicha, ehArmaDeFogo, type TipoAtaque } from "./efeitos";
 import type { Atributo, Pericia } from "./tipos";
 
 export interface RolagemFicha {
@@ -10,6 +10,8 @@ export interface RolagemFicha {
   origem: string;
   /** Texto curto extra: custo em PE, modificações aplicadas… */
   nota?: string;
+  /** Só armas: tipo do ataque, para as habilidades preparadas. */
+  ataque?: TipoAtaque;
 }
 
 export interface GrupoFicha {
@@ -78,6 +80,7 @@ export function rolagensDaFicha(
       const arma = armaComMelhorias(String(d.dano).split("/")[0], Number(d.margem ?? 20), Number(d.multiplicador ?? 2), mel, forca, bonus);
       armas.push({
         origem: i.nome,
+        ataque: { corpo, fogo: ehArmaDeFogo(c), disparo: /disparo/i.test(sub), favorita: bonus.favorita },
         preset: presetVirtual(i.id, {
           titulo: i.nome,
           tipo: "arma",
@@ -87,6 +90,7 @@ export function rolagensDaFicha(
           multiplicador: arma.multiplicador,
           expressao: arma.dano,
           dadosCrit: arma.dadosCrit,
+          critMaximo: !!bonus.critMaximo,
         }),
         nota: [
           bonus.favorita ? "★ Favorita" : null,

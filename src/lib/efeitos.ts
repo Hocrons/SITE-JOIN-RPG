@@ -23,13 +23,18 @@ interface Regra {
 
 const REGRAS: Record<string, Regra> = {
   "a favorita": { alvo: "arma", automatico: "Categoria da arma favorita –I." },
-  "tecnica secreta": { alvoDe: "a favorita", automatico: "Categoria da favorita –II.", lembrete: "Ao atacar com a favorita, 2 PE por efeito: Amplo ou Destruidor (+1 no multiplicador)." },
-  "tecnica sublime": { alvoDe: "a favorita", lembrete: "Novos efeitos na favorita: Letal (+2 na margem) e Perfurante (ignora 5 de RD)." },
+  "tecnica secreta": { alvoDe: "a favorita", automatico: "Categoria da favorita –II. Na aba Dados: Destruidor, 2 PE para +1 no multiplicador da favorita.", lembrete: "Amplo: 2 PE para atingir uma área." },
+  "tecnica sublime": { alvoDe: "a favorita", automatico: "Na aba Dados: Letal, 2 PE para +2 na margem da favorita (+5 se usado duas vezes).", lembrete: "Perfurante: ignora 5 de RD." },
   "maquina de matar": { alvoDe: "a favorita", automatico: "Categoria da favorita –III, +2 na margem e +1 dado de dano." },
   "tecnica letal": { automatico: "+2 na margem de ameaça das armas corpo a corpo." },
   "potencia maxima": { lembrete: "Bônus do Ataque Especial corpo a corpo dobrados." },
   "mira de elite": { automatico: "Soma Intelecto no dano das armas de balas longas." },
-  "atirar para matar": { lembrete: "Crítico com arma de fogo causa dano máximo." },
+  "atirar para matar": { automatico: "Crítico com arma de fogo causa dano máximo, sem rolar." },
+  "golpe de sorte": { automatico: "+1 na margem de ameaça dos seus ataques.", lembrete: "Com afinidade: +1 no multiplicador de crítico (confira)." },
+  "disparo letal": { automatico: "Na aba Dados: depois de mirar, 1 PE para +2 na margem do próximo ataque à distância." },
+  "tiro intuitivo": { automatico: "Na aba Dados: sem mirar, 2 PE para +2 na margem do ataque à distância." },
+  "disparo da morte": { automatico: "Na aba Dados: 3 PE para +2 na margem do ataque com arma de fogo ou de disparo." },
+  "alvo-prioritario": { lembrete: "5 PE marca um alvo: VD até 200 zera com qualquer dano; acima disso, +5 na margem contra ele." },
   "ataque furtivo": { lembrete: "Contra alvo desprevenido ou flanqueado, 1 PE: dano furtivo extra." },
   "lamina maldita": { alvo: "arma", automatico: "Ataca com Ocultismo usando a arma escolhida (amaldiçoada)." },
   "inventario otimizado": { automatico: "Carga calculada com Força + Intelecto." },
@@ -66,6 +71,8 @@ export interface BonusArma {
   /** De onde vieram os bônus e lembretes para a hora do ataque. */
   notas: string[];
   favorita: boolean;
+  /** Crítico causa dano máximo (Atirar para Matar). */
+  critMaximo?: boolean;
 }
 
 export interface EfeitosFicha {
@@ -138,7 +145,7 @@ export function efeitosDaFicha(
   const FOR = atributos.FOR ?? 0;
 
   const arma = (i: ItemPersonagem, c: EntradaCatalogo | undefined): BonusArma => {
-    const b: BonusArma = { ameaca: 0, dadoExtra: 0, fixo: 0, notas: [], favorita: favoritaId === i.id };
+    const b: BonusArma = { ameaca: 0, dadoExtra: 0, fixo: 0, notas: [], favorita: favoritaId === i.id, critMaximo: false };
     const corpo = ehCorpoACorpo(c);
     if (b.favorita) {
       if (tem.has("maquina de matar")) {
@@ -153,12 +160,19 @@ export function efeitosDaFicha(
       b.ameaca += 2;
       b.notas.push("Técnica Letal: +2 margem");
     }
+    if (tem.has("golpe de sorte")) {
+      b.ameaca += 1;
+      b.notas.push("Golpe de Sorte: +1 margem");
+    }
     if (corpo && tem.has("potencia maxima")) b.notas.push("Potência Máxima: Ataque Especial dobrado");
     if (usaBalasLongas(c, i.nome) && tem.has("mira de elite") && INT) {
       b.fixo += INT;
       b.notas.push(`Mira de Elite: +${INT} (Int) no dano`);
     }
-    if (ehArmaDeFogo(c) && tem.has("atirar para matar")) b.notas.push("Atirar para Matar: crítico = dano máximo");
+    if (ehArmaDeFogo(c) && tem.has("atirar para matar")) {
+      b.critMaximo = true;
+      b.notas.push("Atirar para Matar: crítico = dano máximo");
+    }
     const lamina = tem.get("lamina maldita");
     if (lamina && alvoDe(lamina) === i.id) {
       b.pericia = { nome: "Ocultismo", atributo: "INT" };
@@ -224,4 +238,91 @@ export function efeitosDaFicha(
 export function espacosDoItem(i: ItemPersonagem, espacoMeio: number) {
   const e = Number(i.espacos) || 0;
   return (e === 0.5 ? espacoMeio : e) * Math.max(1, i.quantidade);
+}
+
+/* ---------------- Habilidades que se ativam antes de um ataque ---------------- */
+
+/** Que tipo de ataque é, para saber se uma habilidade preparada vale nele. */
+export interface TipoAtaque {
+  corpo: boolean;
+  fogo: boolean;
+  disparo: boolean;
+  favorita: boolean;
+}
+
+export interface Preparavel {
+  /** Identificador estável (habilidade + efeito). */
+  id: string;
+  /** Nome do item na ficha que libera o efeito. */
+  habilidade: string;
+  nome: string;
+  /** Custo em PE de cada uso. */
+  custo: number;
+  /** Aumento da margem de ameaça por número de usos no mesmo ataque (índice 0 = 1 uso). */
+  margem?: number[];
+  multiplicador?: number;
+  /** Quantas vezes pode ser pago para o mesmo ataque. */
+  maxVezes: number;
+  /** Condição que o sistema não confere sozinho. */
+  requisito?: string;
+  /** Para quais ataques vale. */
+  vale: (a: TipoAtaque) => boolean;
+  textoVale: string;
+}
+
+const distancia = (a: TipoAtaque) => !a.corpo;
+
+const PREPARAVEIS: (Omit<Preparavel, "habilidade"> & { chave: string; emQualquerSecao?: boolean })[] = [
+  { id: "disparo-letal", chave: "disparo letal", nome: "Disparo Letal", custo: 1, margem: [2], maxVezes: 1, requisito: "Só depois de mirar", vale: distancia, textoVale: "próximo ataque à distância" },
+  { id: "tiro-intuitivo", chave: "tiro intuitivo", nome: "Tiro Intuitivo", custo: 2, margem: [2], maxVezes: 1, requisito: "Sem ter mirado", vale: distancia, textoVale: "próximo ataque à distância" },
+  { id: "disparo-da-morte", chave: "disparo da morte", nome: "Disparo da Morte", custo: 3, margem: [2], maxVezes: 1, vale: (a) => a.fogo || a.disparo, textoVale: "próximo ataque com arma de fogo ou de disparo" },
+  { id: "sublime-letal", chave: "tecnica sublime", nome: "Letal (Técnica Sublime)", custo: 2, margem: [2, 5], maxVezes: 2, vale: (a) => a.favorita, textoVale: "próximo ataque com a favorita" },
+  { id: "secreta-destruidor", chave: "tecnica secreta", nome: "Destruidor (Técnica Secreta)", custo: 2, multiplicador: 1, maxVezes: 1, vale: (a) => a.favorita, textoVale: "próximo ataque com a favorita" },
+  { id: "jasper-letalidade", chave: "jasper", nome: "Letalidade do Ceifador (Jasper)", custo: 2, margem: [2], maxVezes: 1, vale: () => true, textoVale: "próximo ataque", emQualquerSecao: true },
+];
+
+/** Efeitos de margem e crítico que a ficha pode ativar antes de atacar. */
+export function preparaveisDaFicha(itens: ItemPersonagem[]): Preparavel[] {
+  const nomes = new Map<string, string>();
+  for (const i of itens) {
+    const k = `${i.secao === "habilidades" ? "h" : "o"}:${chaveHabilidade(i.nome)}`;
+    if (!nomes.has(k)) nomes.set(k, i.nome);
+  }
+  const out: Preparavel[] = [];
+  for (const p of PREPARAVEIS) {
+    const nome = nomes.get(`h:${p.chave}`) ?? (p.emQualquerSecao ? nomes.get(`o:${p.chave}`) : undefined);
+    if (!nome) continue;
+    const { chave: _c, emQualquerSecao: _e, ...resto } = p;
+    void _c;
+    void _e;
+    out.push({ ...resto, habilidade: nome });
+  }
+  return out;
+}
+
+/** Uma habilidade já paga, esperando o próximo ataque. */
+export interface Preparado {
+  id: string;
+  vezes: number;
+  /** PE (ou PD) pagos, para devolver se cancelar. */
+  pago: number;
+  campo: "pe_atual" | "pd_atual";
+}
+
+/** Soma o que os preparados dão para um ataque e diz quais deles serão gastos. */
+export function aplicarPreparados(prep: Preparado[], defs: Preparavel[], ataque: TipoAtaque) {
+  let margem = 0;
+  let multiplicador = 0;
+  const usados: string[] = [];
+  const nomes: string[] = [];
+  for (const p of prep) {
+    const d = defs.find((x) => x.id === p.id);
+    if (!d || !d.vale(ataque)) continue;
+    const m = d.margem ? d.margem[Math.min(p.vezes, d.margem.length) - 1] ?? 0 : 0;
+    margem += m;
+    multiplicador += (d.multiplicador ?? 0) * p.vezes;
+    usados.push(p.id);
+    nomes.push(p.vezes > 1 ? `${d.nome} ×${p.vezes}` : d.nome);
+  }
+  return { margem, multiplicador, usados, nomes };
 }

@@ -20,6 +20,8 @@ export interface Preset {
   ordem: number;
   /** Só nas rolagens da ficha: quantos termos de dados multiplicam no crítico. */
   dadosCrit?: number | null;
+  /** Só nas rolagens da ficha: no crítico o dano sai no máximo (Atirar para Matar). */
+  critMaximo?: boolean;
 }
 
 const RE_EXPRESSAO = /^[+-]?(\d*d\d+(k[hl]\d+)?|\d+)([+-](\d*d\d+(k[hl]\d+)?|\d+))*$/;
@@ -40,6 +42,8 @@ export interface PedidoRolagem {
   critico?: boolean;
   /** Quantos termos de dados (do começo) multiplicam no crítico. Sem valor: todos. */
   dadosCrit?: number | null;
+  /** Todos os dados saem no valor máximo (sem sorteio). */
+  maximo?: boolean;
 }
 
 /** Rola no servidor (o sorteio acontece no banco, então ninguém trapaceia). */
@@ -54,8 +58,13 @@ export async function rolar(p: PedidoRolagem): Promise<Rolagem> {
     p_multiplicador: p.multiplicador ?? 2,
     p_critico: p.critico ?? false,
     ...(p.dadosCrit != null ? { p_dados_crit: p.dadosCrit } : {}),
+    ...(p.maximo ? { p_maximo: true } : {}),
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (p.maximo && /p_maximo|function/i.test(error.message))
+      throw new Error("O dano máximo precisa da migração 0036 no Supabase. Peça ao mestre para rodá-la.");
+    throw new Error(error.message);
+  }
   return data as Rolagem;
 }
 

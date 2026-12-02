@@ -124,6 +124,8 @@ export default function PaginaFicha() {
             eMestre={false}
             condicoes={condicoesDoPersonagem(eu, fichaAtiva(eu, dados.fichas.linhas))}
             fichaAlternativa={eu.ancora_ativa}
+            personagem={eu}
+            ajustar={dados.ajustar}
           />
         )}
 

@@ -61,13 +61,13 @@ export function CartaoRolagem({ r, escuro, destaque }: Props) {
 
   return (
     <article
-      className={`rounded-sm border px-3 py-2 ${fundo} ${r.critico ? "!border-ouro shadow-[0_0_0_1px_var(--color-ouro)]" : ""} ${
+      className={`min-w-0 rounded-sm border px-3 py-2 ${fundo} ${r.critico ? "!border-ouro shadow-[0_0_0_1px_var(--color-ouro)]" : ""} ${
         destaque ? "ring-2 ring-ouro/60" : ""
       }`}
     >
-      <header className="flex items-baseline gap-2">
-        <span className={`titulo truncate ${escuro ? "text-ouro-claro" : "text-marinho"}`}>{r.autor}</span>
-        {r.titulo && <span className="truncate italic opacity-80">{r.titulo}</span>}
+      <header className="flex min-w-0 items-baseline gap-2">
+        <span className={`titulo shrink-0 ${escuro ? "text-ouro-claro" : "text-marinho"}`}>{r.autor}</span>
+        {r.titulo && <span className="min-w-0 truncate italic opacity-80" title={r.titulo}>{r.titulo}</span>}
         <span className="ml-auto shrink-0 text-xs opacity-50">{hora}</span>
       </header>
       <div className="mt-1 flex items-center gap-3">
@@ -81,7 +81,11 @@ export function CartaoRolagem({ r, escuro, destaque }: Props) {
       {(r.critico || r.secreta || r.detalhes?.critico_aplicado) && (
         <footer className="mt-1 flex flex-wrap gap-2 text-sm">
           {r.critico && <span className="titulo text-ouro">Crítico!</span>}
-          {r.detalhes?.critico_aplicado && <span className="italic opacity-80">dano crítico ({r.detalhes.dados_crit != null ? "dados da arma" : "dados"} ×{r.detalhes.multiplicador})</span>}
+          {r.detalhes?.critico_aplicado && (
+            <span className="italic opacity-80">
+              {r.detalhes.maximo ? "Atirar para Matar: dano máximo" : "dano crítico"} ({r.detalhes.dados_crit != null ? "dados da arma" : "dados"} ×{r.detalhes.multiplicador})
+            </span>
+          )}
           {r.secreta && <span className="italic opacity-70">🔒 só o mestre vê</span>}
         </footer>
       )}
