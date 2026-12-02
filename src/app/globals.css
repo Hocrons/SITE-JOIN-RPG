@@ -559,18 +559,41 @@ html:not([data-tema="escuro"]) body:not(:has(.tema-mestre)) .folha .trilho {
   border-color: #12284a;
 }
 
-/* ilustração por cima do mapa: o véu escurece, a imagem chega, a saída esmaece */
-.ilustracao-veu { animation: ilu-veu calc(var(--ilu-dur) * 0.35) ease-out both; }
-.ilustracao-esmaecer { animation: ilu-surgir calc(var(--ilu-dur) * 0.65) ease-in-out calc(var(--ilu-dur) * 0.35) both; }
-.ilustracao-zoom { animation: ilu-surgir calc(var(--ilu-dur) * 0.6) ease-out calc(var(--ilu-dur) * 0.25) both, ilu-aproximar 40s ease-out both; }
-.ilustracao-cortina { animation: ilu-cortina var(--ilu-dur) cubic-bezier(0.65, 0, 0.35, 1) both; }
-.ilustracao-legenda { animation: ilu-surgir 900ms ease-out calc(var(--ilu-dur, 0ms) * 0.8) both; }
-.ilustracao-saindo { animation: ilu-sumir var(--ilu-saida) ease-in both; }
-@keyframes ilu-veu { from { background-color: rgba(7, 9, 13, 0); } to { background-color: rgba(7, 9, 13, 1); } }
+/* ilustração por cima do mapa: passagem (sobre o mapa) e depois a revelação da imagem */
+/* esmaecer: a tela escurece toda, a imagem surge do preto */
+.ilu-passagem-esmaecer { animation: ilu-escurecer var(--passagem) ease-in both; }
+.ilu-revela-esmaecer { animation: ilu-surgir var(--revelacao) ease-out both; }
+/* aproximar: a tela fecha num túnel escuro, a imagem vem de longe e desfocada até ficar nítida */
+.ilu-passagem-zoom { animation: ilu-tunel var(--passagem) ease-in both; }
+.ilu-revela-zoom {
+  animation: ilu-aproximar var(--revelacao) cubic-bezier(0.16, 1, 0.3, 1) both, ilu-deriva 24s linear var(--revelacao) forwards;
+  transform-origin: 50% 55%;
+}
+/* cortina: dois panos fecham sobre o mapa e abrem mostrando a imagem */
+.ilu-pano { position: absolute; top: 0; bottom: 0; width: 50.5%; z-index: 5;
+  background: linear-gradient(90deg, #1a0e10, #3b1418 40%, #2a0f12 60%, #160b0d);
+  background-size: 26px 100%; box-shadow: 0 0 30px rgba(0, 0, 0, 0.7); }
+.ilu-pano-esq { left: 0; }
+.ilu-pano-dir { right: 0; }
+.ilu-pano-fecha-esq { animation: ilu-fecha-esq var(--passagem) cubic-bezier(0.65, 0, 0.35, 1) both; }
+.ilu-pano-fecha-dir { animation: ilu-fecha-dir var(--passagem) cubic-bezier(0.65, 0, 0.35, 1) both; }
+.ilu-pano-abre-esq { animation: ilu-fecha-esq var(--revelacao) cubic-bezier(0.65, 0, 0.35, 1) reverse both; }
+.ilu-pano-abre-dir { animation: ilu-fecha-dir var(--revelacao) cubic-bezier(0.65, 0, 0.35, 1) reverse both; }
+.ilu-legenda { animation: ilu-surgir 900ms ease-out 300ms both; }
+.ilu-saida { animation: ilu-sumir var(--saida) ease-in both; }
+@keyframes ilu-escurecer { from { background-color: rgba(7, 9, 13, 0); } to { background-color: rgba(7, 9, 13, 1); } }
+@keyframes ilu-tunel {
+  from { box-shadow: inset 0 0 0 0 rgba(7, 9, 13, 0); background-color: rgba(7, 9, 13, 0); }
+  70% { box-shadow: inset 0 0 160px 34vmin rgba(7, 9, 13, 1); background-color: rgba(7, 9, 13, 0.15); }
+  to { box-shadow: inset 0 0 160px 60vmax rgba(7, 9, 13, 1); background-color: rgba(7, 9, 13, 1); }
+}
 @keyframes ilu-surgir { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ilu-sumir { from { opacity: 1; } to { opacity: 0; } }
-@keyframes ilu-aproximar { from { transform: scale(1.12); } to { transform: scale(1); } }
-@keyframes ilu-cortina { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
-@media (prefers-reduced-motion: reduce) {
-  .ilustracao-zoom { animation: ilu-surgir 500ms ease-out both; }
+@keyframes ilu-aproximar {
+  from { opacity: 0; transform: scale(0.55); filter: blur(14px) brightness(0.4); }
+  40% { opacity: 1; }
+  to { opacity: 1; transform: scale(1); filter: blur(0) brightness(1); }
 }
+@keyframes ilu-deriva { from { transform: scale(1); } to { transform: scale(1.08); } }
+@keyframes ilu-fecha-esq { from { transform: translateX(-101%); } to { transform: translateX(0); } }
+@keyframes ilu-fecha-dir { from { transform: translateX(101%); } to { transform: translateX(0); } }

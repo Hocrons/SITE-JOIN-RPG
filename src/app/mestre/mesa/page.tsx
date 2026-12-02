@@ -364,6 +364,17 @@ export default function MesaMestre() {
               }}
               altura={typeof window !== "undefined" && window.innerWidth < 1024 ? "62dvh" : "calc(100dvh - 190px)"}
             />
+          ) : exib.atual || previa ? (
+            <div className="relative h-[60dvh] overflow-hidden rounded-sm border border-ouro/25 bg-[#07090d]">
+              <CamadaIlustracao
+                exibicao={previa ?? exib.atual}
+                rodape={
+                  <button onClick={() => (previa ? setPrevia(null) : exib.encerrar())} className="botao-ouro px-3 py-1 text-sm">
+                    {previa ? "Fechar prévia" : "Encerrar para todos"}
+                  </button>
+                }
+              />
+            </div>
           ) : (
             <div className="painel grid h-[50dvh] place-items-center p-6 text-center italic text-nevoa/60">
               Crie a primeira cena em “Escolher cena” (ex.: “Porto”, na região “Paratium”) e envie o mapa dela.
