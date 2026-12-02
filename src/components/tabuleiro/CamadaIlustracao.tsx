@@ -82,6 +82,7 @@ function Quadro({ e, saindo, rodape }: { e: Exibicao; saindo: boolean; rodape?: 
         t === "corte" ? "bg-[#07090d]" : t === "cortina" ? "" : t === "zoom" ? "ilu-passagem-zoom" : "ilu-passagem-esmaecer"
       }`}
       style={estilo}
+      data-animacao="sempre"
       role="img"
       aria-label={e.nome ?? "Ilustração mostrada pelo mestre"}
     >

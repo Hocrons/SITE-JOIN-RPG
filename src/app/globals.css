@@ -297,9 +297,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  /* a transição das ilustrações é escolhida pelo mestre e faz parte da cena: fica de fora */
+  *:not([data-animacao="sempre"], [data-animacao="sempre"] *),
+  *:not([data-animacao="sempre"], [data-animacao="sempre"] *)::before,
+  *:not([data-animacao="sempre"], [data-animacao="sempre"] *)::after {
     animation: none !important;
     transition: none !important;
   }
