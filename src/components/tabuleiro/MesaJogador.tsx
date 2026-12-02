@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { Sigilo } from "@/components/Sigilo";
 import { useCenas } from "@/lib/cenas";
+import { useExibicao } from "@/lib/ilustracoes";
+import { CamadaIlustracao } from "./CamadaIlustracao";
 import { tokenDaVez, tokensDerrotados, useVez } from "@/lib/combate";
 import type { DadosMesa } from "@/lib/useMesa";
 import { useEstatisticas } from "@/lib/estatisticas";
@@ -39,6 +41,7 @@ export function MesaJogador({
   fichas: Ficha[];
 }) {
   const { ativa } = useCenas(mesaId);
+  const exib = useExibicao(mesaId);
   const est = useEstatisticas(mesaId, fichas, (dados?.detalhes.linhas ?? []) as FichaDetalhes[]);
   const dt = useTokens(mesaId, ativa?.id);
   const [foco, setFoco] = useState<{ x: number; y: number; n: number; largura?: number } | null>(null);
@@ -73,6 +76,13 @@ export function MesaJogador({
   const tokenVez = tokenDaVez(vez, visiveis);
   const meu = dt.tokens.find((t) => meuPersonagem && t.personagem_id === meuPersonagem);
   if (!ativa) {
+    // sem mapa aberto, a ilustração ocupa o lugar dele
+    if (exib.atual)
+      return (
+        <section className="relative h-[70dvh] overflow-hidden rounded-sm border border-ouro/25 bg-[#07090d]">
+          <CamadaIlustracao exibicao={exib.atual} />
+        </section>
+      );
     return (
       <section className="folha relative overflow-hidden px-4 py-10 text-center">
         <Sigilo tamanho={150} className="pointer-events-none absolute -right-8 -top-8 text-ouro-escuro/15" />
@@ -134,6 +144,7 @@ export function MesaJogador({
         </div>
         <Tabuleiro
           cena={ativa}
+          cobertura={<CamadaIlustracao exibicao={exib.atual} />}
           foco={foco}
           ferramenta={regua.ferramenta}
           pings={sinais.pings}

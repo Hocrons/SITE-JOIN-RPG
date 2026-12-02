@@ -68,6 +68,10 @@ interface Props {
   onPing?: (p: Ponto) => void;
   /** Faixa por cima do mapa (ex.: de quem é a vez). */
   faixa?: React.ReactNode;
+  /** Algo que cobre o mapa inteiro (ilustração mostrada pelo mestre). */
+  cobertura?: React.ReactNode;
+  /** Só o mestre: mostra a versão numerada do mapa no lugar da limpa. */
+  mapaMestre?: { leve: string | null; boa: string | null } | null;
   /** Centraliza a vista neste ponto (px do mapa) sempre que `n` mudar. */
   foco?: { x: number; y: number; n: number; largura?: number } | null;
   /** Região que o botão de enquadrar mostra (ex.: só a parte revelada da névoa). */
@@ -88,13 +92,13 @@ const limitar = (k: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, k));
  * Tabuleiro em canvas (Konva). Unidades do mundo = pixels do mapa original.
  * Abre pelo mapa leve e, no computador, troca pelo otimizado quando ele chega.
  */
-export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh", camadas, extras, onClicarFundo, onVista, tokens, foco, ferramenta, nevoa, pings, reguas, onPing, faixa, versaoJogador = false, areaVisivel, alcances, bloqueios, sons }: Props) {
+export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh", camadas, extras, onClicarFundo, onVista, tokens, foco, ferramenta, nevoa, pings, reguas, onPing, faixa, versaoJogador = false, areaVisivel, alcances, bloqueios, sons, cobertura, mapaMestre }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const [tam, setTam] = useState({ w: 0, h: 0 });
   const [vista, setVista] = useState<Vista>({ x: 0, y: 0, k: 0.2 });
   const [telaCheia, setTelaCheia] = useState(false);
-  const imagem = useImagemMapa(cena, versaoJogador);
+  const imagem = useImagemMapa(cena, versaoJogador, mapaMestre);
   const largura = cena.mapa_largura ?? 0;
   const alturaMapa = cena.mapa_altura ?? 0;
   const enquadradoPara = useRef<string | null>(null);
@@ -548,6 +552,8 @@ export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh",
           </p>
         )}
 
+        {cobertura}
+
         <div className="absolute bottom-2 right-2 flex flex-col gap-1">
           {extras}
           <BotaoMapa rotulo="Aproximar" onClick={() => zoomEm(tam.w / 2, tam.h / 2, 1.3)}>+</BotaoMapa>
@@ -566,9 +572,10 @@ export function Tabuleiro({ cena, modo = "navegar", onAlinhar, altura = "70dvh",
  * Abre pelo mapa leve; no computador, troca pelo otimizado quando ele termina de carregar.
  * Quando o arquivo muda (nova versão da névoa), continua mostrando o anterior até o novo chegar.
  */
-function useImagemMapa(cena: Cena, versaoJogador: boolean) {
-  const leveCam = versaoJogador ? cena.mapa_jogador_leve_caminho : (cena.mapa_leve_caminho ?? cena.mapa_caminho);
-  const boaCam = versaoJogador ? cena.mapa_jogador_caminho : cena.mapa_caminho;
+function useImagemMapa(cena: Cena, versaoJogador: boolean, mestre?: { leve: string | null; boa: string | null } | null) {
+  const leveCam = mestre ? (mestre.leve ?? mestre.boa) : versaoJogador ? cena.mapa_jogador_leve_caminho : (cena.mapa_leve_caminho ?? cena.mapa_caminho);
+  const boaCam = mestre ? mestre.boa : versaoJogador ? cena.mapa_jogador_caminho : cena.mapa_caminho;
+  const comMestre = !!mestre;
   const urlLeve = useUrlArquivo(leveCam ?? null);
   const celular = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches && window.innerWidth < 900;
   const urlBoa = useUrlArquivo(celular ? null : (boaCam ?? null));
@@ -579,7 +586,7 @@ function useImagemMapa(cena: Cena, versaoJogador: boolean) {
 
   useEffect(() => {
     setEstado(null);
-  }, [cena.id, versaoJogador]);
+  }, [cena.id, versaoJogador, comMestre]);
 
   useEffect(() => {
     const pares: [string | null, number][] = [

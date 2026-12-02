@@ -286,15 +286,16 @@ export type DadosQuadro = ReturnType<typeof useQuadro>;
 /** URL temporária (1 h) de um arquivo do storage privado. */
 const cacheUrl = new Map<string, { url: string; ate: number }>();
 export function useUrlArquivo(caminho: string | null | undefined) {
-  const [url, setUrl] = useState<string | null>(() => {
+  // guarda de qual caminho é a URL: ao trocar de arquivo, nunca devolve a URL do anterior
+  const [estado, setEstado] = useState<{ caminho: string; url: string } | null>(() => {
     const c = caminho ? cacheUrl.get(caminho) : undefined;
-    return c && c.ate > Date.now() ? c.url : null;
+    return caminho && c && c.ate > Date.now() ? { caminho, url: c.url } : null;
   });
   useEffect(() => {
     if (!caminho) return;
     const c = cacheUrl.get(caminho);
     if (c && c.ate > Date.now()) {
-      setUrl(c.url);
+      setEstado({ caminho, url: c.url });
       return;
     }
     let vivo = true;
@@ -304,11 +305,14 @@ export function useUrlArquivo(caminho: string | null | undefined) {
       .then(({ data }) => {
         if (!data?.signedUrl) return;
         cacheUrl.set(caminho, { url: data.signedUrl, ate: Date.now() + 50 * 60 * 1000 });
-        if (vivo) setUrl(data.signedUrl);
+        if (vivo) setEstado({ caminho, url: data.signedUrl });
       });
     return () => {
       vivo = false;
     };
   }, [caminho]);
-  return url;
+  if (!caminho) return null;
+  if (estado?.caminho === caminho) return estado.url;
+  const c = cacheUrl.get(caminho);
+  return c && c.ate > Date.now() ? c.url : null;
 }

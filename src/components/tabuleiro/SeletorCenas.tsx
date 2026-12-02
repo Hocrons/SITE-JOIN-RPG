@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Cena, DadosCenas } from "@/lib/cenas";
+import { importarMapas, type DadosCenasMestre } from "@/lib/mapasMestre";
 
 const CAMPO = "min-w-0 rounded-sm border border-ouro/25 bg-noite px-2.5 py-1.5 text-nevoa placeholder:text-nevoa/40";
 
@@ -14,12 +15,31 @@ export function regioesDe(cenas: Cena[]) {
  * duplicar e criar. Fica num painel que abre por cima do tabuleiro.
  */
 export function SeletorCenas({
-  dados, aberta, onAbrir,
+  dados, aberta, onAbrir, mestre, mesaId,
 }: {
   dados: DadosCenas;
   aberta: Cena | undefined;
   onAbrir: (c: Cena) => void;
+  /** Com isto, aparece "Importar mapas (.zip)". */
+  mestre?: DadosCenasMestre;
+  mesaId?: string;
 }) {
+  const arquivoZip = useRef<HTMLInputElement>(null);
+  const [resultado, setResultado] = useState<string | null>(null);
+  async function importar(f: File) {
+    if (!mestre || !mesaId) return;
+    setResultado(null);
+    try {
+      const r = await importarMapas(f, mesaId, dados, mestre, setOcupado);
+      setResultado(
+        `${r.novos} mapa${r.novos === 1 ? " novo" : "s novos"}, ${r.atualizados} atualizado${r.atualizados === 1 ? "" : "s"}.` +
+          (r.erros.length ? `\nNão entraram:\n• ${r.erros.join("\n• ")}` : ""),
+      );
+    } catch (e) {
+      setOcupado("");
+      setResultado(`Não consegui ler o pacote: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const [nome, setNome] = useState("");
@@ -110,6 +130,31 @@ export function SeletorCenas({
             }}
           >
             {ocupado && <p className="text-sm text-ouro-claro" aria-live="polite">{ocupado}</p>}
+            {resultado && !ocupado && <p className="whitespace-pre-line text-sm text-nevoa/80" role="status">{resultado}</p>}
+            {mestre && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => arquivoZip.current?.click()}
+                  disabled={!!ocupado}
+                  className="rounded-sm border border-ouro/35 px-3 py-1.5 text-left text-sm text-ouro-claro hover:bg-ouro/10 disabled:opacity-50"
+                  title="Cada mapa vira uma cena na região do local. A versão _mestre fica só para você."
+                >
+                  Importar mapas (.zip)
+                </button>
+                <input
+                  ref={arquivoZip}
+                  type="file"
+                  accept=".zip,application/zip"
+                  hidden
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) importar(f);
+                  }}
+                />
+              </>
+            )}
             <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5">
               <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nova cena" aria-label="Nome da nova cena" maxLength={80} className={CAMPO} />
               <input

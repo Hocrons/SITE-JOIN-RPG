@@ -22,6 +22,10 @@ import { useTokens } from "@/lib/tokens";
 import { useMesa } from "@/lib/useMesa";
 import { useEstatisticas } from "@/lib/estatisticas";
 import { useBestiario, useTokensAmeaca } from "@/lib/bestiario";
+import { useCenasMestre } from "@/lib/mapasMestre";
+import { useExibicao, useIlustracoes } from "@/lib/ilustracoes";
+import { CamadaIlustracao } from "@/components/tabuleiro/CamadaIlustracao";
+import { ListaIlustracoes, OpcoesDeExibicao, useOpcoesExibicao } from "@/components/mestre/ListaIlustracoes";
 
 const Tabuleiro = dynamic(() => import("@/components/tabuleiro/Tabuleiro").then((m) => m.Tabuleiro), {
   ssr: false,
@@ -44,6 +48,15 @@ export default function MesaMestre() {
   const ligados = useTokensAmeaca(mesa?.id);
   const ameacas = { entradas: bestiario.entradas, porToken: ligados.porToken, mudarPV: ligados.mudarPV, recarregar: ligados.recarregar };
   const vistaAtual = useRef<{ v: Vista; w: number; h: number } | null>(null);
+  const mapasMestre = useCenasMestre(mesa?.id);
+  const [numerado, setNumerado] = useState(true);
+  const il = useIlustracoes(mesa?.id);
+  const exib = useExibicao(mesa?.id);
+  const opExib = useOpcoesExibicao();
+  const [atalhoIlu, setAtalhoIlu] = useState(false);
+  // o mestre pode espiar o mapa por baixo sem encerrar para os jogadores
+  const [espiando, setEspiando] = useState(false);
+  useEffect(() => setEspiando(false), [exib.atual?.iniciada_em]);
 
   // abre a cena ativa (ou a primeira) ao chegar
   useEffect(() => {
@@ -52,6 +65,8 @@ export default function MesaMestre() {
   }, [dados.cenas, dados.ativa, aberta]);
 
   const cena = dados.cenas.find((c) => c.id === aberta);
+  const doMestre = cena ? mapasMestre.porCena.get(cena.id) : undefined;
+  const temNumerado = !!doMestre?.mapa_mestre_caminho;
   const dt = useTokens(mesa?.id, cena?.id);
   const bib = useBiblioteca(mesa?.id);
   const nevoa = useNevoa(cena, true);
@@ -104,6 +119,8 @@ export default function MesaMestre() {
           <div className="flex flex-wrap items-center gap-2">
             <SeletorCenas
               dados={dados}
+              mestre={mapasMestre}
+              mesaId={mesa?.id}
               aberta={cena}
               onAbrir={(c) => {
                 setAberta(c.id);
@@ -120,11 +137,57 @@ export default function MesaMestre() {
                   Mostrar aos jogadores
                 </button>
               ))}
+            <div className="relative ml-auto">
+              <button
+                onClick={() => setAtalhoIlu(!atalhoIlu)}
+                aria-expanded={atalhoIlu}
+                className={`rounded-sm border px-3 py-1.5 text-sm ${exib.atual ? "border-sangue-vivo/70 text-nevoa" : "border-ouro/30 text-ouro-claro hover:bg-ouro/10"}`}
+              >
+                {exib.atual ? "● Ilustração na tela" : "Mostrar ilustração"}
+              </button>
+              {atalhoIlu && (
+                <div className="painel absolute right-0 top-full z-40 mt-1 grid max-h-[70dvh] w-[min(92vw,26rem)] gap-3 overflow-y-auto p-3 shadow-2xl" role="dialog" aria-label="Mostrar ilustração">
+                  {exib.atual && (
+                    <button onClick={exib.encerrar} className="botao-ouro w-full py-1.5">
+                      Encerrar e voltar ao mapa
+                    </button>
+                  )}
+                  <OpcoesDeExibicao op={opExib} />
+                  <ListaIlustracoes il={il} exib={exib} op={opExib} compacta />
+                </div>
+              )}
+            </div>
           </div>
+          {doMestre && (doMestre.legenda || doMestre.sessao || doMestre.secreta) && (
+            <details className="rounded-sm border border-ouro/20 bg-noite-2/60 px-3 py-1.5 text-sm text-nevoa/80">
+              <summary className="cursor-pointer text-ouro-claro">
+                Legenda do mestre
+                {doMestre.sessao ? <span className="text-nevoa/55"> · sessão {doMestre.sessao}</span> : null}
+                {doMestre.secreta ? <span className="text-pv-vivo"> · reservado (não mostrar ainda)</span> : null}
+              </summary>
+              {doMestre.legenda && <p className="mt-1 whitespace-pre-line">{doMestre.legenda}</p>}
+            </details>
+          )}
 
           {cena ? (
             <Tabuleiro
               cena={cena}
+              mapaMestre={temNumerado && numerado ? { leve: doMestre!.mapa_mestre_leve_caminho, boa: doMestre!.mapa_mestre_caminho } : null}
+              cobertura={
+                <CamadaIlustracao
+                  exibicao={espiando ? null : exib.atual}
+                  rodape={
+                    <span className="flex gap-2">
+                      <button onClick={() => setEspiando(true)} className="rounded-sm border border-ouro/40 bg-noite/80 px-3 py-1 text-sm text-nevoa">
+                        Ver o mapa (só eu)
+                      </button>
+                      <button onClick={exib.encerrar} className="botao-ouro px-3 py-1 text-sm">
+                        Encerrar para todos
+                      </button>
+                    </span>
+                  }
+                />
+              }
               modo={alinhando ? "alinhar" : "navegar"}
               onAlinhar={(a) => {
                 dados.salvar(cena.id, {
@@ -147,7 +210,17 @@ export default function MesaMestre() {
               reguas={regua.minha ? [...sinais.reguas, regua.minha] : sinais.reguas}
               onPing={sinais.pingar}
               faixa={
-                somEscolhido ? (
+                exib.atual && espiando ? (
+                  <p className="pointer-events-auto rounded-sm border border-sangue-vivo/60 bg-noite/95 px-3 py-1.5 text-nevoa shadow-lg">
+                    Os jogadores estão vendo “{exib.atual.nome ?? "a ilustração"}”.{" "}
+                    <button onClick={() => setEspiando(false)} className="text-ouro-claro underline underline-offset-2">
+                      Ver também
+                    </button>{" "}
+                    <button onClick={exib.encerrar} className="text-ouro-claro underline underline-offset-2">
+                      Encerrar
+                    </button>
+                  </p>
+                ) : somEscolhido ? (
                   <p className="pointer-events-auto rounded-sm border border-ouro/50 bg-noite/95 px-3 py-1.5 text-nevoa shadow-lg">
                     {somEscolhido.icone} Toque no mapa para “{somEscolhido.texto}”.{" "}
                     <button onClick={() => setSomEscolhido(null)} className="text-ouro-claro underline underline-offset-2">
@@ -228,6 +301,18 @@ export default function MesaMestre() {
                   <BotaoMapa rotulo={comRegua ? "Guardar a régua" : "Régua"} ativo={comRegua} onClick={() => setComRegua(!comRegua)}>
                     <IconeRegua />
                   </BotaoMapa>
+                  {temNumerado && (
+                    <BotaoMapa
+                      rotulo={numerado ? "Ver o mapa limpo (como os jogadores)" : "Ver o mapa numerado (só você)"}
+                      ativo={numerado}
+                      onClick={() => setNumerado(!numerado)}
+                    >
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+                        <circle cx="12" cy="12" r="8" />
+                        <path d="M10.5 9.5 12 8v8" />
+                      </svg>
+                    </BotaoMapa>
+                  )}
                 </>
               }
               nevoa={nevoa.canvas && cena.nevoa_ativa ? { canvas: nevoa.canvas, versao: nevoa.versao, opacidade: 0.5 } : null}

@@ -23,6 +23,7 @@ import { condicoesDoPersonagem } from "@/lib/condicoes";
 import { fichaAtiva, pct, varianteAtiva } from "@/lib/regras";
 import type { Ficha, Personagem } from "@/lib/tipos";
 import { useSessao } from "@/lib/sessao";
+import { useExibicao } from "@/lib/ilustracoes";
 import { useMesa } from "@/lib/useMesa";
 
 type Aba = "ficha" | "mesa" | "itens" | "dados" | "combate" | "codice" | "notas";
@@ -41,6 +42,7 @@ export default function PaginaFicha() {
   const router = useRouter();
   const { carregando, membro, mesa, eMestre, sair, userId } = useSessao();
   const [aba, setAba] = useState<Aba>("ficha");
+  const exibicao = useExibicao(mesa?.id);
   const [qualQuadro, setQualQuadro] = useState<"mesa" | "meu">("mesa");
   const [investigacao, setInvestigacao] = useState<"codice" | "linha" | "quadro">("codice");
   const [notasModo, setNotasModo] = useState<"lore" | "bloco">("lore");
@@ -84,6 +86,18 @@ export default function PaginaFicha() {
             setTimeout(() => document.getElementById("no-celular")?.scrollIntoView({ behavior: "smooth" }), 150);
           }}
         />
+        {exibicao.atual && aba !== "mesa" && (
+          <button
+            onClick={() => setAba("mesa")}
+            className="mb-3 flex w-full items-center gap-2 rounded-sm border border-ouro-escuro/50 bg-marinho px-3 py-2 text-left text-pergaminho shadow"
+          >
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-ouro-claro" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">
+              O mestre está mostrando {exibicao.atual.nome ? <b className="titulo">{exibicao.atual.nome}</b> : "uma cena"}
+            </span>
+            <span className="shrink-0 text-ouro-claro underline underline-offset-2">Ver na Mesa</span>
+          </button>
+        )}
         {eu && aba !== "ficha" && <TiraStatus p={eu} fichas={dados.fichas.linhas} onAbrir={() => setAba("ficha")} />}
 
         {aba === "ficha" &&

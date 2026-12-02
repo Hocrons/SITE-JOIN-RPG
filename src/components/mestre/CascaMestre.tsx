@@ -19,6 +19,7 @@ import { useSessao } from "@/lib/sessao";
 const SECOES = [
   { href: "/mestre", rotulo: "Escudo", icone: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" },
   { href: "/mestre/mesa", rotulo: "Mesa", icone: "M3 5h18v14H3zM9 5v14M15 5v14M3 12h18" },
+  { href: "/mestre/ilustracoes", rotulo: "Ilustrações", icone: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9h.01" },
   { href: "/mestre/combate", rotulo: "Combate", icone: "M5 19 19 5M14 5h5v5M5 5l5 5M14 14l5 5M19 14v5h-5" },
   { href: "/mestre/bestiario", rotulo: "Bestiário", icone: "M12 3c-4 0-7 3-7 7 0 3 2 5 3 6v4h8v-4c1-1 3-3 3-6 0-4-3-7-7-7zM9 10h.01M15 10h.01M10 14h4" },
   { href: "/mestre/lore", rotulo: "Códice", icone: "M5 4h9a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4zM5 16a4 4 0 0 1 4-4h9" },
@@ -167,7 +168,7 @@ export function CascaMestre({ subtitulo, status, largo, children }: Props) {
 
       {/* seções no celular */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-ouro/20 bg-noite/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-ouro/20 bg-noite/95 pb-[env(safe-area-inset-bottom)] backdrop-blur [scrollbar-width:none] lg:hidden"
         aria-label="Seções do mestre"
       >
         {SECOES.map((s) => (
@@ -175,7 +176,7 @@ export function CascaMestre({ subtitulo, status, largo, children }: Props) {
             key={s.href}
             href={s.href}
             aria-current={ativa(s.href) ? "page" : undefined}
-            className={`relative flex flex-col items-center gap-0.5 py-2 text-[0.72rem] ${ativa(s.href) ? "text-ouro-claro" : "text-nevoa/55"}`}
+            className={`relative flex min-w-[4.6rem] flex-1 flex-col items-center gap-0.5 py-2 text-[0.72rem] ${ativa(s.href) ? "text-ouro-claro" : "text-nevoa/55"}`}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
               <path d={s.icone} />

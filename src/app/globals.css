@@ -558,3 +558,19 @@ html:not([data-tema="escuro"]) body:not(:has(.tema-mestre)) .folha .trilho {
   color: #e2c277;
   border-color: #12284a;
 }
+
+/* ilustração por cima do mapa: o véu escurece, a imagem chega, a saída esmaece */
+.ilustracao-veu { animation: ilu-veu calc(var(--ilu-dur) * 0.35) ease-out both; }
+.ilustracao-esmaecer { animation: ilu-surgir calc(var(--ilu-dur) * 0.65) ease-in-out calc(var(--ilu-dur) * 0.35) both; }
+.ilustracao-zoom { animation: ilu-surgir calc(var(--ilu-dur) * 0.6) ease-out calc(var(--ilu-dur) * 0.25) both, ilu-aproximar 40s ease-out both; }
+.ilustracao-cortina { animation: ilu-cortina var(--ilu-dur) cubic-bezier(0.65, 0, 0.35, 1) both; }
+.ilustracao-legenda { animation: ilu-surgir 900ms ease-out calc(var(--ilu-dur, 0ms) * 0.8) both; }
+.ilustracao-saindo { animation: ilu-sumir var(--ilu-saida) ease-in both; }
+@keyframes ilu-veu { from { background-color: rgba(7, 9, 13, 0); } to { background-color: rgba(7, 9, 13, 1); } }
+@keyframes ilu-surgir { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ilu-sumir { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ilu-aproximar { from { transform: scale(1.12); } to { transform: scale(1); } }
+@keyframes ilu-cortina { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ilustracao-zoom { animation: ilu-surgir 500ms ease-out both; }
+}

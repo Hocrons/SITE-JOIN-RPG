@@ -118,6 +118,9 @@ export function useCenas(mesaId: string | null | undefined) {
 
   async function excluir(c: Cena) {
     const caminhos = [c.mapa_caminho, c.mapa_leve_caminho, c.mapa_original_caminho, c.nevoa_caminho, c.mapa_jogador_caminho, c.mapa_jogador_leve_caminho].filter(Boolean) as string[];
+    // versão do mestre (se houver) vai junto
+    const { data: m } = await supabase().from("cenas_mestre").select("mapa_mestre_caminho, mapa_mestre_leve_caminho").eq("cena_id", c.id).maybeSingle();
+    if (m) caminhos.push(...([m.mapa_mestre_caminho, m.mapa_mestre_leve_caminho].filter(Boolean) as string[]));
     if (caminhos.length) await supabase().storage.from("midia").remove(caminhos);
     if (await erro(supabase().from("cenas").delete().eq("id", c.id))) {
       cenas.setLinhas((l) => l.filter((x) => x.id !== c.id));
@@ -260,12 +263,12 @@ export function useCenas(mesaId: string | null | undefined) {
     return nova;
   }
 
-  return { cenas: cenas.linhas, ativa, status: cenas.status, criar, salvar, ativar, excluir, enviarMapa, mover, renomearRegiao, duplicar };
+  return { cenas: cenas.linhas, ativa, status: cenas.status, recarregar: cenas.recarregar, criar, salvar, ativar, excluir, enviarMapa, mover, renomearRegiao, duplicar };
 }
 
 export type DadosCenas = ReturnType<typeof useCenas>;
 
-async function reduzir(bitmap: ImageBitmap, lado: number) {
+export async function reduzir(bitmap: ImageBitmap, lado: number) {
   const f = Math.min(1, lado / Math.max(bitmap.width, bitmap.height));
   const w = Math.max(1, Math.round(bitmap.width * f));
   const h = Math.max(1, Math.round(bitmap.height * f));
