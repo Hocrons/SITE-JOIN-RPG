@@ -165,5 +165,10 @@ describe('lights (VTT-037)', () => {
     const s = createSampleHouse();
     s.entities['lamp-sala']!.components.light!.color = 'red';
     expect(validateWorld(s).map((i) => i.code)).toContain('BAD_LIGHT');
+    const spot = createSampleHouse();
+    spot.entities['lamp-sala']!.components.light = { ...spot.entities['lamp-sala']!.components.light!, kind: 'spot', angle: 30, pitch: 20, effect: 'flicker' };
+    expect(validateWorld(spot)).toEqual([]);
+    spot.entities['lamp-sala']!.components.light!.angle = 120;
+    expect(validateWorld(spot).map((i) => i.code)).toContain('BAD_LIGHT');
   });
 });

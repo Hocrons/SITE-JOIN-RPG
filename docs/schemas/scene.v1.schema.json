@@ -599,6 +599,31 @@
                   },
                   "castShadow": {
                     "type": "boolean"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "point",
+                      "spot"
+                    ]
+                  },
+                  "angle": {
+                    "type": "number",
+                    "minimum": 5,
+                    "maximum": 80
+                  },
+                  "pitch": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "steady",
+                      "flicker",
+                      "blink"
+                    ]
                   }
                 },
                 "required": [

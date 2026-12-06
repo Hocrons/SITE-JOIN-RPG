@@ -1,8 +1,10 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Group, Quaternion, Vector3 } from 'three';
 import { isLightOn, type ProjectedEntity, type ProjectedWorld, type Vec3 } from '@vtt/world-core';
 import { ProceduralMesh, type MaterialLook } from './ProceduralMesh';
+import { LightNode } from './LightNode';
+import { roomBoxAt } from './room-mask';
 import { shouldLowerWall, WALL_STUB_HEIGHT, type ViewSettings } from './view-settings';
 
 export interface SceneContext {
@@ -98,6 +100,11 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
   const children = ctx.childrenOf.get(entity.id) ?? [];
   const light = entity.components.light;
   const lightOn = isLightOn(entity);
+  // Room the light stands in (roots only; parts/contents use their root's spot): masks light leaking through walls.
+  const room = useMemo(
+    () => (light && entity.parentId === null ? roomBoxAt(ctx.world, entity.floorId, entity.transform.position[0], entity.transform.position[2]) : null),
+    [light, entity.parentId, entity.floorId, entity.transform.position, ctx.world],
+  );
   const { position, rotation, scale } = entity.transform;
 
   return (
@@ -122,16 +129,7 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
         ))}
         {light && (
           // Always mounted (intensity 0 when off) so toggling does not change the light count / recompile shaders.
-          <pointLight
-            position={[0, light.height, 0]}
-            color={light.color}
-            intensity={lightOn ? light.intensity : 0}
-            distance={light.range}
-            decay={1.6}
-            castShadow={ctx.shadowLights?.has(entity.id) ?? false}
-            shadow-mapSize={[512, 512]}
-            shadow-bias={-0.002}
-          />
+          <LightNode id={entity.id} light={light} on={lightOn} castShadow={ctx.shadowLights?.has(entity.id) ?? false} room={room} />
         )}
       </group>
     </group>

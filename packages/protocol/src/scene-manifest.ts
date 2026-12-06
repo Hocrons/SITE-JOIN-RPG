@@ -33,6 +33,10 @@ const componentsSchema = z.object({
       range: z.number().gt(0).max(50),
       height: z.number().min(0).max(20),
       castShadow: z.boolean().optional(),
+      kind: z.enum(['point', 'spot']).optional(),
+      angle: z.number().min(5).max(80).optional(),
+      pitch: z.number().min(-90).max(90).optional(),
+      effect: z.enum(['steady', 'flicker', 'blink']).optional(),
     })
     .strict()
     .optional(),

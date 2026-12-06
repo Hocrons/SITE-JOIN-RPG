@@ -121,7 +121,7 @@ function sampleStairs(floorId: FloorId, rise: number): Entity[] {
   return parts;
 }
 
-function lamp(id: string, floorId: FloorId, position: Vec3, regionId: string, range: number, castShadow = false): Entity {
+function lamp(id: string, floorId: FloorId, position: Vec3, regionId: string, range: number, castShadow = false, effect?: 'flicker' | 'blink'): Entity {
   return entity({
     id,
     kind: 'prop',
@@ -131,7 +131,7 @@ function lamp(id: string, floorId: FloorId, position: Vec3, regionId: string, ra
     regionId,
     visual: { kind: 'procedural', shape: 'lamp', size: [0.35, 1.7, 0.35], color: '#3a332b' },
     components: {
-      light: { color: '#ffb36b', intensity: 6, range, height: 1.65, ...(castShadow ? { castShadow } : {}) },
+      light: { color: '#ffb36b', intensity: 6, range, height: 1.65, ...(castShadow ? { castShadow } : {}), ...(effect ? { effect } : {}) },
       switchable: { on: true },
     },
   });
@@ -167,9 +167,9 @@ export function createSampleHouse(): WorldState {
 
     // Lamps (VTT-037): switchable point lights; secrecy follows their room like any entity.
     lamp('lamp-sala', F0, [-1, 0, -3.4], 'r-sala', 9, true),
-    lamp('lamp-escritorio', F0, [4.5, 0, -0.5], 'r-escritorio', 7),
+    lamp('lamp-escritorio', F0, [4.5, 0, -0.5], 'r-escritorio', 7, false, 'flicker'),
     lamp('lamp-cozinha', F0, [0.6, 0, 3.5], 'r-cozinha', 7),
-    lamp('lamp-corredor', F1, [-2.5, 0, 3.4], 'r-corredor', 8),
+    lamp('lamp-corredor', F1, [-2.5, 0, 3.4], 'r-corredor', 8, false, 'blink'),
     lamp('lamp-quarto', F1, [4.5, 0, 3.4], 'r-quarto', 6),
 
     // Upper floor structure

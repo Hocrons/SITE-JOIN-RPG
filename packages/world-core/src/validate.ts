@@ -15,8 +15,19 @@ export function validateWorld(state: WorldState): ValidationIssue[] {
     if (key !== e.id) issues.push({ entityId: key, code: 'ID_MISMATCH', message: `Key ${key} != id ${e.id}` });
     if (!floorIds.has(e.floorId)) issues.push({ entityId: e.id, code: 'MISSING_FLOOR', message: `Unknown floor ${e.floorId}` });
     const light = e.components.light;
-    if (light && !(light.intensity >= 0 && light.intensity <= 100 && light.range > 0 && light.range <= 50 && light.height >= 0 && light.height <= 20 && /^#[0-9a-f]{6}$/i.test(light.color))) {
-      issues.push({ entityId: e.id, code: 'BAD_LIGHT', message: 'Light needs #rrggbb color, intensity 0–100, range 0–50 m, height 0–20 m' });
+    const lightOk =
+      !light ||
+      (light.intensity >= 0 &&
+        light.intensity <= 100 &&
+        light.range > 0 &&
+        light.range <= 50 &&
+        light.height >= 0 &&
+        light.height <= 20 &&
+        /^#[0-9a-f]{6}$/i.test(light.color) &&
+        (light.angle === undefined || (light.angle >= 5 && light.angle <= 80)) &&
+        (light.pitch === undefined || (light.pitch >= -90 && light.pitch <= 90)));
+    if (!lightOk) {
+      issues.push({ entityId: e.id, code: 'BAD_LIGHT', message: 'Light needs #rrggbb color, intensity 0–100, range 0–50 m, height 0–20 m, angle 5–80°, pitch ±90°' });
     }
     if (e.regionId && !state.regions[e.regionId]) {
       issues.push({ entityId: e.id, code: 'MISSING_REGION', message: `Unknown region ${e.regionId}` });

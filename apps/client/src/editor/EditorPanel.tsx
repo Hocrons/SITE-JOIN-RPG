@@ -323,6 +323,29 @@ function LightFields({
         {t.editor.lightColor}
         <input type="color" value={light.color} onChange={(e) => set({ color: e.target.value })} />
       </label>
+      <label className="text-field">
+        {t.editor.lightKind}
+        <select value={light.kind ?? 'point'} onChange={(e) => set(e.target.value === 'spot' ? { kind: 'spot', angle: light.angle ?? 30, pitch: light.pitch ?? 30 } : { kind: 'point' })}>
+          <option value="point">{t.editor.lightKinds.point}</option>
+          <option value="spot">{t.editor.lightKinds.spot}</option>
+        </select>
+      </label>
+      {light.kind === 'spot' && (
+        <div className="num-row">
+          <NumberField label={t.editor.lightAngle} value={light.angle ?? 30} onCommit={(v) => set({ angle: clamp(v, 5, 80) })} />
+          <NumberField label={t.editor.lightPitch} value={light.pitch ?? 30} onCommit={(v) => set({ pitch: clamp(v, -90, 90) })} />
+        </div>
+      )}
+      <label className="text-field">
+        {t.editor.lightEffect}
+        <select value={light.effect ?? 'steady'} onChange={(e) => set({ effect: e.target.value as NonNullable<LightSource['effect']> })}>
+          {(['steady', 'flicker', 'blink'] as const).map((k) => (
+            <option key={k} value={k}>
+              {t.editor.lightEffects[k]}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="num-row">
         <NumberField label={t.editor.lightIntensity} value={light.intensity} onCommit={(v) => set({ intensity: clamp(v, 0, 100) })} />
         <NumberField label={t.editor.lightRange} value={light.range} onCommit={(v) => set({ range: clamp(v, 0.5, 50) })} />

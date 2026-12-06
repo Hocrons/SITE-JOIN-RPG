@@ -107,6 +107,12 @@ Selection syncs with the viewport. Rename: F2/Enter (entities and floors, `updat
   to players, so hidden rooms stay dark for them (secrecy via ADR-0002, not the renderer).
 - Shadow budget: at most `MAX_SHADOW_LIGHTS` (2) lights cast shadows, active floor first; others still light.
   Point lights stay mounted with intensity 0 when off (no shader recompile on toggle).
+- **Room mask (VTT-037b)**: lit materials are patched (`scene/room-mask.ts`, `onBeforeCompile` on three's
+  `lights_fragment_begin`) so a root's light only reaches fragments inside the box of the floor slab it stands in
+  (up to just under the next floor). No shadow maps needed to stop leaks through walls; lights outdoors or on
+  parts are unmasked. A unit test fails if a three upgrade changes the patched chunk.
+- `light.kind`: `point` (default) or `spot` (cone along the entity's local +Z, `angle` 5–80°, `pitch` below
+  horizontal ±90°). `light.effect`: `steady` · `flicker` · `blink`, animated client-side (not synchronized).
 - Editor: tool **Luz (6)** places a floor lamp in the room under the click; inspector edits light fields,
   interruptor, sombra, 'Adicionar/Remover luz'; toolbar 'Iluminação da cena'.
 

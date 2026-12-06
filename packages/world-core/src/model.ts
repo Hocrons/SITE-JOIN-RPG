@@ -100,6 +100,14 @@ export interface LightSource {
   height: number;
   /** Requests a shadow; the renderer honors at most MAX_SHADOW_LIGHTS of them. */
   castShadow?: boolean;
+  /** 'point' (default) shines everywhere; 'spot' is a cone along the entity's local +Z, tilted down by `pitch`. */
+  kind?: 'point' | 'spot';
+  /** Spot cone half-angle, degrees (5–80). */
+  angle?: number;
+  /** Spot tilt below horizontal, degrees (-90–90). */
+  pitch?: number;
+  /** Visual effect, client-side only (not synchronized between viewers). */
+  effect?: 'steady' | 'flicker' | 'blink';
 }
 
 /** Something players or the GM can turn on/off (lamps, switches). */

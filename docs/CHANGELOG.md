@@ -94,3 +94,8 @@ Verified changes only, grouped by milestone/date.
 - VTT-034: JSON Schema export (`docs/schemas/`), drift test.
 - VTT-029: Chromium project, interactions + server restart/late server specs; `tools/visual-check/` removed.
 
+## Lighting polish — 2026-12-06
+
+- VTT-037b: lights masked to their room (no leaks through walls), spot lights (angle/pitch), flicker/blink effects;
+  sample office lamp flickers, upstairs corridor lamp blinks.
+

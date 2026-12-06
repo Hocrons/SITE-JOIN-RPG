@@ -25,10 +25,17 @@ test('player toggles a lamp live; GM places a light, edits it and sets night lig
   await intensity.fill('12');
   await intensity.press('Enter');
   await expect.poll(async () => (await draft(gm)).entities[lamp.id].components.light.intensity).toBe(12);
+  await gm.getByLabel('Tipo de luz').selectOption('spot');
+  await gm.getByLabel('Efeito').selectOption('flicker');
+  await expect.poll(async () => (await draft(gm)).entities[lamp.id].components.light).toMatchObject({ kind: 'spot', angle: 30, pitch: 30, effect: 'flicker' });
+  const pitch = gm.locator('.light-fields .num-field', { hasText: 'Inclinação' }).locator('input');
+  await pitch.fill('60');
+  await pitch.press('Enter');
+  await expect.poll(async () => (await draft(gm)).entities[lamp.id].components.light.pitch).toBe(60);
   await gm.getByLabel('Iluminação da cena').selectOption('night');
   await publish(gm);
   await expect.poll(async () => (await world(b)).settings.lighting).toBe('night');
-  expect((await world(b)).entities[lamp.id].components.light.intensity).toBe(12);
+  expect((await world(b)).entities[lamp.id].components.light).toMatchObject({ intensity: 12, kind: 'spot', effect: 'flicker' });
   await b.waitForTimeout(800);
   await b.screenshot({ path: '.tmp/shots/lighting-player-night.png' });
 });

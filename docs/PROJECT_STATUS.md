@@ -35,7 +35,7 @@ Missing / prototype only:
 - See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
 ## Validation (2026-12-06, M3 closeout)
-- PASS: `pnpm test` → world-core 42, protocol 5, client 19, server 14. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
+- PASS: `pnpm test` → world-core 42, protocol 5, client 22, server 14. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
 - PASS: `pnpm e2e` 30/30 (15 specs × Firefox + Chromium), incl. scenarios 1/2/3/5 and server restart/late server.
 - NOT RUN: manual checklist VTT-012; manual use with a real mouse (incl. outliner drag); performance budget (VTT-061).
 - BLOCKED: none.

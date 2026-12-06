@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { CameraControls } from '@react-three/drei';
 import type { ProjectedEntity, ProjectedWorld, Vec3 } from '@vtt/world-core';
 import { ENVIRONMENTS, pickShadowLights } from './lighting';
+import { applyRoomMask, updateRoomMaskUniforms } from './room-mask';
 import { EntityNode, type SceneContext } from './EntityNode';
 import { EditGizmo, GIZMO_SIZE, type GizmoSpec } from './EditGizmo';
 import { DevProbe } from './DevProbe';
@@ -74,6 +75,12 @@ function StatsProbe({ onStats }: { onStats: (s: FrameStats) => void }) {
  * Embeddable 3D viewport (R11): depends only on projected state, local view settings and callbacks.
  * Candidate for extraction into `packages/viewport` (VTT-058).
  */
+/** Refreshes the per-room light mask uniforms before each render (VTT-037b). */
+function RoomMaskUpdater() {
+  useFrame(() => updateRoomMaskUniforms());
+  return null;
+}
+
 export function WorldViewport({ world, view, selectedId, extraSelected, onSelect, onFloorClick, onStats, focus = null, gizmo = null, onStructureClick, buildPlane = null, markers = [] }: WorldViewportProps) {
   const childrenOf = useMemo(() => {
     const map = new Map<string, ProjectedEntity[]>();
@@ -97,6 +104,7 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
 
   return (
     <Canvas shadows dpr={[1, 2]} camera={{ position: [11, 12, 11], fov: 45 }} onPointerMissed={() => onSelect(null)}>
+      <RoomMaskUpdater />
       <color attach="background" args={[env.background]} />
       <fog attach="fog" args={[env.background, 22, 55]} />
       <ambientLight intensity={env.ambient} />
@@ -114,7 +122,7 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
       />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow>
         <planeGeometry args={[80, 80]} />
-        <meshStandardMaterial color="#161a14" roughness={1} />
+        <meshStandardMaterial onBeforeCompile={applyRoomMask} color="#161a14" roughness={1} />
       </mesh>
 
       {floors.map((floor) => {

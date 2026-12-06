@@ -1,4 +1,5 @@
 import type { ProceduralVisual } from '@vtt/world-core';
+import { applyRoomMask } from './room-mask';
 
 export interface MaterialLook {
   color: string;
@@ -9,6 +10,7 @@ export interface MaterialLook {
 function Mat({ look }: { look: MaterialLook }) {
   return (
     <meshStandardMaterial
+      onBeforeCompile={applyRoomMask}
       color={look.color}
       emissive={look.emissive}
       emissiveIntensity={look.emissive === '#000000' ? 0 : 0.45}
@@ -110,11 +112,11 @@ export function ProceduralMesh({ visual, look, glow = null }: { visual: Procedur
           <Panel pos={[0, h * 0.42, 0]} size={[0.04, h * 0.84, 0.04]} look={look} />
           <mesh position={[0, h * 0.9, 0]} castShadow>
             <cylinderGeometry args={[w * 0.28, w * 0.5, h * 0.18, 12, 1, true]} />
-            <meshStandardMaterial color="#c9b48f" side={2} roughness={0.9} emissive={glow ?? '#000000'} emissiveIntensity={glow ? 0.6 : 0} />
+            <meshStandardMaterial onBeforeCompile={applyRoomMask} color="#c9b48f" side={2} roughness={0.9} emissive={glow ?? '#000000'} emissiveIntensity={glow ? 0.6 : 0} />
           </mesh>
           <mesh position={[0, h * 0.88, 0]}>
             <sphereGeometry args={[0.05, 10, 8]} />
-            <meshStandardMaterial color={glow ?? '#555048'} emissive={glow ?? '#000000'} emissiveIntensity={glow ? 2 : 0} />
+            <meshStandardMaterial onBeforeCompile={applyRoomMask} color={glow ?? '#555048'} emissive={glow ?? '#000000'} emissiveIntensity={glow ? 2 : 0} />
           </mesh>
         </>
       );
