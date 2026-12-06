@@ -49,13 +49,13 @@ Tasks listed without an explicit status are **TODO**.
 ## M3 — Core authoring (R6)
 
 - **VTT-030** Editor command stack (undo/redo) separate from live commands — DONE (v1) · P0 · reuse: zustand + zundo. Evidence: `world-core/src/editing.test.ts` 4 PASS, `apps/client/src/editor/editor-store.test.ts` 2 PASS, `tools/visual-check/editor-flow.mjs` 8/8 PASS 2026-12-06. Ops: add/update/remove/duplicate/replaceWorld; draft→publish model (docs/specs/EDITOR.md).
-- **VTT-031** Placement gizmos, grid snapping, multi-select, duplicate, group — P0 · reuse: drei TransformControls/PivotControls
+- **VTT-031** Placement gizmos, grid snapping, multi-select, duplicate, group — PARTIAL · P0 · reuse: drei TransformControls. Done: translate (X/Z) and rotate (Y) gizmos, snap 0.25 m / 15° (toggle), one undo step per drag, G/E tools, floor-click snapped placement, duplicate. Evidence: `tools/visual-check/gizmo-flow.mjs` 8/8 PASS 2026-12-06 (real handle drags), `editor/snap.test.ts`. Remaining: multi-select, group → VTT-031b (P1).
 - **VTT-032** Floors/rooms/walls/doors/windows/stairs builder (modular pieces) — P0
 - **VTT-033** Prefabs: definition vs defaults vs instance overrides, version policy — P0
 - **VTT-034** Scene manifest `scene.v1` schema, export/import, validation errors, placeholders for missing assets — DONE (v1) · P0. Evidence: `protocol` parseSceneManifest tests 2 PASS; server GM-only GET/PUT `/api/scenes/:id/manifest` tests 2 PASS (404 uniform, 409 conflict/force, filtered snapshots). Remaining: asset placeholders render (M4), JSON Schema export via `z.toJSONSchema`.
 - **VTT-035** Autosave + recovery — P1
 - **VTT-036** Scene hierarchy panel, inspector, layers — P0 · reuse: dockview, react-arborist, Radix UI. Partial: basic inspector (name, position, rotation Y, hidden, duplicate, delete) exists.
-- **VTT-038** Editor UX: duplicate places copy only 0.5 m away (overlaps); add floor/region editing ops; selection of parts → select root — P1
+- **VTT-038** Editor UX — P1. Done: duplicate placed beside original (footprint + 0.25 m); clicking a part selects its root in the editor. Remaining: floor/region editing ops; gizmo sits at floor level (bottom anchor) and can be hard to see under large objects.
 - **VTT-037** Lighting authoring (indoor/outdoor, limited shadow lights) — P1
 
 ## M4 — Asset pipeline (R7)

@@ -19,6 +19,13 @@ export type EditResult =
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
+/** Places a duplicated root beside the original: its footprint width plus a 0.25 m gap (0.5 m without a visual). */
+function duplicateOffset(e: Entity): number {
+  if (e.visual?.kind !== 'procedural') return 0.5;
+  const [x, , z] = e.visual.size;
+  return Math.round((Math.max(x * e.transform.scale[0], z * e.transform.scale[2]) + 0.25) * 100) / 100;
+}
+
 function descendants(state: WorldState, rootId: EntityId): EntityId[] {
   const out = [rootId];
   for (let i = 0; i < out.length; i++) {
@@ -73,7 +80,7 @@ function apply(state: WorldState, op: EditOp): WorldState | string {
         const copy = clone(state.entities[id]!);
         copy.id = map.get(id)!;
         if (id !== op.id) copy.parentId = map.get(copy.parentId!)!;
-        else if (copy.parentId === null) copy.transform.position[0] += 0.5;
+        else if (copy.parentId === null) copy.transform.position[0] += duplicateOffset(copy);
         const cover = copy.components.container?.coveredBy;
         if (cover) copy.components.container!.coveredBy = cover.map((c) => map.get(c) ?? c);
         if (entities[copy.id]) return `Já existe uma entidade com id ${copy.id}.`;

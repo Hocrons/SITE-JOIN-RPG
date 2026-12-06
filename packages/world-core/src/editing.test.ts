@@ -42,7 +42,7 @@ describe('applyEdit', () => {
       return false;
     });
     expect(copies.length).toBe(originals.length);
-    expect(next.entities['cabinet-2']?.transform.position[0]).toBeCloseTo(s.entities['cabinet-1']!.transform.position[0] + 0.5);
+    expect(next.entities['cabinet-2']?.transform.position[0]).toBeGreaterThan(s.entities['cabinet-1']!.transform.position[0] + 0.5);
     expect(JSON.stringify(copies)).not.toMatch(/"coveredBy":\["(?!cabinet-2)/);
   });
 

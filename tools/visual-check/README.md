@@ -24,6 +24,9 @@ Require `pnpm dev` running (server + client). `VTT_DB` should point to a throwaw
 - `editor-flow.mjs <outdir>` — GM enters the editor, edits X in the inspector, Ctrl+Z / Ctrl+Shift+Z, Ctrl+D duplicate,
   publishes; checks player B receives the new snapshot. Prints PASS/FAIL lines.
 
+- `gizmo-flow.mjs <outdir>` — drags the real translate arrow and rotate ring (found by hover via the dev-only
+  `window.__vttGizmo`/`__vttProbe` hooks) and checks snap, axis locks and one undo step per drag.
+
 To stop `pnpm dev` started by an agent as a background task, use the task-stop tool, not a `ps`/kill filter.
 
 Caution: the reconnect scripts find the server via `ps` (args containing `tsx` and `src/main.ts`). Run them from a

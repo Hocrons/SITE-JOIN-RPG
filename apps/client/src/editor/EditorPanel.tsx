@@ -12,14 +12,20 @@ export function newEntityId(baseId: string): string {
   return `${baseId.split('--')[0]!.slice(0, 40)}-c${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 }
 
+export type EditorTool = 'translate' | 'rotate';
+
 interface ToolbarProps {
+  tool: EditorTool;
+  onTool(tool: EditorTool): void;
+  snapOn: boolean;
+  onSnap(on: boolean): void;
   backend: EditorBackend;
   onLog(ok: boolean, text: string): void;
   onExit(): void;
 }
 
 /** Draft status, history, publish/export/import (docs/specs/EDITOR.md). */
-export function EditorToolbar({ backend, onLog, onExit }: ToolbarProps) {
+export function EditorToolbar({ tool, onTool, snapOn, onSnap, backend, onLog, onExit }: ToolbarProps) {
   const baseRevision = useEditor((s) => s.baseRevision);
   const dirty = useEditor((s) => s.dirty);
   const { canUndo, canRedo } = useEditorHistory();
@@ -98,6 +104,17 @@ export function EditorToolbar({ backend, onLog, onExit }: ToolbarProps) {
           {busy ? t.editor.publishing : t.editor.publish}
         </button>
       </div>
+      <h3>{t.editor.tool}</h3>
+      <div className="btn-row">
+        {(Object.keys(t.editor.tools) as EditorTool[]).map((k) => (
+          <button key={k} aria-pressed={tool === k} onClick={() => onTool(k)}>
+            {t.editor.tools[k]}
+          </button>
+        ))}
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={snapOn} onChange={(e) => onSnap(e.target.checked)} /> {t.editor.snap}
+      </label>
       <div className="btn-row">
         <button onClick={exportJson}>{t.editor.export}</button>
         <button onClick={() => fileRef.current?.click()}>{t.editor.import}</button>

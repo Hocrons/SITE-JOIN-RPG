@@ -5,7 +5,9 @@ import { projectWorld, SAMPLE_USERS } from '@vtt/world-core';
 import { parseSceneManifest } from '@vtt/protocol';
 import { tinykeys } from 'tinykeys';
 import { editorStore, redo, undo, useEditor } from './editor/editor-store';
-import { duplicateEntity, EditorToolbar, EntityInspector, removeEntity } from './editor/EditorPanel';
+import { duplicateEntity, EditorToolbar, EntityInspector, removeEntity, type EditorTool } from './editor/EditorPanel';
+import { ANGLE_STEP_RAD, GRID_STEP_M, normalizeAngle, snap } from './editor/snap';
+import type { GizmoSpec } from './scene/EditGizmo';
 import { nextLogId, type LogEntry } from './session/types';
 import { useLocalSession } from './session/local-session';
 import { useNetworkSession } from './session/network-session';
@@ -45,6 +47,8 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const [editing, setEditing] = useState(false);
   const draft = useEditor((s) => s.draft);
   const world = useMemo(() => (editing && draft ? projectWorld(draft, viewer) : liveWorld), [editing, draft, viewer, liveWorld]);
+  const [tool, setTool] = useState<EditorTool>('translate');
+  const [snapOn, setSnapOn] = useState(true);
   const [uiLog, setUiLog] = useState<LogEntry[]>([]);
   const addUiLog = useCallback((ok: boolean, text: string) => setUiLog((prev) => [{ id: nextLogId(), ok, text }, ...prev].slice(0, 8)), []);
   const log = useMemo(() => [...uiLog, ...session.log].sort((a, b) => b.id - a.id).slice(0, 8), [uiLog, session.log]);
@@ -75,6 +79,42 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const [focus, setFocus] = useState<FocusRequest | null>(null);
 
   const selected = selectedRaw ? world.entities[selectedRaw] : undefined;
+  // In the editor, clicking a part/content selects its root object (parts move with their parent).
+  const selectEntity = useCallback(
+    (id: string | null) => {
+      let cur = id && editing && draft ? draft.entities[id] : undefined;
+      while (cur && cur.parentId !== null) cur = draft!.entities[cur.parentId];
+      setSelected(cur ? cur.id : id);
+    },
+    [editing, draft],
+  );
+  const draftSelected = editing && selectedRaw ? draft?.entities[selectedRaw] : undefined;
+  const gizmo = useMemo<GizmoSpec | null>(() => {
+    if (!draftSelected || draftSelected.parentId !== null || draftSelected.structure) return null;
+    const target = draftSelected;
+    return {
+      entityId: target.id,
+      mode: tool,
+      fixed: { y: target.transform.position[1], rx: target.transform.rotation[0], rz: target.transform.rotation[2] },
+      snap: snapOn ? { grid: GRID_STEP_M, angle: ANGLE_STEP_RAD } : null,
+      onCommit: (position, rotationY) => {
+        const [rx, , rz] = target.transform.rotation;
+        const r = editorStore.getState().apply({
+          type: 'updateEntity',
+          id: target.id,
+          patch: {
+            transform: {
+              ...target.transform,
+              position: [round3(position[0]), target.transform.position[1], round3(position[2])],
+              rotation: [rx, normalizeAngle(rotationY), rz],
+            },
+          },
+        });
+        if (!r.ok) addUiLog(false, r.message);
+        return r.ok;
+      },
+    };
+  }, [draftSelected, tool, snapOn, addUiLog]);
   const floors = useMemo(() => [...world.floors].sort((a, b) => a.index - b.index), [world.floors]);
   const myCharacter = useMemo(
     () => Object.values(world.entities).find((e) => e.kind === 'character' && e.controlledBy?.includes(viewer.userId)),
@@ -102,7 +142,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
         const target = selected && draft?.entities[selected.id];
         const floor = world.floors.find((f) => f.id === floorEntity.floorId);
         if (target && target.parentId === null && !target.structure && floor) {
-          const position: Vec3 = [round(point[0]), 0, round(point[2])];
+          const position: Vec3 = snapOn ? [snap(point[0], GRID_STEP_M), 0, snap(point[2], GRID_STEP_M)] : [round(point[0]), 0, round(point[2])];
           const r = editorStore.getState().apply({
             type: 'updateEntity',
             id: target.id,
@@ -124,7 +164,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       }
       setSelected(null);
     },
-    [selected, isGm, viewer.userId, world.floors, dispatch, editing, draft, addUiLog],
+    [selected, isGm, viewer.userId, world.floors, dispatch, editing, draft, addUiLog, snapOn],
   );
 
   useEffect(() => {
@@ -144,6 +184,8 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       PageDown: guard(() => setView((v) => ({ ...v, floorIndex: Math.max(v.floorIndex - 1, 0) }))),
       Escape: guard(() => setSelected(null)),
       f: guard(() => focusOn(selectedRaw ?? undefined)),
+      g: editorOnly(() => setTool('translate')),
+      e: editorOnly(() => setTool('rotate')),
       '$mod+KeyZ': editorOnly(undo),
       '$mod+Shift+KeyZ': editorOnly(redo),
       '$mod+KeyY': editorOnly(redo),
@@ -218,7 +260,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
         {isGm &&
           (editing ? (
             draft ? (
-              <EditorToolbar backend={session.editor} onLog={addUiLog} onExit={() => setEditing(false)} />
+              <EditorToolbar tool={tool} onTool={setTool} snapOn={snapOn} onSnap={setSnapOn} backend={session.editor} onLog={addUiLog} onExit={() => setEditing(false)} />
             ) : (
               <p className="hint">{t.editor.loading}</p>
             )
@@ -266,8 +308,9 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
           world={world}
           view={view}
           selectedId={selected?.id ?? null}
-          onSelect={setSelected}
+          onSelect={selectEntity}
           onFloorClick={onFloorClick}
+          gizmo={gizmo}
           onStats={setStats}
           focus={focus}
         />
@@ -332,6 +375,10 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       </aside>
     </div>
   );
+}
+
+function round3(n: number): number {
+  return Math.round(n * 1000) / 1000;
 }
 
 function round(n: number): number {

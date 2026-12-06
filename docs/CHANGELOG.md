@@ -33,3 +33,11 @@ Verified changes only, grouped by milestone/date.
   placement, export/import JSON with secrecy warning). Shortcuts migrated to tinykeys.
 - Fixed during verification: zustand v5 selector returning a new object caused an infinite render loop.
 - Tests: world-core 23, protocol 4, client 6, server 10 PASS; typecheck/build PASS; editor-flow 8/8 PASS (Firefox).
+
+## M3 slice 2 — 2026-12-06
+
+- VTT-031 (partial): drei `TransformControls` gizmo in the editor — translate on X/Z, rotate on Y, snap 0.25 m / 15°
+  (toggle), axes locked on release, one undo step per drag; tools G (mover) / E (girar); snapped floor-click placement.
+- VTT-038 (partial): duplicates placed beside the original; clicking a part selects its root object in the editor.
+- Dev-only hooks `__vttProbe` (world→screen) and `__vttGizmo` (hovered axis) for browser checks; absent from build.
+- Tests: world-core 23, protocol 4, client 8, server 10 PASS; typecheck/build PASS; gizmo-flow 8/8, editor-flow 8/8 PASS.

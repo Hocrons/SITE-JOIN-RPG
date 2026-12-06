@@ -7,3 +7,8 @@
   Screenshot: assets/2026-12-06-editor-gm.png.
 - Not run: manual editor use with real mouse on owner hardware.
 - Next: VTT-031 gizmos (drei TransformControls) + grid snap, then VTT-032 structure builder.
+
+## Slice 2 (same day): gizmos
+- VTT-031 partial: TransformControls translate/rotate with snap; one undo step per drag. gizmo-flow 8/8 PASS with
+  real handle drags (ring found via hover). Screenshot: assets/2026-12-06-gizmo-translate.png.
+- Finding: pressing on empty space orbits the camera (expected), so missed handle picks look like camera moves.

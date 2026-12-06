@@ -3,6 +3,8 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { CameraControls } from '@react-three/drei';
 import type { ProjectedEntity, ProjectedWorld, Vec3 } from '@vtt/world-core';
 import { EntityNode, type SceneContext } from './EntityNode';
+import { EditGizmo, GIZMO_SIZE, type GizmoSpec } from './EditGizmo';
+import { DevProbe } from './DevProbe';
 import type { CameraPreset, ViewSettings } from './view-settings';
 
 export interface FrameStats {
@@ -18,6 +20,8 @@ export interface WorldViewportProps {
   onFloorClick: (entity: ProjectedEntity, point: Vec3) => void;
   onStats?: (stats: FrameStats) => void;
   focus?: FocusRequest | null;
+  /** Editor transform gizmo for the selected root entity (GM editor only). */
+  gizmo?: GizmoSpec | null;
 }
 
 const PRESETS: Record<CameraPreset, { pos: Vec3 }> = {
@@ -64,7 +68,7 @@ function StatsProbe({ onStats }: { onStats: (s: FrameStats) => void }) {
  * Embeddable 3D viewport (R11): depends only on projected state, local view settings and callbacks.
  * Candidate for extraction into `packages/viewport` (VTT-058).
  */
-export function WorldViewport({ world, view, selectedId, onSelect, onFloorClick, onStats, focus = null }: WorldViewportProps) {
+export function WorldViewport({ world, view, selectedId, onSelect, onFloorClick, onStats, focus = null, gizmo = null }: WorldViewportProps) {
   const childrenOf = useMemo(() => {
     const map = new Map<string, ProjectedEntity[]>();
     for (const e of Object.values(world.entities)) {
@@ -117,6 +121,8 @@ export function WorldViewport({ world, view, selectedId, onSelect, onFloorClick,
         );
       })}
 
+      {import.meta.env.DEV && <DevProbe gizmoSize={GIZMO_SIZE} />}
+      {gizmo && <EditGizmo key={gizmo.entityId} spec={gizmo} />}
       <CameraRig view={view} elevation={activeFloor?.elevation ?? 0} focus={focus} />
       {onStats && <StatsProbe onStats={onStats} />}
     </Canvas>
