@@ -23,6 +23,7 @@ pnpm test         # testes automatizados
 pnpm typecheck    # checagem de tipos
 pnpm build        # build de produção do cliente
 pnpm e2e          # testes no navegador (Firefox + Chromium; sobe servidor e cliente próprios)
+pnpm asset validate assets/reference/gaveteiro-antigo   # valida um pacote de asset 3D
 ```
 
 O estado da cena fica em `apps/server/data/vtt.sqlite` (apague o arquivo para recomeçar do zero).

@@ -27,8 +27,8 @@ Missing / prototype only:
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
-- M4 asset pipeline IN PROGRESS. Done: asset.v1 + validation + library API + GLB rendering + reference cabinet +
-  import wizard (VTT-043 v1); scenario 4 PASS. Next: VTT-044 CLI, VTT-046 prompt/style guide, VTT-070 survey.
+- M4 asset pipeline IN PROGRESS. Done: asset.v1/validation/library/rendering, wizard (VTT-043), CLI + Blender script
+  (VTT-044), prompt/style guide (VTT-046), survey PARTIAL (VTT-070); scenario 4 PASS. Left: VTT-045 more references.
 - Relevant files: packages/world-core/src/assets.ts, packages/protocol/src/asset-manifest.ts,
   apps/server/src/{asset-inspect,server,repository}.ts, apps/client/src/{scene/AssetMesh,editor/AssetPanel}.tsx,
   docs/specs/ASSET_PIPELINE.md
@@ -37,7 +37,7 @@ Missing / prototype only:
 - See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
 ## Validation (2026-12-06, M4 slice 2)
-- PASS: `pnpm test` → world-core 44, protocol 6, client 25, server 18. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
+- PASS: `pnpm test` → world-core 44, protocol 6, client 25, server 20. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
 - PASS: `pnpm e2e` 34/34 (17 specs × Firefox + Chromium), incl. scenarios 1/2/3/4/5 and server restart/late server.
 - NOT RUN: manual checklist VTT-012; manual use with a real mouse; performance budget (VTT-061).
 - BLOCKED: none.
@@ -55,8 +55,8 @@ Missing / prototype only:
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. M4 slice 3: VTT-044 CLI (`pnpm asset:validate <dir>` reusing parseAssetManifest + inspectGlb + checks, dry-run,
-   optional gltf-transform optimize to a new file — never in place), then VTT-046 guide + VTT-070 survey (official sources).
+2. M4 closeout: VTT-045 — add 3–5 CC0 reference assets (verify each license file; record source in asset.json),
+   e.g. a chest with lid, a table, a door prop; then mark M4 DONE. Owner: confirm VTT-070 prices before buying.
 4. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e ports 8797/5183 + 8798/5184).
 
 ## Deferred work

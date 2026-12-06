@@ -38,6 +38,7 @@ pnpm test             # all unit tests (vitest)
 pnpm typecheck        # tsc --noEmit on every package
 pnpm build            # production build of all packages/apps
 pnpm e2e              # Playwright browser suite (Firefox + Chromium), own ports/DB
+pnpm asset validate <dir> | optimize <dir> <out>   # asset package CLI (docs/specs/ASSET_PIPELINE.md)
 ```
 
 ## Architecture invariants

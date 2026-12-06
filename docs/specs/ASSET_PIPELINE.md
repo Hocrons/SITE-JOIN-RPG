@@ -65,6 +65,15 @@ footprints/clearance like procedural sizes); a part entity renders only `node` (
 origin); the root renders the file without the `exclude`d part nodes. Missing/failed files render a labeled
 placeholder box (never blocks the scene).
 
+## CLI and Blender (VTT-044)
+
+- `pnpm asset validate <folder> [--json]`: the server's upload checks on a local package (asset.json + GLB); the
+  GLB must resolve inside the folder (symlinks included). Exit 0 valid, 1 invalid, 2 usage.
+- `pnpm asset optimize <folder> <new-folder> [--dry-run]`: lossless dedup/weld/prune into a new folder; refuses
+  in-place or existing output; fails if a part node would disappear. Sources are never modified.
+- `blender -b -P tools/blender/convert_to_glb.py -- in.fbx out.glb [--dry-run] [--scale 0.01] [--origin-floor]`.
+- Prompts, style guide and generator survey: docs/specs/AI_ASSET_GUIDE.md.
+
 ## Import wizard (VTT-043)
 
 'Assets 3D' → 'Assistente de importação (só o GLB)': the GLB is parsed **in the browser** for preview only (refused

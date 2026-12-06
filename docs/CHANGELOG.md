@@ -115,3 +115,8 @@ Verified changes only, grouped by milestone/date.
 - Fix: Blender-style node names (`Door.001`) now resolve in the renderer (three sanitizes names).
 - E2E: wizard spec; camera-settle helper and reload allowance remove three flaky placements/reloads.
 
+## M4 slice 3 — 2026-12-06
+
+- VTT-044: `pnpm asset validate|optimize` CLI (server rules, non-destructive), Blender conversion script (not run).
+- VTT-046/070: docs/specs/AI_ASSET_GUIDE.md — style guide, budgets, copy-ready prompts, generator survey.
+
