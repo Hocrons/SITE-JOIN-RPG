@@ -1,0 +1,188 @@
+import { randomBytes } from 'node:crypto';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { MAX_MESSAGE_BYTES, parseClientMessage, WS_PATH, type ServerMessage } from '@vtt/protocol';
+import { createSampleHouse, SAMPLE_USERS } from '@vtt/world-core';
+import type { WorldRepository } from './repository.js';
+import { SceneRoom, type RoomConnection } from './room.js';
+
+export interface ServerOptions {
+  repo: WorldRepository;
+  devAuth: boolean;
+  logger?: boolean;
+  /** Milliseconds a socket may stay unauthenticated. */
+  helloTimeoutMs?: number;
+  rateLimit?: { capacity: number; refillPerSecond: number };
+}
+
+export interface VttServer {
+  app: FastifyInstance;
+  listen(port: number, host?: string): Promise<string>;
+  close(): Promise<void>;
+}
+
+export const SAMPLE_SCENE_ID = 'scene-sample-house';
+
+/** Creates the sample scene and dev users if absent. Idempotent. */
+export function seedSampleScene(repo: WorldRepository): void {
+  if (repo.loadScene(SAMPLE_SCENE_ID)) return;
+  repo.createScene({
+    sceneId: SAMPLE_SCENE_ID,
+    state: createSampleHouse(),
+    members: [
+      { userId: SAMPLE_USERS.gm, name: 'Mestre', role: 'gm' },
+      { userId: SAMPLE_USERS.playerA, name: 'Jogadora A (Ana)', role: 'player' },
+      { userId: SAMPLE_USERS.playerB, name: 'Jogador B (Bruno)', role: 'player' },
+    ],
+  });
+}
+
+class TokenBucket {
+  private tokens: number;
+  private last = Date.now();
+  constructor(private readonly capacity: number, private readonly refillPerSecond: number) {
+    this.tokens = capacity;
+  }
+  take(): boolean {
+    const now = Date.now();
+    this.tokens = Math.min(this.capacity, this.tokens + ((now - this.last) / 1000) * this.refillPerSecond);
+    this.last = now;
+    if (this.tokens < 1) return false;
+    this.tokens -= 1;
+    return true;
+  }
+}
+
+const IDEMPOTENCY_WINDOW = 200;
+
+export function createVttServer(opts: ServerOptions): VttServer {
+  const { repo } = opts;
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 16 * 1024 });
+  const tokens = new Map<string, string>(); // dev token -> userId (in-memory; restart invalidates)
+  const rooms = new Map<string, SceneRoom>();
+
+  const getRoom = (sceneId: string): SceneRoom | undefined => {
+    let room = rooms.get(sceneId);
+    if (!room) {
+      const stored = repo.loadScene(sceneId);
+      if (!stored) return undefined;
+      room = new SceneRoom(sceneId, repo, stored);
+      rooms.set(sceneId, room);
+    }
+    return room;
+  };
+
+  app.get('/api/health', async () => ({ ok: true }));
+
+  if (opts.devAuth) {
+    app.get('/api/dev/users', async () => ({ users: repo.listUsers(), sceneId: SAMPLE_SCENE_ID }));
+    app.post<{ Body: { userId?: unknown } }>('/api/dev/login', async (req, reply) => {
+      const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+      const user = repo.getUser(userId);
+      if (!user) return reply.code(404).send({ error: 'Usuário não encontrado.' });
+      const token = randomBytes(24).toString('base64url');
+      tokens.set(token, user.userId);
+      return { token, userId: user.userId, name: user.name };
+    });
+  }
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
+
+  app.server.on('upgrade', (req, socket, head) => {
+    const path = (req.url ?? '').split('?')[0];
+    if (path !== WS_PATH) {
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
+
+  wss.on('connection', (ws: WebSocket) => {
+    const conn: RoomConnection = {
+      send(message: ServerMessage) {
+        if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
+      },
+    };
+    let room: SceneRoom | undefined;
+    const recent = new Map<string, ServerMessage>();
+    const bucket = new TokenBucket(opts.rateLimit?.capacity ?? 30, opts.rateLimit?.refillPerSecond ?? 15);
+    const helloTimer = setTimeout(() => {
+      if (!room) ws.close(4001, 'hello timeout');
+    }, opts.helloTimeoutMs ?? 10_000);
+
+    ws.on('message', (data, isBinary) => {
+      if (isBinary) {
+        conn.send({ v: 1, type: 'error', code: 'INVALID', message: 'Mensagens binárias não são aceitas.' });
+        return;
+      }
+      const parsed = parseClientMessage(data.toString());
+      if (!parsed.ok) {
+        conn.send({ v: 1, type: 'error', code: 'INVALID', message: parsed.error });
+        return;
+      }
+      const msg = parsed.message;
+
+      if (msg.type === 'ping') {
+        conn.send({ v: 1, type: 'pong' });
+        return;
+      }
+
+      if (msg.type === 'hello') {
+        if (room) {
+          conn.send({ v: 1, type: 'error', code: 'INVALID', message: 'Já autenticado nesta conexão.' });
+          return;
+        }
+        const userId = tokens.get(msg.token);
+        const target = userId ? getRoom(msg.sceneId) : undefined;
+        const member = userId && target ? target.memberOf(userId) : undefined;
+        if (!userId || !target || !member) {
+          // Same answer for bad token, unknown scene and non-member: no scene enumeration.
+          conn.send({ v: 1, type: 'error', code: 'UNAUTHENTICATED', message: 'Acesso negado à cena.' });
+          ws.close(4003, 'unauthorized');
+          return;
+        }
+        clearTimeout(helloTimer);
+        room = target;
+        room.join(conn, member);
+        return;
+      }
+
+      // command
+      if (!room) {
+        conn.send({ v: 1, type: 'error', requestId: msg.requestId, code: 'UNAUTHENTICATED', message: 'Envie hello primeiro.' });
+        return;
+      }
+      const cached = recent.get(msg.requestId);
+      if (cached) {
+        conn.send(cached);
+        return;
+      }
+      if (!bucket.take()) {
+        conn.send({ v: 1, type: 'error', requestId: msg.requestId, code: 'RATE_LIMITED', message: 'Muitos comandos. Aguarde um instante.' });
+        return;
+      }
+      const reply = room.handleCommand(conn, msg.requestId, msg.command);
+      recent.set(msg.requestId, reply);
+      if (recent.size > IDEMPOTENCY_WINDOW) recent.delete(recent.keys().next().value as string);
+      conn.send(reply);
+    });
+
+    ws.on('close', () => {
+      clearTimeout(helloTimer);
+      room?.leave(conn);
+    });
+    ws.on('error', () => ws.close());
+  });
+
+  return {
+    app,
+    async listen(port: number, host = '127.0.0.1') {
+      return app.listen({ port, host });
+    },
+    async close() {
+      for (const client of wss.clients) client.terminate();
+      wss.close();
+      await app.close();
+    },
+  };
+}

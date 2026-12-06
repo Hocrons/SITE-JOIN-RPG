@@ -1,0 +1,236 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as joinPath } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import type { ServerMessage } from '@vtt/protocol';
+import { applyDelta, SAMPLE_USERS, type ProjectedWorld, type WorldCommand } from '@vtt/world-core';
+import { SqliteWorldRepository } from './repository.js';
+import { createVttServer, SAMPLE_SCENE_ID, seedSampleScene, type VttServer } from './server.js';
+
+/** Secrets of the sample scene that player B must never receive in the initial state. */
+const SECRETS_FOR_B = ['creature-1', 'Sombra', 'Ataca se a luz', 'item-diary', 'Investigação', 'item-photo', 'counter', 'r-cozinha', 'Quarto trancado', '"gm"'];
+
+class TestClient {
+  readonly messages: ServerMessage[] = [];
+  readonly raw: string[] = [];
+  world: ProjectedWorld | undefined;
+  private seq = 0;
+  private waiters: Array<() => void> = [];
+
+  private constructor(private readonly ws: WebSocket) {
+    ws.on('message', (data) => {
+      const text = data.toString();
+      this.raw.push(text);
+      const msg = JSON.parse(text) as ServerMessage;
+      this.messages.push(msg);
+      if (msg.type === 'snapshot') this.world = msg.world;
+      if (msg.type === 'delta' && this.world) this.world = applyDelta(this.world, msg.delta);
+      for (const w of this.waiters.splice(0)) w();
+    });
+  }
+
+  static async connect(url: string): Promise<TestClient> {
+    const ws = new WebSocket(url);
+    await new Promise<void>((res, rej) => {
+      ws.once('open', () => res());
+      ws.once('error', rej);
+    });
+    return new TestClient(ws);
+  }
+
+  send(payload: unknown): void {
+    this.ws.send(typeof payload === 'string' ? payload : JSON.stringify(payload));
+  }
+
+  hello(token: string, sceneId = SAMPLE_SCENE_ID): Promise<ServerMessage> {
+    const since = this.messages.length;
+    this.send({ v: 1, type: 'hello', token, sceneId });
+    return this.waitFor((m) => m.type === 'snapshot' || m.type === 'error', since);
+  }
+
+  command(command: WorldCommand, requestId = `req-${++this.seq}`): Promise<ServerMessage> {
+    const since = this.messages.length;
+    this.send({ v: 1, type: 'command', requestId, command });
+    return this.waitFor((m) => (m.type === 'ack' || m.type === 'error') && m.requestId === requestId, since);
+  }
+
+  /** Resolves with the first message at index >= `since` matching `pred` (already received ones included). */
+  async waitFor(pred: (m: ServerMessage) => boolean, since = 0, timeoutMs = 2000): Promise<ServerMessage> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const found = this.messages.slice(since).find(pred);
+      if (found) return found;
+      if (Date.now() > deadline) throw new Error('timeout waiting for message');
+      await new Promise<void>((res) => {
+        this.waiters.push(res);
+        setTimeout(res, 50);
+      });
+    }
+  }
+
+  close(): Promise<void> {
+    return new Promise((res) => {
+      this.ws.once('close', () => res());
+      this.ws.close();
+    });
+  }
+}
+
+let dir: string;
+let dbPath: string;
+let repo: SqliteWorldRepository;
+let server: VttServer;
+let wsUrl: string;
+
+async function start(): Promise<void> {
+  repo = new SqliteWorldRepository(dbPath);
+  seedSampleScene(repo);
+  server = createVttServer({ repo, devAuth: true, helloTimeoutMs: 500 });
+  const httpUrl = await server.listen(0);
+  wsUrl = httpUrl.replace('http', 'ws') + '/ws';
+}
+
+async function stop(): Promise<void> {
+  await server.close();
+  repo.close();
+}
+
+async function login(userId: string): Promise<string> {
+  const res = await server.app.inject({ method: 'POST', url: '/api/dev/login', payload: { userId } });
+  expect(res.statusCode).toBe(200);
+  return (res.json() as { token: string }).token;
+}
+
+async function joinAs(userId: string): Promise<TestClient> {
+  const c = await TestClient.connect(wsUrl);
+  const reply = await c.hello(await login(userId));
+  expect(reply.type).toBe('snapshot');
+  return c;
+}
+
+beforeEach(async () => {
+  dir = mkdtempSync(joinPath(tmpdir(), 'vtt-test-'));
+  dbPath = joinPath(dir, 'vtt.sqlite');
+  await start();
+});
+
+afterEach(async () => {
+  await stop();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe('multiplayer slice (VTT-027)', () => {
+  it('scenario 2: player snapshot carries no secrets; GM snapshot does', async () => {
+    const b = await joinAs(SAMPLE_USERS.playerB);
+    const gm = await joinAs(SAMPLE_USERS.gm);
+    const bPayload = b.raw.join('\n');
+    for (const s of SECRETS_FOR_B) expect(bPayload.includes(s), `leaked ${s}`).toBe(false);
+    expect(gm.raw.join('\n')).toContain('Ataca se a luz');
+    await Promise.all([b.close(), gm.close()]);
+  });
+
+  it('scenario 1: opening a container streams newly visible contents to all authorized viewers', async () => {
+    const a = await joinAs(SAMPLE_USERS.playerA);
+    const b = await joinAs(SAMPLE_USERS.playerB);
+    expect(b.world?.entities['item-key']).toBeUndefined();
+
+    expect((await a.command({ type: 'open', entityId: 'cabinet-1-door' })).type).toBe('ack');
+    await b.waitFor((m) => m.type === 'delta' && m.delta.upserts.some((e) => e.id === 'item-key'));
+    expect(b.world?.entities['item-key']).toBeDefined();
+    // GM-hidden shelf item stays secret even with the door open
+    expect(b.raw.join('\n').includes('item-diary')).toBe(false);
+    await Promise.all([a.close(), b.close()]);
+  });
+
+  it('scenario 6: simultaneous collect yields exactly one owner; loser gets an error; key leaves B view', async () => {
+    const a = await joinAs(SAMPLE_USERS.playerA);
+    const b = await joinAs(SAMPLE_USERS.playerB);
+    await a.command({ type: 'open', entityId: 'cabinet-1-door' });
+    await b.waitFor((m) => m.type === 'delta' && m.delta.upserts.some((e) => e.id === 'item-key'));
+
+    const [ra, rb] = await Promise.all([
+      a.command({ type: 'collect', itemId: 'item-key', characterId: 'pc-a' }),
+      b.command({ type: 'collect', itemId: 'item-key', characterId: 'pc-b' }),
+    ]);
+    const outcomes = [ra.type, rb.type].sort();
+    expect(outcomes).toEqual(['ack', 'error']);
+    const winner = ra.type === 'ack' ? a : b;
+    const loser = ra.type === 'ack' ? b : a;
+    const winnerPc = ra.type === 'ack' ? 'pc-a' : 'pc-b';
+    expect(winner.world?.entities['item-key']?.parentId).toBe(winnerPc);
+    await loser.waitFor((m) => m.type === 'delta' && m.delta.removes.includes('item-key'));
+    expect(loser.world?.entities['item-key']).toBeUndefined(); // private inventory
+    const stored = repo.loadScene(SAMPLE_SCENE_ID)!;
+    expect(stored.state.entities['item-key']?.parentId).toBe(winnerPc);
+    await Promise.all([a.close(), b.close()]);
+  });
+
+  it('scenario 3: players cannot run GM commands; GM reveal reaches players live, re-hide removes', async () => {
+    const gm = await joinAs(SAMPLE_USERS.gm);
+    const b = await joinAs(SAMPLE_USERS.playerB);
+    const denied = await b.command({ type: 'setRegionRevealed', regionId: 'r-cozinha', revealedTo: 'all' });
+    expect(denied).toMatchObject({ type: 'error', code: 'FORBIDDEN' });
+
+    await gm.command({ type: 'setRegionRevealed', regionId: 'r-cozinha', revealedTo: 'all' });
+    await b.waitFor((m) => m.type === 'delta' && m.delta.upserts.some((e) => e.id === 'item-photo'));
+    await gm.command({ type: 'setRegionRevealed', regionId: 'r-cozinha', revealedTo: [] });
+    await b.waitFor((m) => m.type === 'delta' && m.delta.removes.includes('item-photo'));
+    expect(b.world?.entities['item-photo']).toBeUndefined();
+    expect(b.world?.regions['r-cozinha']).toBeUndefined();
+    await Promise.all([gm.close(), b.close()]);
+  });
+
+  it('hidden and missing targets are indistinguishable over the wire', async () => {
+    const b = await joinAs(SAMPLE_USERS.playerB);
+    const hidden = await b.command({ type: 'open', entityId: 'creature-1' }, 'h1');
+    const missing = await b.command({ type: 'open', entityId: 'nope-404' }, 'h2');
+    expect({ ...hidden, requestId: '' }).toEqual({ ...missing, requestId: '' });
+    await b.close();
+  });
+
+  it('reconnect gets the latest permitted state; restart preserves state (persistence)', async () => {
+    const gm = await joinAs(SAMPLE_USERS.gm);
+    let a = await joinAs(SAMPLE_USERS.playerA);
+    await a.close();
+    await gm.command({ type: 'setRegionRevealed', regionId: 'r-cozinha', revealedTo: 'all' });
+    a = await joinAs(SAMPLE_USERS.playerA);
+    expect(a.world?.entities['item-photo']).toBeDefined();
+    const revision = a.world?.revision;
+    await Promise.all([a.close(), gm.close()]);
+
+    await stop();
+    await start(); // same db file
+    const a2 = await joinAs(SAMPLE_USERS.playerA);
+    expect(a2.world?.revision).toBe(revision);
+    expect(a2.world?.entities['item-photo']).toBeDefined();
+    await a2.close();
+  });
+
+  it('rejects unauthenticated, malformed and non-member access; idempotent request IDs', async () => {
+    const c = await TestClient.connect(wsUrl);
+    c.send('not json');
+    expect(await c.waitFor((m) => m.type === 'error')).toMatchObject({ code: 'INVALID' });
+    expect(await c.command({ type: 'open', entityId: 'cabinet-1-door' }, 'x')).toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(await c.hello('f'.repeat(32))).toMatchObject({ type: 'error', code: 'UNAUTHENTICATED' });
+
+    const a = await joinAs(SAMPLE_USERS.playerA);
+    const first = await a.command({ type: 'open', entityId: 'cabinet-1-door' }, 'same-id');
+    const again = await a.command({ type: 'open', entityId: 'cabinet-1-door' }, 'same-id');
+    expect(first).toEqual(again); // replayed ack, not a CONFLICT from re-applying
+    expect(repo.loadScene(SAMPLE_SCENE_ID)!.state.revision).toBe(2);
+    await a.close();
+  });
+
+  it('rate limits command floods', async () => {
+    await stop();
+    repo = new SqliteWorldRepository(dbPath);
+    server = createVttServer({ repo, devAuth: true, rateLimit: { capacity: 3, refillPerSecond: 0.001 } });
+    wsUrl = (await server.listen(0)).replace('http', 'ws') + '/ws';
+    const a = await joinAs(SAMPLE_USERS.playerA);
+    const replies = [];
+    for (let i = 0; i < 5; i++) replies.push(await a.command({ type: 'move', entityId: 'pc-a', position: [-3, 0, i * 0.1] }));
+    expect(replies.filter((r) => r.type === 'error' && r.code === 'RATE_LIMITED')).toHaveLength(2);
+    await a.close();
+  });
+});
