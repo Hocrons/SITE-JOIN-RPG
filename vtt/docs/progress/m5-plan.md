@@ -1,5 +1,10 @@
 # M5 plan — private playable MVP (2026-12-06)
 
+> Update 2026-12-06: the owner gave access to the tabletop app (Paratus, SITE-JOIN-RPG) and chose its identity
+> (option C). The VTT moved into that repo (`vtt/`). Done: identity bridge, campaign scenes, map rules module,
+> Azure VM deploy files. Remaining order: MAP-2 → MAP-3 → VTT-051/052 → VTT-041 → VTT-053 → VTT-064 → VTT-056.
+> See docs/BACKLOG.md M5.
+
 Goal: a GM runs a real private session with friends: accounts/campaigns, live GM tools, player HUD, fog brush,
 tabletop boundary via port + mock. Exit: scenarios 1–6 and 8 (mock) PASS in E2E; deploy docs for private hosting.
 

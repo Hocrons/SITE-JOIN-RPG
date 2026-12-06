@@ -1,8 +1,9 @@
 # Project status
 
-Updated: 2026-12-06 (-03), session 2
-Current milestone: M3 — Core authoring (slices 1–5 done); M2 core done; M1 spike gate VTT-012 still awaiting owner's manual run
-Repository state: local Git `main`, no remote. Last commit: see `git log -1` ("Add networked client session…"). Working tree clean after commit.
+Updated: 2026-12-06 (-03), session 3 (Paratus integration)
+Current milestone: M5 — Paratus integration (identity, campaigns, book map rules); M4 done; VTT-012 manual run pending
+Repository: **moved** into github.com/Hocrons/SITE-JOIN-RPG, folder `vtt/`, branch `vtt-3d` (history kept via git subtree).
+The old standalone repo (~/Projects/OP-table-top) is frozen; work only here. Site (Next.js + Supabase) is the repo root.
 
 ## Current product state
 
@@ -27,6 +28,10 @@ Missing / prototype only:
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
+- Paratus integration (2026-12-06): Supabase identity bridge (`/api/auth/paratus`, mesa = campaign, VTT ids
+  `paratus-gm:<mesa>` / `paratus-pc:<personagem>`), campaign scenes + scene switcher, iframe hand-off
+  (site `/mapa3d`, `src/components/Mapa3D.tsx`), book map rules module (docs/specs/MAP_RULES.md), Docker image +
+  compose/Caddy for an Azure VM (docs/DEPLOY_AZURE.md). Next: MAP-2 overlays, then MAP-3 combat link.
 - M4 DONE 2026-12-06 (scenario 4 PASS; thumbnails done). Owner action: VTT-070 price/terms check before buying.
   Next milestone: M5 private playable MVP (plan: docs/progress/m5-plan.md).
 - Relevant files: packages/world-core/src/assets.ts, packages/protocol/src/asset-manifest.ts,
@@ -36,11 +41,12 @@ Missing / prototype only:
 ## Recent verified changes
 - See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
-## Validation (2026-12-06, M4 slice 2)
-- PASS: `pnpm test` → world-core 44, protocol 6, client 26, server 21. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
-- PASS: `pnpm e2e` 34/34 (17 specs × Firefox + Chromium), incl. scenarios 1/2/3/4/5 and server restart/late server.
-- NOT RUN: manual checklist VTT-012; manual use with a real mouse; performance budget (VTT-061).
-- BLOCKED: none.
+## Validation (2026-12-06, Paratus integration)
+- PASS: `pnpm test` → world-core 62, protocol 6, client 28, server 24. `pnpm typecheck`, `pnpm build`.
+- PASS: `pnpm e2e` 34/34 (17 specs × Firefox + Chromium).
+- PASS: site `npx tsc --noEmit`, eslint on changed files, `next build` (dummy env); Docker image build + smoke
+  (health, CSP frame-ancestors, dev login absent, bad Paratus token → 401); compose + Caddyfile validate.
+- NOT RUN: real Supabase login end-to-end (needs deployed VTT + site env); Azure deploy; VTT-012 manual checklist.
 
 ## Important decisions and constraints
 - ADR-0008 Accepted: keep our own app (no Foundry/other VTT base). ADR-0007 reuse-first.
@@ -50,13 +56,13 @@ Missing / prototype only:
 - Role always from server-side membership; hidden/missing targets → identical `NOT_FOUND`.
 
 ## Blockers / open questions
-- Owner: choose identity for VTT-050 (A own accounts — recommended / B invite links only / C wait for tabletop app); see docs/progress/m5-plan.md.
+- Identity decided by the owner: use the Paratus site (Supabase) identity.
 - Owner: run VTT-012 checklist (docs/TESTING.md) and report FPS/issues; confirm A-02 (group size) and A-03 (map layout non-confidential by default).
-- Owner: tabletop React repository access when available (VTT-090).
+- Owner: create the Azure VM and env vars per docs/DEPLOY_AZURE.md; set NEXT_PUBLIC_VTT_URL on Vercel.
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. M5 slice 1 per docs/progress/m5-plan.md.
+2. MAP-2 map-rule overlays in the client (docs/specs/MAP_RULES.md), then MAP-3 combat link.
 4. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e ports 8797/5183 + 8798/5184).
 
 ## Deferred work

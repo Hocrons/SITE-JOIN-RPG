@@ -113,6 +113,12 @@ psql -d paratus_teste -f supabase/test/test_regras.sql
   - [x] 11.5 Cenas por região, com ordem e duplicação (mapa, grade, névoa e tokens)
   - [x] 11.4 Régua (quadrados e metros), ping (segurar parado), zoom/arrasto e destaque do token da vez na iniciativa
 
+## Mapa 3D (pasta `vtt/`, branch `vtt-3d`)
+Mapa 3D com andares, portas, móveis interativos e as regras de mapa do livro (deslocamento com diagonal dobrada, terreno difícil, alcance, cobertura, flanquear, tamanhos, escuridão). É um projeto próprio dentro da pasta `vtt/` (pnpm), com servidor na Azure.
+- Entrar: o site abre o mapa em **Mapa 3D** (mestre) ou **Abrir mapa 3D** (jogador) e passa a sessão; o servidor do mapa confere no Supabase quem é mestre e qual personagem é de quem.
+- Configurar: `NEXT_PUBLIC_VTT_URL` na Vercel e o servidor conforme `vtt/docs/DEPLOY_AZURE.md`.
+- Desenvolver: veja `vtt/README.md` e `vtt/CLAUDE.md`.
+
 ## Backup
 Em **Escudo → Backup**:
 - **Baixar backup:** um `.json` com tudo da mesa (personagens, fichas, PINs, itens, presets, Códice, linha do tempo, cadernos e quadro). Não inclui rolagens, histórico, combates nem as imagens/PDFs em si (só os caminhos, que continuam no Storage).

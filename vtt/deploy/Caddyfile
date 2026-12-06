@@ -1,0 +1,4 @@
+{$VTT_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy vtt:8080
+}

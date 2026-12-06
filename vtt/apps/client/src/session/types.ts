@@ -76,6 +76,11 @@ export interface Session {
   payloadBytes: number;
   reset?: () => void;
   editor: EditorBackend;
+  /** Paratus campaign scenes (embed mode): switch between them; the GM can create new ones. */
+  scenes?: Array<{ sceneId: string; name: string }>;
+  sceneId?: string | null;
+  selectScene?: (sceneId: string) => void;
+  createScene?: (name: string) => Promise<void>;
 }
 
 let logSeq = 0;

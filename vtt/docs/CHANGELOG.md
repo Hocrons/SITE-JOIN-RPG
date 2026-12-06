@@ -130,3 +130,10 @@ Verified changes only, grouped by milestone/date.
 - Asset thumbnails from the wizard preview; prefab thumbnails from the live viewport or copied from the asset.
 - Server: strict PNG check (≤ 256 KiB, ≤ 512 px), schema v4 (thumb columns), authorized thumbnail routes.
 
+## Paratus integration — 2026-12-06
+
+- Moved into the Paratus repo (`vtt/`, branch `vtt-3d`); site build ignores `vtt/`.
+- Book map rules module (`map-rules.ts`, `map-grid.ts`) + `terrain`/`creature` components (scene.v1 schema).
+- Supabase identity bridge, campaigns (mesa) with scenes, scene switcher, iframe hand-off; site page `/mapa3d`.
+- Server serves the built client, CSP frame-ancestors, SQLite journal option; Dockerfile, compose + Caddy.
+

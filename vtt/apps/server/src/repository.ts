@@ -11,6 +11,9 @@ export interface StoredScene {
   sceneId: string;
   state: WorldState;
   members: Member[];
+  /** Paratus mesa this scene belongs to; its members are the campaign's members. */
+  campaignId?: string;
+  name?: string;
 }
 
 export interface PrefabSummary {
@@ -57,6 +60,11 @@ export interface WorldRepository {
   listAssets(ownerId: string): AssetSummary[];
   getAssetVersion(id: string, version: number): StoredAssetVersion | undefined;
   deleteAsset(ownerId: string, id: string): boolean;
+  /** Records campaign membership and adds/updates the member in every scene of the campaign. */
+  joinCampaign(campaignId: string, member: Member): void;
+  campaignRole(campaignId: string, userId: string): Role | undefined;
+  campaignMembers(campaignId: string): Member[];
+  campaignScenes(campaignId: string): Array<{ sceneId: string; name: string }>;
   close(): void;
 }
 
@@ -77,14 +85,15 @@ export interface StoredAssetVersion {
   report: AssetReport;
 }
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 export class SqliteWorldRepository implements WorldRepository {
   private readonly db: DatabaseSync;
 
-  constructor(path: string) {
+  /** `journal`: WAL on a local disk (default); DELETE on network file shares (Azure Files), where WAL is unsafe. */
+  constructor(path: string, journal: 'WAL' | 'DELETE' = 'WAL') {
     this.db = new DatabaseSync(path);
-    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 2000;');
+    this.db.exec(`PRAGMA journal_mode = ${journal === 'DELETE' ? 'DELETE' : 'WAL'}; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;`);
     this.migrate();
   }
 
@@ -165,6 +174,21 @@ export class SqliteWorldRepository implements WorldRepository {
         PRAGMA user_version = 4;
       `);
     }
+    if (row.user_version < 5) {
+      // Paratus integration: scenes grouped by mesa (campaign); campaign membership from the site's identity.
+      this.db.exec(`
+        ALTER TABLE scenes ADD COLUMN campaign_id TEXT;
+        ALTER TABLE scenes ADD COLUMN name TEXT;
+        CREATE INDEX IF NOT EXISTS scenes_campaign ON scenes (campaign_id);
+        CREATE TABLE IF NOT EXISTS campaign_members (
+          campaign_id TEXT NOT NULL,
+          user_id TEXT NOT NULL REFERENCES users(id),
+          role TEXT NOT NULL CHECK (role IN ('gm', 'player')),
+          PRIMARY KEY (campaign_id, user_id)
+        );
+        PRAGMA user_version = 5;
+      `);
+    }
   }
 
   getUser(userId: string) {
@@ -204,8 +228,8 @@ export class SqliteWorldRepository implements WorldRepository {
     this.db.exec('BEGIN');
     try {
       this.db
-        .prepare('INSERT INTO scenes (id, state, revision, updated_at) VALUES (?, ?, ?, ?)')
-        .run(scene.sceneId, JSON.stringify(scene.state), scene.state.revision, new Date().toISOString());
+        .prepare('INSERT INTO scenes (id, state, revision, updated_at, campaign_id, name) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(scene.sceneId, JSON.stringify(scene.state), scene.state.revision, new Date().toISOString(), scene.campaignId ?? null, scene.name ?? null);
       const add = this.db.prepare('INSERT INTO scene_members (scene_id, user_id, role) VALUES (?, ?, ?)');
       for (const m of scene.members) {
         this.upsertUser(m.userId, m.name);
@@ -265,6 +289,43 @@ export class SqliteWorldRepository implements WorldRepository {
 
   deletePrefab(ownerId: string, id: string): boolean {
     return this.db.prepare('DELETE FROM prefabs WHERE owner_id = ? AND id = ?').run(ownerId, id).changes > 0;
+  }
+
+  joinCampaign(campaignId: string, member: Member): void {
+    this.db.exec('BEGIN');
+    try {
+      this.upsertUser(member.userId, member.name);
+      this.db
+        .prepare('INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, ?, ?) ON CONFLICT(campaign_id, user_id) DO UPDATE SET role = excluded.role')
+        .run(campaignId, member.userId, member.role);
+      this.db
+        .prepare(
+          `INSERT INTO scene_members (scene_id, user_id, role) SELECT id, ?, ? FROM scenes WHERE campaign_id = ?
+           ON CONFLICT(scene_id, user_id) DO UPDATE SET role = excluded.role`,
+        )
+        .run(member.userId, member.role, campaignId);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  campaignRole(campaignId: string, userId: string): Role | undefined {
+    const row = this.db.prepare('SELECT role FROM campaign_members WHERE campaign_id = ? AND user_id = ?').get(campaignId, userId) as { role: Role } | undefined;
+    return row?.role;
+  }
+
+  campaignMembers(campaignId: string): Member[] {
+    const rows = this.db
+      .prepare('SELECT c.user_id, c.role, u.display_name FROM campaign_members c JOIN users u ON u.id = c.user_id WHERE c.campaign_id = ? ORDER BY c.user_id')
+      .all(campaignId) as Array<{ user_id: string; role: Role; display_name: string }>;
+    return rows.map((r) => ({ userId: r.user_id, role: r.role, name: r.display_name }));
+  }
+
+  campaignScenes(campaignId: string): Array<{ sceneId: string; name: string }> {
+    const rows = this.db.prepare('SELECT id, name FROM scenes WHERE campaign_id = ? ORDER BY updated_at, id').all(campaignId) as Array<{ id: string; name: string | null }>;
+    return rows.map((r) => ({ sceneId: r.id, name: r.name ?? r.id }));
   }
 
   scenesOf(userId: string): Array<{ sceneId: string; role: Role }> {

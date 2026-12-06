@@ -48,6 +48,11 @@ export class SceneRoom {
     return this.participants.size;
   }
 
+  /** Adds or updates a member (campaign join); role changes apply to the next `join`. */
+  upsertMember(member: Member): void {
+    this.members.set(member.userId, member);
+  }
+
   memberOf(userId: string): Member | undefined {
     return this.members.get(userId);
   }

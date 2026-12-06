@@ -368,7 +368,29 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
             {t.online}: {session.presence.map((p) => p.name).join(', ')}
           </span>
         )}
-        <label className="viewer-select">
+        {session.scenes && (
+          <label className="viewer-select">
+            Cena{' '}
+            <select value={session.sceneId ?? ''} onChange={(e) => session.selectScene?.(e.target.value)}>
+              {session.scenes.map((s) => (
+                <option key={s.sceneId} value={s.sceneId}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {session.createScene && (
+          <button
+            onClick={() => {
+              const name = prompt('Nome da nova cena 3D:')?.trim();
+              if (name) session.createScene!(name).catch((err: unknown) => alert(err instanceof Error ? err.message : String(err)));
+            }}
+          >
+            Nova cena
+          </button>
+        )}
+        <label className="viewer-select" hidden={!!session.scenes}>
           {t.viewer}{' '}
           <select value={viewer.userId} onChange={(e) => session.selectUser(e.target.value)}>
             {session.userOptions.map((o) => (

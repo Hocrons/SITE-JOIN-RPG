@@ -1,5 +1,8 @@
 # Project agent instructions
 
+This folder (`vtt/`) lives inside the Paratus site repo (root = Next.js + Supabase site; see ../README.md).
+The VTT is its own pnpm workspace: run commands from `vtt/`. Map rules: docs/specs/MAP_RULES.md. Deploy: docs/DEPLOY_AZURE.md.
+
 Ordem VTT: original 3D virtual tabletop (horror/investigation, Ordem Paranormal-compatible). Brief: docs/PRODUCT_BRIEF.md.
 
 ## Mandatory rules
@@ -11,7 +14,7 @@ Ordem VTT: original 3D virtual tabletop (horror/investigation, Ordem Paranormal-
 - Before changing code, identify the active task, its acceptance criteria and relevant architectural constraints.
 - At each meaningful checkpoint and before ending a task/session, persist actual progress, remaining work, blockers, tests and the next action. Update canonical docs when their facts change.
 - Do not mark an unverified feature DONE. Record failed and unrun tests explicitly (PASS / FAIL / NOT RUN / BLOCKED).
-- Preserve the owner's changes and do not make costly, destructive, external or irreversible changes without authorization. Local commits are allowed; never push, deploy, buy or create paid resources without explicit approval.
+- Preserve the owner's changes and do not make costly, destructive, external or irreversible changes without authorization. Local commits are allowed; pushing to the `vtt-3d` branch of the Paratus repo was authorized by the owner (2026-12-06); never push to `main`, deploy, buy or create paid resources without explicit approval.
 - Hidden narrative data must be protected by server-side authorization; hiding geometry in the renderer is insufficient.
 - Core application workflows must remain usable without integrated AI services.
 - Preserve the boundary with the future React tabletop-management integration: the VTT owns spatial/world concerns; do not duplicate the full tabletop rules engine or sheet system. Read docs/specs/TABLETOP_INTEGRATION.md when changing shared-domain contracts.

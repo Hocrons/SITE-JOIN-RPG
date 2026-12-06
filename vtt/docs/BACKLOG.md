@@ -71,6 +71,15 @@ Tasks listed without an explicit status are **TODO**.
 
 ## M5 — Private playable MVP
 
+- **VTT-090** Tabletop app discovery — DONE 2026-12-06: Paratus site (Next 15 + Supabase, repo SITE-JOIN-RPG); VTT moved into `vtt/`.
+- **VTT-050a** Paratus identity bridge + campaign scenes + scene switcher + iframe hand-off — DONE 2026-12-06 (real Supabase run NOT RUN).
+- **MAP-1** Book map rules module (movement, range, cover, flanking, size, darkness, jumps, falls) — DONE 2026-12-06 (docs/specs/MAP_RULES.md).
+- **MAP-2** Client overlays: reachable squares, path, ruler, range rings, cover/flank badges; inspector for `terrain`/`creature` — P0
+- **MAP-3** Combat link: turn from Supabase `combates`, server-checked move budget on the player's turn — P0
+- **MAP-4** Sync with 2D board (blocked squares, tokens) where a scene has both — P2
+- **VTT-064** Postgres (Supabase) `WorldRepository` + Blob/Storage assets → stateless server (Container Apps) — P1
+- **VTT-057a** Azure VM deploy: Dockerfile, compose + Caddy, guide docs/DEPLOY_AZURE.md — DONE (deploy itself NOT RUN)
+
 - **VTT-041** Fog brush/shape tools mapped to regions/cells (R4) — P0
 - **VTT-050** Auth, campaigns, memberships, invitations, lobby, scene switching — P0 · reuse: better-auth or tabletop app identity (decide after VTT-090); drizzle/kysely
 - **VTT-051** GM live tools: spawn/move NPCs/creatures, lock/unlock, lighting changes, pause/resume, confirm risky edits — P0

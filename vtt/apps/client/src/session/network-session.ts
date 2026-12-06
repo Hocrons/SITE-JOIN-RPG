@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyDelta, type PrefabV1, type ProjectedWorld, type SceneManifestV1, type Viewer, type WorldCommand } from '@vtt/world-core';
 import { PROTOCOL_VERSION, WS_PATH, type ServerMessage } from '@vtt/protocol';
 import { setAssetToken } from '../scene/AssetMesh';
+import { createCampaignScene, currentMesaId, notEmbeddedHint, PARATUS_MODE, paratusLogin, type ParatusLogin } from './paratus-auth';
 import { nextLogId, type AssetSummary, type AssetUploadResult, type EditorBackend, type PrefabSummary, type LogEntry, type Session, type SessionStatus, type UserOption } from './types';
 
 /**
@@ -32,6 +33,7 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
   const [presence, setPresence] = useState<Array<{ userId: string; name: string }>>([]);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [payloadBytes, setPayloadBytes] = useState(0);
+  const [paratus, setParatus] = useState<ParatusLogin | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const pending = useRef(new Map<string, string>());
@@ -47,6 +49,35 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
     let cancelled = false;
     let attempt = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    if (PARATUS_MODE) {
+      const hint = notEmbeddedHint();
+      if (hint) {
+        setStatus('offline');
+        setStatusDetail(hint);
+      }
+      paratusLogin()
+        .then((p) => {
+          if (cancelled) return;
+          setParatus(p);
+          setUserId(p.userId);
+          setUserOptions([{ userId: p.userId, label: p.name }]);
+          const wanted = new URLSearchParams(location.search).get('scene');
+          const first = p.scenes.find((s) => s.sceneId === wanted) ?? p.scenes[0];
+          if (first) setSceneId(first.sceneId);
+          else {
+            setStatus('offline');
+            setStatusDetail('O mestre ainda não criou nenhuma cena 3D nesta mesa.');
+          }
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setStatus('offline');
+          setStatusDetail(err instanceof Error ? err.message : String(err));
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
     const load = () => {
       fetch('/api/dev/users')
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
@@ -87,7 +118,7 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
       if (disposed) return;
       setStatus('connecting');
       try {
-        token ??= await devLogin(userId);
+        token ??= PARATUS_MODE ? (await paratusLogin()).token : await devLogin(userId);
         tokenRef.current = token;
         setAssetToken(token);
       } catch (err) {
@@ -274,5 +305,24 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
     editor,
   };
   if (statusDetail) session.statusDetail = statusDetail;
+  if (paratus) {
+    session.scenes = paratus.scenes;
+    session.sceneId = sceneId;
+    session.selectScene = (id) => {
+      if (!paratus.scenes.some((s) => s.sceneId === id)) return;
+      setSceneId(id);
+      const url = new URL(location.href);
+      url.searchParams.set('scene', id);
+      history.replaceState(null, '', url);
+    };
+    if (paratus.role === 'gm')
+      session.createScene = async (name) => {
+        const mesaId = currentMesaId();
+        if (!mesaId) throw new Error('Sem mesa.');
+        const made = await createCampaignScene(tokenRef.current ?? paratus.token, mesaId, name);
+        setParatus((p) => (p ? { ...p, scenes: [...p.scenes, made] } : p));
+        setSceneId(made.sceneId);
+      };
+  }
   return session;
 }

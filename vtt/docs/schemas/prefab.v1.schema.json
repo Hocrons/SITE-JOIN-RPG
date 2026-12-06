@@ -560,6 +560,46 @@
                   "on"
                 ],
                 "additionalProperties": false
+              },
+              "terrain": {
+                "type": "object",
+                "properties": {
+                  "difficult": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "difficult"
+                ],
+                "additionalProperties": false
+              },
+              "creature": {
+                "type": "object",
+                "properties": {
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "minusculo",
+                      "pequeno",
+                      "medio",
+                      "grande",
+                      "enorme",
+                      "colossal"
+                    ]
+                  },
+                  "sense": {
+                    "type": "string",
+                    "enum": [
+                      "normal",
+                      "penumbra",
+                      "escuro"
+                    ]
+                  }
+                },
+                "required": [
+                  "size"
+                ],
+                "additionalProperties": false
               }
             },
             "additionalProperties": false

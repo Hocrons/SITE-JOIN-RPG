@@ -22,6 +22,9 @@ import { isValidThumbnail, MAX_THUMB_BYTES } from './thumbnail.js';
 import type { FastifyRequest } from 'fastify';
 import type { WorldRepository } from './repository.js';
 import { SceneRoom, type RoomConnection } from './room.js';
+import { isUuid, verifyParatusMember, type ParatusConfig } from './paratus-auth.js';
+import type { WorldState } from '@vtt/world-core';
+import fastifyStatic from '@fastify/static';
 
 export interface ServerOptions {
   repo: WorldRepository;
@@ -32,6 +35,24 @@ export interface ServerOptions {
   rateLimit?: { capacity: number; refillPerSecond: number };
   /** Directory for uploaded GLBs (content-addressed). Without it the asset routes answer 503. */
   assetsDir?: string;
+  /** Paratus site identity (Supabase). Without it `/api/auth/paratus` answers 503. */
+  paratus?: ParatusConfig;
+  /** Built client (apps/client/dist) served at `/`, so one host serves the API, the socket and the page. */
+  clientDir?: string;
+  /** Origins allowed to embed the client in an iframe (the Paratus site). */
+  frameAncestors?: string[];
+}
+
+/** New campaign scene: one ground floor, nothing in it; the GM builds it in the editor. */
+export function createEmptyWorld(id: string): WorldState {
+  return {
+    id,
+    revision: 1,
+    floors: [{ id: 'floor-0', name: 'Térreo', index: 0, elevation: 0, height: 3 }],
+    entities: {},
+    regions: {},
+    settings: { structureConfidential: true, lighting: 'indoor' },
+  };
 }
 
 export interface VttServer {
@@ -92,6 +113,54 @@ export function createVttServer(opts: ServerOptions): VttServer {
   };
 
   app.get('/api/health', async () => ({ ok: true }));
+
+  if (opts.frameAncestors?.length) {
+    const policy = `frame-ancestors 'self' ${opts.frameAncestors.join(' ')}`;
+    app.addHook('onSend', async (_req, reply) => {
+      reply.header('content-security-policy', policy);
+    });
+  }
+
+  // ---- Paratus campaigns (mesa = campaign). Membership always comes from Supabase at login.
+  const bearerUser = (req: FastifyRequest): string | undefined => {
+    const auth = req.headers.authorization ?? '';
+    return auth.startsWith('Bearer ') ? tokens.get(auth.slice(7)) : undefined;
+  };
+  const createCampaignScene = (campaignId: string, name: string) => {
+    const sceneId = `scene-${randomBytes(8).toString('hex')}`;
+    repo.createScene({ sceneId, state: createEmptyWorld(sceneId), members: repo.campaignMembers(campaignId), campaignId, name });
+    return { sceneId, name };
+  };
+  app.post<{ Body: { accessToken?: unknown; mesaId?: unknown } }>('/api/auth/paratus', async (req, reply) => {
+    if (!opts.paratus) return reply.code(503).send({ error: 'Integração com o site não configurada.' });
+    const member = await verifyParatusMember(opts.paratus, req.body?.accessToken, req.body?.mesaId);
+    if (!member) return reply.code(401).send({ error: 'Sessão do site inválida ou sem acesso a esta mesa.' });
+    const m = { userId: member.userId, name: member.name, role: member.role };
+    repo.joinCampaign(member.mesaId, m);
+    let scenes = repo.campaignScenes(member.mesaId);
+    for (const s of scenes) rooms.get(s.sceneId)?.upsertMember(m);
+    if (!scenes.length && member.role === 'gm') scenes = [createCampaignScene(member.mesaId, 'Cena 1')];
+    const token = randomBytes(24).toString('base64url');
+    tokens.set(token, member.userId);
+    return { token, userId: member.userId, name: member.name, role: member.role, personagemId: member.personagemId, scenes };
+  });
+  app.get<{ Params: { mesaId: string } }>('/api/campaigns/:mesaId/scenes', async (req, reply) => {
+    const userId = bearerUser(req);
+    if (!userId || !isUuid(req.params.mesaId) || !repo.campaignRole(req.params.mesaId, userId)) return reply.code(404).send({ error: 'Mesa não encontrada.' });
+    return { scenes: repo.campaignScenes(req.params.mesaId) };
+  });
+  app.post<{ Params: { mesaId: string }; Body: { name?: unknown } }>('/api/campaigns/:mesaId/scenes', async (req, reply) => {
+    const userId = bearerUser(req);
+    if (!userId || !isUuid(req.params.mesaId) || repo.campaignRole(req.params.mesaId, userId) !== 'gm') return reply.code(404).send({ error: 'Mesa não encontrada.' });
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
+    if (!name) return reply.code(400).send({ error: 'Dê um nome para a cena.' });
+    if (repo.campaignScenes(req.params.mesaId).length >= 100) return reply.code(409).send({ error: 'Limite de cenas atingido.' });
+    return createCampaignScene(req.params.mesaId, name);
+  });
+
+  if (opts.clientDir && existsSync(opts.clientDir)) {
+    void app.register(fastifyStatic, { root: opts.clientDir, index: ['index.html'], wildcard: false });
+  }
 
   /** GM of an existing scene, from the bearer token. Anything else → undefined (callers answer 404 uniformly). */
   const gmRoom = (req: FastifyRequest<{ Params: { sceneId: string } }>): { room: SceneRoom; userId: string } | undefined => {

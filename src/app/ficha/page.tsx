@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Brasao } from "@/components/Brasao";
@@ -9,6 +10,7 @@ import { CodiceJogador } from "@/components/codice/CodiceJogador";
 import { CadernoLore } from "@/components/caderno/CadernoLore";
 import { Quadro } from "@/components/quadro/Quadro";
 import { MesaJogador } from "@/components/tabuleiro/MesaJogador";
+import { URL_VTT } from "@/components/Mapa3D";
 import { LinhaDoTempo } from "@/components/linha/LinhaDoTempo";
 import { FichaCompleta } from "@/components/FichaCompleta";
 import { CartaoApp } from "@/components/CartaoApp";
@@ -146,6 +148,11 @@ export default function PaginaFicha() {
 
         {aba === "combate" && <OrdemTurnos mesaId={mesa.id} meuPersonagem={membro.personagem_id} />}
 
+        {aba === "mesa" && URL_VTT && (
+          <Link href="/mapa3d" className="botao-ouro mb-2 block py-2 text-center">
+            Abrir mapa 3D
+          </Link>
+        )}
         {aba === "mesa" && (
           <MesaJogador
             mesaId={mesa.id}
