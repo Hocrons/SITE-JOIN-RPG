@@ -388,12 +388,63 @@
 .cinema-tags li { border: 1px solid var(--c-perigo); color: var(--c-perigo); padding: 1px 8px; font-weight: 600; }
 
 /* ---------------------------------------------------------------- retrato */
+/* retrato vivo: balanço lento no invólucro, respiração na imagem, sombra no chão acompanhando */
+.cinema-retrato-vivo {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-origin: 50% 100%;
+  animation: cinema-balanco 9.5s ease-in-out infinite;
+}
+.cinema-retrato-reacao { height: 100%; display: flex; align-items: flex-end; justify-content: center; transform-origin: 50% 100%; }
 .cinema-retrato {
+  position: relative;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
   object-position: bottom;
-  animation: cinema-halo 6s ease-in-out infinite;
+  transform-origin: 50% 100%;
+  animation: cinema-respirar 5.5s ease-in-out infinite, cinema-halo 6s ease-in-out infinite;
+}
+.cinema-retrato-sombra {
+  position: absolute;
+  bottom: 0.5%;
+  left: 50%;
+  width: 46%;
+  height: 4%;
+  margin-left: -23%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
+  animation: cinema-sombra 5.5s ease-in-out infinite;
+}
+@keyframes cinema-respirar {
+  0%, 100% { transform: scale(1, 1); }
+  45% { transform: scale(1.005, 1.013); }
+}
+@keyframes cinema-balanco {
+  0%, 100% { transform: rotate(-0.4deg) skewX(0.35deg); }
+  50% { transform: rotate(0.4deg) skewX(-0.35deg); }
+}
+@keyframes cinema-sombra {
+  0%, 100% { transform: scaleX(1); opacity: 0.9; }
+  45% { transform: scaleX(1.04); opacity: 0.75; }
+}
+/* reações à vida: respondem ao que acabou de acontecer, uma vez */
+.cinema-reacao-dano { animation: cinema-recuo 450ms ease-out 1; }
+@keyframes cinema-recuo {
+  0% { transform: none; filter: none; }
+  20% { transform: translateX(-5px) rotate(-0.8deg); filter: drop-shadow(0 0 14px rgba(158, 43, 37, 0.85)) brightness(0.85); }
+  55% { transform: translateX(3px) rotate(0.4deg); }
+  100% { transform: none; filter: none; }
+}
+.cinema-reacao-cura { animation: cinema-alivio 650ms ease-out 1; }
+@keyframes cinema-alivio {
+  0% { filter: none; }
+  35% { filter: drop-shadow(0 0 22px rgba(240, 199, 94, 0.75)) brightness(1.12); }
+  100% { filter: none; }
 }
 @keyframes cinema-halo {
   0%, 100% { filter: drop-shadow(0 0 18px rgba(216, 180, 90, 0.15)); }
@@ -409,7 +460,11 @@
   display: grid;
   place-items: center;
   background: var(--c-destaque2);
-  animation: cinema-halo-caixa 6s ease-in-out infinite;
+  animation: cinema-halo-caixa 6s ease-in-out infinite, cinema-flutuar 7s ease-in-out infinite;
+}
+@keyframes cinema-flutuar {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -6px; }
 }
 .cinema-token img { width: 100%; height: 100%; object-fit: cover; }
 .cinema-token span { font: 700 72px var(--f-nome); color: var(--c-destaque); }

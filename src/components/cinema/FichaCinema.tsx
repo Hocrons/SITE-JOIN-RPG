@@ -472,17 +472,40 @@ function Fundo({ tema }: { tema: TemaFicha }) {
   );
 }
 
+/** Reação do retrato quando a vida muda: recua ao levar dano, brilha ao se curar. */
+function useReacaoVida(pv: number | null) {
+  const antes = useRef(pv);
+  const [reacao, setReacao] = useState<{ tipo: "dano" | "cura"; k: number } | null>(null);
+  useEffect(() => {
+    const a = antes.current;
+    antes.current = pv;
+    if (a == null || pv == null || a === pv) return;
+    setReacao({ tipo: pv < a ? "dano" : "cura", k: Date.now() });
+    const t = setTimeout(() => setReacao(null), 700);
+    return () => clearTimeout(t);
+  }, [pv]);
+  return reacao;
+}
+
 function Retrato({ p }: { p: Personagem }) {
   const retrato = useUrlArquivo(p.retrato_caminho);
   const foto = useUrlArquivo(p.retrato_caminho ? null : p.foto_caminho);
+  const reacao = useReacaoVida(p.pv_atual);
+  const classeReacao = reacao ? `cinema-reacao-${reacao.tipo}` : "";
   if (retrato)
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={retrato} alt={`Retrato de ${p.nome}`} className="cinema-retrato" />
+      // o balanço fica no invólucro e a respiração na imagem, com ritmos diferentes para não parecer mecânico
+      <div className="cinema-retrato-vivo">
+        <span className="cinema-retrato-sombra" aria-hidden />
+        <div className={`cinema-retrato-reacao ${classeReacao}`} key={reacao?.k}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={retrato} alt={`Retrato de ${p.nome}`} className="cinema-retrato" />
+        </div>
+      </div>
     );
   const iniciais = p.nome.split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
   return (
-    <div className="cinema-token">
+    <div className={`cinema-token ${classeReacao}`} key={reacao?.k}>
       {foto ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={foto} alt={`Foto de ${p.nome}`} />
