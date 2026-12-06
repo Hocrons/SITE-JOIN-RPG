@@ -1,0 +1,10 @@
+{
+  "format": "asset.v1",
+  "id": "porta-de-madeira",
+  "name": "Porta de madeira",
+  "category": "architecture",
+  "file": "model.glb",
+  "dimensions": [1.0, 2.1, 0.12],
+  "license": { "id": "CC0-1.0", "author": "Ordem VTT", "generator": "apps/server/scripts/build-reference-assets.ts" },
+  "parts": [{ "node": "Door", "name": "Folha da porta", "openable": { "motion": "hinge", "axis": [0, 1, 0], "openAmount": -1.6 }, "lockable": { "locked": false } }]
+}

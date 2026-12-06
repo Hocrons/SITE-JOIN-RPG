@@ -1,0 +1,10 @@
+{
+  "format": "asset.v1",
+  "id": "mesa-de-jantar",
+  "name": "Mesa de jantar",
+  "category": "furniture",
+  "file": "model.glb",
+  "dimensions": [1.4, 0.76, 0.8],
+  "license": { "id": "CC0-1.0", "author": "Ordem VTT", "generator": "apps/server/scripts/build-reference-assets.ts" },
+  "root": { "container": { "slots": ["top"] } }
+}

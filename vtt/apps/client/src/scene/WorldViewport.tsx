@@ -1,0 +1,184 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { CameraControls } from '@react-three/drei';
+import type { ProjectedEntity, ProjectedWorld, Vec3 } from '@vtt/world-core';
+import { ENVIRONMENTS, pickShadowLights } from './lighting';
+import { applyRoomMask, updateRoomMaskUniforms } from './room-mask';
+import { captureObject, viewportCapture } from './capture';
+import { EntityNode, type SceneContext } from './EntityNode';
+import { EditGizmo, GIZMO_SIZE, type GizmoSpec } from './EditGizmo';
+import { DevProbe } from './DevProbe';
+import type { CameraPreset, ViewSettings } from './view-settings';
+
+export interface FrameStats {
+  fps: number;
+  frameMs: number;
+}
+
+export interface WorldViewportProps {
+  world: ProjectedWorld;
+  view: ViewSettings;
+  selectedId: string | null;
+  extraSelected?: ReadonlySet<string>;
+  onSelect: (id: string | null, additive?: boolean) => void;
+  onFloorClick: (entity: ProjectedEntity, point: Vec3) => void;
+  onStats?: (stats: FrameStats) => void;
+  focus?: FocusRequest | null;
+  /** Editor transform gizmo for the selected root entity (GM editor only). */
+  gizmo?: GizmoSpec | null;
+  onStructureClick?: SceneContext['onStructureClick'];
+  /** Editor build mode: transparent click plane at the active floor (floor-local point) and pending-point markers. */
+  buildPlane?: { onClick: (point: Vec3) => void } | null;
+  markers?: Vec3[];
+}
+
+const PRESETS: Record<CameraPreset, { pos: Vec3 }> = {
+  top: { pos: [0, 19, 0.01] },
+  iso: { pos: [11, 12, 11] },
+  perspective: { pos: [6, 4.5, 11] },
+};
+
+export interface FocusRequest {
+  target: Vec3;
+  nonce: number;
+}
+
+function CameraRig({ view, elevation, focus }: { view: ViewSettings; elevation: number; focus: FocusRequest | null }) {
+  const ref = useRef<CameraControls>(null);
+  useEffect(() => {
+    const [x, y, z] = PRESETS[view.preset].pos;
+    void ref.current?.setLookAt(x, y + elevation, z, 0, elevation, 0, !view.reducedMotion);
+  }, [view.preset, elevation, view.reducedMotion]);
+  useEffect(() => {
+    if (!focus || !ref.current) return;
+    const [tx, ty, tz] = focus.target;
+    // Keep the current viewing direction, move closer to the target.
+    void ref.current.setLookAt(tx + 1.6, ty + 2.2, tz + 2.6, tx, ty + 0.5, tz, !view.reducedMotion);
+  }, [focus, view.reducedMotion]);
+  return <CameraControls ref={ref} makeDefault minDistance={3} maxDistance={40} maxPolarAngle={Math.PI / 2 - 0.05} />;
+}
+
+function StatsProbe({ onStats }: { onStats: (s: FrameStats) => void }) {
+  const acc = useRef({ frames: 0, time: 0 });
+  useFrame((_, delta) => {
+    acc.current.frames += 1;
+    acc.current.time += delta;
+    if (acc.current.time >= 0.5) {
+      const { frames, time } = acc.current;
+      onStats({ fps: Math.round(frames / time), frameMs: Math.round((time / frames) * 1000 * 10) / 10 });
+      acc.current = { frames: 0, time: 0 };
+    }
+  });
+  return null;
+}
+
+/**
+ * Embeddable 3D viewport (R11): depends only on projected state, local view settings and callbacks.
+ * Candidate for extraction into `packages/viewport` (VTT-058).
+ */
+/** Lets the editor capture a thumbnail of an entity from the live view (M4). */
+function CaptureBridge() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    viewportCapture.current = (entityId) => {
+      const obj = scene.getObjectByName(entityId);
+      return obj ? captureObject(gl, scene, camera, obj) : Promise.resolve(null);
+    };
+    return () => {
+      viewportCapture.current = null;
+    };
+  }, [gl, scene, camera]);
+  return null;
+}
+
+/** Refreshes the per-room light mask uniforms before each render (VTT-037b). */
+function RoomMaskUpdater() {
+  useFrame(() => updateRoomMaskUniforms());
+  return null;
+}
+
+export function WorldViewport({ world, view, selectedId, extraSelected, onSelect, onFloorClick, onStats, focus = null, gizmo = null, onStructureClick, buildPlane = null, markers = [] }: WorldViewportProps) {
+  const childrenOf = useMemo(() => {
+    const map = new Map<string, ProjectedEntity[]>();
+    for (const e of Object.values(world.entities)) {
+      if (e.parentId === null) continue;
+      const list = map.get(e.parentId) ?? [];
+      list.push(e);
+      map.set(e.parentId, list);
+    }
+    return map;
+  }, [world]);
+
+  const floors = [...world.floors].sort((a, b) => a.index - b.index);
+  const topIndex = floors[floors.length - 1]?.index ?? 0;
+  const activeFloor = floors.find((f) => f.index === view.floorIndex) ?? floors[0];
+
+  const shadowLights = useMemo(() => pickShadowLights(world, view.floorIndex), [world, view.floorIndex]);
+  const ctx: SceneContext = { world, childrenOf, selectedId, extraSelected, shadowLights, view, onSelect, onFloorClick, onStructureClick };
+  const env = ENVIRONMENTS[world.settings.lighting ?? 'outdoor'];
+  const elevation = activeFloor?.elevation ?? 0;
+
+  return (
+    <Canvas shadows dpr={[1, 2]} camera={{ position: [11, 12, 11], fov: 45 }} onPointerMissed={() => onSelect(null)}>
+      <RoomMaskUpdater />
+      <CaptureBridge />
+      <color attach="background" args={[env.background]} />
+      <fog attach="fog" args={[env.background, 22, 55]} />
+      <ambientLight intensity={env.ambient} />
+      <hemisphereLight args={[env.sky, '#21180f', env.hemisphere]} />
+      <directionalLight
+        position={[8, 16, 6]}
+        color={env.sunColor}
+        intensity={env.sun}
+        castShadow={env.sun > 0}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-12}
+        shadow-camera-right={12}
+        shadow-camera-top={12}
+        shadow-camera-bottom={-12}
+      />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow>
+        <planeGeometry args={[80, 80]} />
+        <meshStandardMaterial onBeforeCompile={applyRoomMask} color="#161a14" roughness={1} />
+      </mesh>
+
+      {floors.map((floor) => {
+        const visible = floor.index <= view.floorIndex;
+        const roots = Object.values(world.entities).filter(
+          (e) => e.parentId === null && e.floorId === floor.id && (e.structure?.role !== 'roof' || (view.showRoof && view.floorIndex === topIndex)),
+        );
+        return (
+          <group key={floor.id} position={[0, floor.elevation, 0]} visible={visible}>
+            {visible && roots.map((e) => <EntityNode key={e.id} entity={e} ctx={ctx} />)}
+          </group>
+        );
+      })}
+
+      {buildPlane && (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, elevation + 0.002, 0]}
+          onClick={(e) => {
+            if (e.delta > 5) return;
+            e.stopPropagation();
+            buildPlane.onClick([e.point.x, 0, e.point.z]);
+          }}
+        >
+          <planeGeometry args={[80, 80]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+      {buildPlane && <gridHelper args={[40, 160, '#5a4a30', '#2a2620']} position={[0, elevation + 0.003, 0]} />}
+      {markers.map((m, i) => (
+        <mesh key={i} position={[m[0], elevation + 0.05, m[2]]}>
+          <sphereGeometry args={[0.08, 12, 8]} />
+          <meshBasicMaterial color="#ffd27a" />
+        </mesh>
+      ))}
+      {import.meta.env.DEV && <DevProbe gizmoSize={GIZMO_SIZE} />}
+      {gizmo && <EditGizmo key={gizmo.entityId} spec={gizmo} />}
+      <CameraRig view={view} elevation={activeFloor?.elevation ?? 0} focus={focus} />
+      {onStats && <StatsProbe onStats={onStats} />}
+    </Canvas>
+  );
+}
