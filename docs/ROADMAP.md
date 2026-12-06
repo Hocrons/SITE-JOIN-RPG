@@ -8,7 +8,7 @@ demonstrable output. Task details: `docs/BACKLOG.md`.
 | M0 | Bootstrap | Docs, ADRs, monorepo scaffold, test tooling | — | 1 session | `pnpm test`/`typecheck` run; status docs exist |
 | M1 | Risk spike | Two-floor house, Sims camera, cutaways, articulated cabinet + drawer with separate item, local projection per viewer | M0 | 1–3 sessions | VTT-012 checklist PASS; ADR-0001 confirmed or superseded |
 | M2 | Multiplayer slice (core DONE 2026-12-06) | Server-authoritative WS, 1 GM + 2 players, independent cameras, open container, reveal region, filtered snapshots/deltas, persistence, reconnect | M1 | 3–6 sessions | Scenarios 1, 2, 6 (single scene) automated |
-| M3 | Core authoring | Scene editor: place/move/rotate, grid snap, floors/rooms, walls/doors, prefabs, undo/redo, save/load, manifest export/import | M2 | 5–10 sessions | Scenario 5 |
+| M3 | Core authoring (in progress: slice 1 done 2026-12-06) | Scene editor: place/move/rotate, grid snap, floors/rooms, walls/doors, prefabs, undo/redo, save/load, manifest export/import | M2 | 5–10 sessions | Scenario 5 |
 | M4 | Asset pipeline | `asset.v1` manifest, validation CLI, import wizard, GLB loading, articulated node config, reference assets, AI prompt guide | M3 | 4–8 sessions | Scenario 4 |
 | M5 | Private playable MVP | Auth/campaigns/invites/lobby, GM tools (fog brush, NPCs, lighting), player HUD, inventory/clues/documents, TabletopPort mock + contract tests, deploy docs | M2–M4 | 6–12 sessions | Scenarios 1–6, 8 (mock) |
 | M6 | Hardening | Benchmarks, threat model review, upload limits, recovery, accessibility, playtest fixes | M5 | 3–6 sessions | Measured perf report; security checklist PASS |

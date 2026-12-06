@@ -95,6 +95,41 @@ export class SceneRoom {
     return { v: 1, type: 'ack', requestId, revision: this.state.revision };
   }
 
+  /** Current full state, for GM-only authoring endpoints. Callers must check GM membership first. */
+  get fullState(): WorldState {
+    return this.state;
+  }
+
+  /**
+   * Replaces the whole scene (editor publish, docs/specs/EDITOR.md). Optimistic concurrency on `baseRevision`
+   * unless `force`. Every viewer then receives a fresh projected snapshot.
+   */
+  publishState(
+    userId: string,
+    next: WorldState,
+    baseRevision: number,
+    force: boolean,
+  ): { ok: true; revision: number } | { ok: false; code: 'CONFLICT' | 'INTERNAL'; message: string } {
+    if (!force && baseRevision !== this.state.revision) {
+      this.audit(userId, 'publishScene', false, 'CONFLICT');
+      return { ok: false, code: 'CONFLICT', message: 'A cena mudou desde que o rascunho foi carregado.' };
+    }
+    const state: WorldState = { ...next, id: this.state.id, revision: this.state.revision + 1 };
+    try {
+      this.repo.saveState(this.sceneId, state);
+    } catch {
+      this.audit(userId, 'publishScene', false, 'INTERNAL');
+      return { ok: false, code: 'INTERNAL', message: 'Falha ao salvar a cena. Nada foi alterado.' };
+    }
+    this.state = state;
+    this.audit(userId, 'publishScene', true);
+    for (const [conn, p] of this.participants) {
+      p.lastProjection = projectWorld(this.state, p.viewer);
+      conn.send({ v: 1, type: 'snapshot', world: p.lastProjection });
+    }
+    return { ok: true, revision: state.revision };
+  }
+
   private audit(userId: string, commandType: string, ok: boolean, code?: string): void {
     try {
       this.repo.appendAudit({ sceneId: this.sceneId, userId, commandType, ok, revision: this.state.revision, ...(code ? { code } : {}) });

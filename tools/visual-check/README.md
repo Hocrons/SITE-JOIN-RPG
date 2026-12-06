@@ -21,5 +21,10 @@ Require `pnpm dev` running (server + client). `VTT_DB` should point to a throwaw
 - `mp-reconnect.mjs <dbdir>` — kills the server process, restarts it with `<dbdir>/e2e.sqlite`, checks Offline → Online and preserved revision.
 - `mp-late-server.mjs <dbdir>` — opens the page with the server down, then starts it; checks the client recovers.
 
+- `editor-flow.mjs <outdir>` — GM enters the editor, edits X in the inspector, Ctrl+Z / Ctrl+Shift+Z, Ctrl+D duplicate,
+  publishes; checks player B receives the new snapshot. Prints PASS/FAIL lines.
+
+To stop `pnpm dev` started by an agent as a background task, use the task-stop tool, not a `ps`/kill filter.
+
 Caution: the reconnect scripts find the server via `ps` (args containing `tsx` and `src/main.ts`). Run them from a
 separate command, never from a shell whose own command line contains those words, or it will kill that shell.

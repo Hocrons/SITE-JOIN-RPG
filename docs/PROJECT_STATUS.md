@@ -1,7 +1,7 @@
 # Project status
 
-Updated: 2026-12-06 (-03), end of session 1 (second increment)
-Current milestone: M2 — Multiplayer slice (core done); M1 spike gate VTT-012 still awaiting owner's manual run
+Updated: 2026-12-06 (-03), session 2
+Current milestone: M3 — Core authoring (slice 1 done); M2 core done; M1 spike gate VTT-012 still awaiting owner's manual run
 Repository state: local Git `main`, no remote. Last commit: see `git log -1` ("Add networked client session…"). Working tree clean after commit.
 
 ## Current product state
@@ -14,29 +14,35 @@ Works today:
 - `apps/client`: networked by default (`?user=<id>` per tab), auto-reconnect + re-login, status/presence in header;
   `?local=1` offline demo. 3D spike features from M1 (camera, cutaway, floors, articulated cabinet, focus).
 
+- Scene editor v1 (GM): "Editar cena" loads a draft (`scene.v1`), inspector (name/position/rotation Y/hidden),
+  floor-click placement, duplicate/delete, undo/redo (zustand + zundo), export/import JSON, publish (GM-only HTTP,
+  409 on conflict with confirm-to-force). Players receive projected snapshots after publish.
+
 Missing / prototype only:
 - Auth is a dev stub (pick a user, no password) — never expose publicly. No campaigns/invites/lobby (VTT-050).
+- Editor has no gizmos/grid snap, structure builder, prefabs, hierarchy tree or floor/region editing yet (VTT-031..036).
 - No optimistic preview (VTT-026b deferred). Event log shows only your own command results.
 - Movement has no bounds/collision/floor change (VTT-028). No editor, asset import, fog brush yet.
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
-- Task: M2 wrap-up. VTT-020..027 DONE. Open in M2: VTT-028 (movement rules), VTT-029 (E2E suite), VTT-02A (server hardening).
-- Relevant files: apps/server/src/*, apps/client/src/session/*, packages/protocol/src/index.ts, packages/world-core/src/delta.ts
+- Task: M3. VTT-030 v1 + VTT-034 v1 DONE. Next: VTT-031 (gizmos + grid snap, drei TransformControls).
+- Relevant files: packages/world-core/src/{editing,manifest}.ts, packages/protocol/src/scene-manifest.ts,
+  apps/server/src/{server,room}.ts (manifest routes, publishState), apps/client/src/editor/*, docs/specs/EDITOR.md
 
 ## Recent verified changes
-- See docs/CHANGELOG.md "M2 — 2026-12-06".
+- See docs/CHANGELOG.md "M3 slice 1 — 2026-12-06".
 
-## Validation (2026-12-06)
-- PASS: `pnpm test` → world-core 18, protocol 2, client 4, server 8 (server suite repeated 3× without flakes).
-- PASS: `pnpm typecheck` (all 4 packages); `pnpm build` (client; bundle size warning, RISKS R-11).
-- PASS (headless Firefox via `tools/visual-check/mp-*.mjs`): GM reveal reaches player B tab live (43→45 entities);
-  player's GM command rejected; server killed+restarted → client Offline→Online, revision preserved, re-login;
-  page opened with server down recovers once server starts (bug found and fixed this session).
-- NOT RUN: manual checklist VTT-012 on owner hardware; Chromium; real-network latency; load with 6 players.
+## Validation (2026-12-06, session 2)
+- PASS: `pnpm test` → world-core 23, protocol 4, client 6, server 10. `pnpm typecheck`, `pnpm build` (bundle 1.33 MB, R-11).
+- PASS: `tools/visual-check/editor-flow.mjs` 8/8 (Firefox headless): edit X, Ctrl+Z/Ctrl+Shift+Z, Ctrl+D, publish,
+  player B gets new snapshot without secrets (secrecy of publish also asserted in server tests).
+- NOT RUN: manual checklist VTT-012; manual editor use with real mouse; Chromium.
 - BLOCKED: none.
 
 ## Important decisions and constraints
+- ADR-0008 Accepted: keep our own app (no Foundry/other VTT base). ADR-0007 reuse-first.
+- Editor = local draft + GM-only HTTP publish; editor ops never go through the realtime socket (EDITOR.md).
 - ADR-0002 projection is the only path for world data to clients (snapshots and deltas).
 - ADR-0006 Accepted: Fastify + ws, SQLite via node:sqlite behind `WorldRepository`, dev auth only with `VTT_DEV_AUTH=1`.
 - Role always from server-side membership; hidden/missing targets → identical `NOT_FOUND`.
@@ -47,10 +53,9 @@ Missing / prototype only:
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. Recommended next: start M3 core authoring with VTT-030 (editor command stack, undo/redo) + VTT-034 (scene manifest
-   `scene.v1` schema/export/import). Write docs/specs/EDITOR.md first (currently a placeholder).
-   Alternative quick wins before M3: VTT-028 (movement bounds/floor change) and VTT-02A (Origin allow-list, token expiry).
-3. Checks: `pnpm test && pnpm typecheck && pnpm build`; multi-tab check via `pnpm dev` + tools/visual-check.
+2. Next: VTT-031 — drei `TransformControls` in editor mode (translate/rotate), grid snap (0.25 m / 15°), commit one
+   edit op per drag end (one undo step). Then VTT-032 (structure builder) and VTT-036 (react-arborist hierarchy).
+3. Checks: `pnpm test && pnpm typecheck && pnpm build`; `pnpm dev` + `tools/visual-check/editor-flow.mjs`.
 
 ## Deferred work
 docs/BACKLOG.md: VTT-025b, VTT-026b, M7 section (VTT-080..092), Rejected (VTT-R01..R03).

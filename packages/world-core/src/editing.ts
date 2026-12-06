@@ -1,0 +1,94 @@
+import type { Entity, EntityId, WorldState } from './model.js';
+import { validateWorld, type ValidationIssue } from './validate.js';
+
+/** Authoring operations applied to a GM draft (docs/specs/EDITOR.md). Never sent over the realtime socket. */
+export type EntityPatch = Partial<
+  Pick<Entity, 'name' | 'kind' | 'floorId' | 'transform' | 'visual' | 'structure' | 'components' | 'gm' | 'regionId'>
+>;
+
+export type EditOp =
+  | { type: 'addEntity'; entity: Entity }
+  | { type: 'updateEntity'; id: EntityId; patch: EntityPatch }
+  | { type: 'removeEntity'; id: EntityId }
+  | { type: 'duplicateEntity'; id: EntityId; newId: EntityId }
+  | { type: 'replaceWorld'; state: WorldState };
+
+export type EditResult =
+  | { ok: true; state: WorldState }
+  | { ok: false; message: string; issues?: ValidationIssue[] };
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+function descendants(state: WorldState, rootId: EntityId): EntityId[] {
+  const out = [rootId];
+  for (let i = 0; i < out.length; i++) {
+    for (const e of Object.values(state.entities)) if (e.parentId === out[i]) out.push(e.id);
+  }
+  return out;
+}
+
+function apply(state: WorldState, op: EditOp): WorldState | string {
+  switch (op.type) {
+    case 'replaceWorld':
+      return clone(op.state);
+    case 'addEntity': {
+      if (state.entities[op.entity.id]) return `Já existe uma entidade com id ${op.entity.id}.`;
+      return { ...state, entities: { ...state.entities, [op.entity.id]: clone(op.entity) } };
+    }
+    case 'updateEntity': {
+      const e = state.entities[op.id];
+      if (!e) return 'Entidade não encontrada.';
+      const next: Entity = { ...e, ...clone(op.patch) };
+      if (op.patch.regionId === undefined && 'regionId' in op.patch) delete next.regionId;
+      return { ...state, entities: { ...state.entities, [op.id]: next } };
+    }
+    case 'removeEntity': {
+      if (!state.entities[op.id]) return 'Entidade não encontrada.';
+      const gone = new Set(descendants(state, op.id));
+      const entities: WorldState['entities'] = {};
+      for (const e of Object.values(state.entities)) {
+        if (gone.has(e.id)) continue;
+        let next = e;
+        const cover = e.components.container?.coveredBy;
+        if (cover?.some((c) => gone.has(c))) {
+          next = clone(next);
+          next.components.container!.coveredBy = cover.filter((c) => !gone.has(c));
+        }
+        const key = e.components.lockable?.keyItemId;
+        if (key && gone.has(key)) {
+          next = next === e ? clone(next) : next;
+          delete next.components.lockable!.keyItemId;
+        }
+        entities[e.id] = next;
+      }
+      return { ...state, entities };
+    }
+    case 'duplicateEntity': {
+      const src = state.entities[op.id];
+      if (!src) return 'Entidade não encontrada.';
+      const ids = descendants(state, op.id);
+      const map = new Map(ids.map((id) => [id, id === op.id ? op.newId : `${op.newId}--${id}`]));
+      const entities = { ...state.entities };
+      for (const id of ids) {
+        const copy = clone(state.entities[id]!);
+        copy.id = map.get(id)!;
+        if (id !== op.id) copy.parentId = map.get(copy.parentId!)!;
+        else if (copy.parentId === null) copy.transform.position[0] += 0.5;
+        const cover = copy.components.container?.coveredBy;
+        if (cover) copy.components.container!.coveredBy = cover.map((c) => map.get(c) ?? c);
+        if (entities[copy.id]) return `Já existe uma entidade com id ${copy.id}.`;
+        entities[copy.id] = copy;
+      }
+      return { ...state, entities };
+    }
+  }
+}
+
+/** Applies an edit immutably; rejects it (state unchanged) if the result fails integrity validation. */
+export function applyEdit(state: WorldState, op: EditOp): EditResult {
+  const next = apply(state, op);
+  if (typeof next === 'string') return { ok: false, message: next };
+  const issues = validateWorld(next);
+  if (issues.length > 0) return { ok: false, message: `Edição inválida: ${issues[0]!.message}`, issues };
+  return { ok: true, state: next };
+}

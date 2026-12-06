@@ -1,0 +1,9 @@
+# 2026-12-06 — M3 slice 1: editor draft, undo/redo, scene.v1
+
+- Owner chose to keep our own app (ADR-0008 Accepted). EDITOR.md v1 written: GM edits a local draft, publishes over
+  HTTP (GM-only), server re-validates and sends per-viewer snapshots.
+- Done: VTT-030 v1, VTT-034 v1 (see CHANGELOG). New deps: zustand, zundo, tinykeys (MIT).
+- Verified: unit/integration tests (43 PASS), typecheck, build, `tools/visual-check/editor-flow.mjs` 8/8 PASS.
+  Screenshot: assets/2026-12-06-editor-gm.png.
+- Not run: manual editor use with real mouse on owner hardware.
+- Next: VTT-031 gizmos (drei TransformControls) + grid snap, then VTT-032 structure builder.

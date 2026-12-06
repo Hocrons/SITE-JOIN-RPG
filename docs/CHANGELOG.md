@@ -21,3 +21,15 @@ Verified changes only, grouped by milestone/date.
 - VTT-027: WS integration suite (scenarios 1, 2, 3, 6, reconnect, restart persistence, authz, idempotency, rate limit). 8 PASS.
 - VTT-026: client network session (snapshot/deltas, auto-reconnect with re-login, presence, status), `?user=`/`?local=1`,
   Vite proxy, `pnpm dev` runs server + client. Fixed: client never retried when the server was down at page load.
+
+## M3 slice 1 — 2026-12-06
+
+- ADR-0008 accepted: keep our own app (existing VTTs evaluated). docs/specs/EDITOR.md v1 written (draft → publish).
+- VTT-034: `worldToManifest`/`manifestToWorld` (world-core) + strict `parseSceneManifest` (protocol, ≤5,000 entities,
+  duplicate-id and integrity checks). Server GM-only `GET/PUT /api/scenes/:id/manifest` (2 MB limit, uniform 404,
+  409 on stale `baseRevision` unless `force`, fresh projected snapshots to all viewers, audit `publishScene`).
+- VTT-030: world-core `applyEdit` (add/update/remove with reference cleanup/duplicate subtree/replaceWorld, rejects
+  integrity breaks); client draft store with zustand + zundo (100 steps); editor UI (toolbar, inspector, floor-click
+  placement, export/import JSON with secrecy warning). Shortcuts migrated to tinykeys.
+- Fixed during verification: zustand v5 selector returning a new object caused an infinite render loop.
+- Tests: world-core 23, protocol 4, client 6, server 10 PASS; typecheck/build PASS; editor-flow 8/8 PASS (Firefox).

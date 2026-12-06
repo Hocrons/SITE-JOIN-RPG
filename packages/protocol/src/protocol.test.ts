@@ -23,3 +23,27 @@ describe('parseClientMessage', () => {
     expect(ok({ v: 1, type: 'command', requestId: 'r', command: { type: 'open', entityId: 'a', extra: true } })).toBe(false);
   });
 });
+
+import { createSampleHouse, worldToManifest } from '@vtt/world-core';
+import { parseSceneManifest } from './index.js';
+
+describe('parseSceneManifest', () => {
+  it('accepts the sample house and round-trips', () => {
+    const s = createSampleHouse();
+    const r = parseSceneManifest(JSON.parse(JSON.stringify(worldToManifest(s))), s.revision);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.state).toEqual(s);
+  });
+
+  it('rejects bad shape, duplicates and integrity errors', () => {
+    const m = worldToManifest(createSampleHouse());
+    expect(parseSceneManifest({ ...m, format: 'scene.v2' }).ok).toBe(false);
+    expect(parseSceneManifest({ ...m, extra: 1 }).ok).toBe(false);
+    expect(parseSceneManifest({ ...m, entities: [...m.entities, m.entities[0]] }).ok).toBe(false);
+    const orphan = { ...m, entities: m.entities.map((e) => (e.id === 'item-letter' ? { ...e, parentId: 'ghost' } : e)) };
+    const r = parseSceneManifest(orphan);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.issues[0]?.path).toBe('item-letter');
+    expect(parseSceneManifest('not an object').ok).toBe(false);
+  });
+});

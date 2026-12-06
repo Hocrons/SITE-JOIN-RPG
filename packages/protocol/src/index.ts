@@ -77,3 +77,4 @@ export function parseClientMessage(raw: string): ParseResult {
 
 export const WS_PATH = '/ws';
 export const MAX_MESSAGE_BYTES = 64 * 1024;
+export * from './scene-manifest.js';

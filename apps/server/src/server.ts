@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MAX_MESSAGE_BYTES, parseClientMessage, WS_PATH, type ServerMessage } from '@vtt/protocol';
-import { createSampleHouse, SAMPLE_USERS } from '@vtt/world-core';
+import { MAX_MESSAGE_BYTES, MAX_SCENE_BYTES, parseClientMessage, parseSceneManifest, WS_PATH, type ServerMessage } from '@vtt/protocol';
+import { createSampleHouse, SAMPLE_USERS, worldToManifest } from '@vtt/world-core';
+import type { FastifyRequest } from 'fastify';
 import type { WorldRepository } from './repository.js';
 import { SceneRoom, type RoomConnection } from './room.js';
 
@@ -73,6 +74,40 @@ export function createVttServer(opts: ServerOptions): VttServer {
   };
 
   app.get('/api/health', async () => ({ ok: true }));
+
+  /** GM of an existing scene, from the bearer token. Anything else → undefined (callers answer 404 uniformly). */
+  const gmRoom = (req: FastifyRequest<{ Params: { sceneId: string } }>): { room: SceneRoom; userId: string } | undefined => {
+    const auth = req.headers.authorization ?? '';
+    const userId = auth.startsWith('Bearer ') ? tokens.get(auth.slice(7)) : undefined;
+    const room = userId ? getRoom(req.params.sceneId) : undefined;
+    return userId && room && room.memberOf(userId)?.role === 'gm' ? { room, userId } : undefined;
+  };
+  const notFound = { error: 'Cena não encontrada.' };
+
+  // Editor authoring (docs/specs/EDITOR.md). Full state incl. GM data: GM only.
+  app.get<{ Params: { sceneId: string } }>('/api/scenes/:sceneId/manifest', async (req, reply) => {
+    const ctx = gmRoom(req);
+    if (!ctx) return reply.code(404).send(notFound);
+    return { revision: ctx.room.revision, manifest: worldToManifest(ctx.room.fullState) };
+  });
+
+  app.put<{ Params: { sceneId: string }; Body: { manifest?: unknown; baseRevision?: unknown; force?: unknown } }>(
+    '/api/scenes/:sceneId/manifest',
+    { bodyLimit: MAX_SCENE_BYTES },
+    async (req, reply) => {
+      const ctx = gmRoom(req);
+      if (!ctx) return reply.code(404).send(notFound);
+      const { manifest, baseRevision, force } = req.body ?? {};
+      if (typeof baseRevision !== 'number' || (force !== undefined && typeof force !== 'boolean')) {
+        return reply.code(400).send({ error: 'Requisição inválida.' });
+      }
+      const parsed = parseSceneManifest(manifest);
+      if (!parsed.ok) return reply.code(422).send({ error: 'Manifesto inválido.', issues: parsed.issues });
+      const result = ctx.room.publishState(ctx.userId, parsed.state, baseRevision, force === true);
+      if (!result.ok) return reply.code(result.code === 'CONFLICT' ? 409 : 500).send({ error: result.message, revision: ctx.room.revision });
+      return { revision: result.revision };
+    },
+  );
 
   if (opts.devAuth) {
     app.get('/api/dev/users', async () => ({ users: repo.listUsers(), sceneId: SAMPLE_SCENE_ID }));

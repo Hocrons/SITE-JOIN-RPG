@@ -1,4 +1,4 @@
-import type { ProjectedWorld, Viewer, WorldCommand } from '@vtt/world-core';
+import type { ProjectedWorld, SceneManifestV1, Viewer, WorldCommand } from '@vtt/world-core';
 
 export interface LogEntry {
   id: number;
@@ -12,6 +12,16 @@ export interface UserOption {
 }
 
 export type SessionStatus = 'connecting' | 'online' | 'offline';
+
+export type PublishResult =
+  | { ok: true; revision: number }
+  | { ok: false; conflict: boolean; message: string; issues?: Array<{ path: string; message: string }> };
+
+/** GM-only scene authoring backend (docs/specs/EDITOR.md). */
+export interface EditorBackend {
+  load(): Promise<{ manifest: SceneManifestV1; revision: number }>;
+  publish(manifest: SceneManifestV1, baseRevision: number, force: boolean): Promise<PublishResult>;
+}
 
 /** What the UI needs from a session, whether simulated locally (spike) or over the network (M2). */
 export interface Session {
@@ -28,6 +38,7 @@ export interface Session {
   /** Bytes of world data received by this viewer (network) or current projection size (local). */
   payloadBytes: number;
   reset?: () => void;
+  editor: EditorBackend;
 }
 
 let logSeq = 0;

@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ProjectedEntity, Vec3 } from '@vtt/world-core';
 import type { ProjectedWorld, Viewer } from '@vtt/world-core';
-import { SAMPLE_USERS } from '@vtt/world-core';
+import { projectWorld, SAMPLE_USERS } from '@vtt/world-core';
+import { parseSceneManifest } from '@vtt/protocol';
+import { tinykeys } from 'tinykeys';
+import { editorStore, redo, undo, useEditor } from './editor/editor-store';
+import { duplicateEntity, EditorToolbar, EntityInspector, removeEntity } from './editor/EditorPanel';
+import { nextLogId, type LogEntry } from './session/types';
 import { useLocalSession } from './session/local-session';
 import { useNetworkSession } from './session/network-session';
 import type { Session } from './session/types';
@@ -32,9 +37,31 @@ export function App() {
   return <TableView key={session.viewer.userId} session={session} world={session.projected} viewer={session.viewer} />;
 }
 
-function TableView({ session, world, viewer }: { session: Session; world: ProjectedWorld; viewer: Viewer }) {
+function TableView({ session, world: liveWorld, viewer }: { session: Session; world: ProjectedWorld; viewer: Viewer }) {
   const { dispatch } = session;
   const isGm = viewer.role === 'gm';
+
+  // Scene editor (GM only, docs/specs/EDITOR.md): the viewport shows the draft instead of the live projection.
+  const [editing, setEditing] = useState(false);
+  const draft = useEditor((s) => s.draft);
+  const world = useMemo(() => (editing && draft ? projectWorld(draft, viewer) : liveWorld), [editing, draft, viewer, liveWorld]);
+  const [uiLog, setUiLog] = useState<LogEntry[]>([]);
+  const addUiLog = useCallback((ok: boolean, text: string) => setUiLog((prev) => [{ id: nextLogId(), ok, text }, ...prev].slice(0, 8)), []);
+  const log = useMemo(() => [...uiLog, ...session.log].sort((a, b) => b.id - a.id).slice(0, 8), [uiLog, session.log]);
+
+  const enterEditor = async () => {
+    setEditing(true);
+    try {
+      const { manifest, revision } = await session.editor.load();
+      const parsed = parseSceneManifest(manifest, revision);
+      if (!parsed.ok) throw new Error(parsed.issues[0]?.message ?? 'Manifesto inválido.');
+      editorStore.getState().begin(parsed.state, revision);
+    } catch (err) {
+      setEditing(false);
+      addUiLog(false, err instanceof Error ? err.message : String(err));
+    }
+  };
+  useEffect(() => () => editorStore.getState().end(), []);
 
   const [view, setView] = useState<ViewSettings>(() => ({
     floorIndex: 0,
@@ -60,7 +87,7 @@ function TableView({ session, world, viewer }: { session: Session; world: Projec
   // Dev-only automation hook for visual/E2E checks (stripped from production builds).
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as Record<string, unknown>).__vttDebug = { select: setSelected, dispatch, setView: patchView, focus: focusOn };
+    (window as unknown as Record<string, unknown>).__vttDebug = { select: setSelected, dispatch, setView: patchView, focus: focusOn, editor: editorStore, enterEditor };
   });
 
   const patchView = (patch: Partial<ViewSettings>) => setView((v) => ({ ...v, ...patch }));
@@ -70,7 +97,23 @@ function TableView({ session, world, viewer }: { session: Session; world: Projec
   };
 
   const onFloorClick = useCallback(
-    (_floorEntity: ProjectedEntity, point: Vec3) => {
+    (floorEntity: ProjectedEntity, point: Vec3) => {
+      if (editing) {
+        const target = selected && draft?.entities[selected.id];
+        const floor = world.floors.find((f) => f.id === floorEntity.floorId);
+        if (target && target.parentId === null && !target.structure && floor) {
+          const position: Vec3 = [round(point[0]), 0, round(point[2])];
+          const r = editorStore.getState().apply({
+            type: 'updateEntity',
+            id: target.id,
+            patch: { floorId: floor.id, transform: { ...target.transform, position } },
+          });
+          if (!r.ok) addUiLog(false, r.message);
+          return;
+        }
+        setSelected(null);
+        return;
+      }
       if (selected?.kind === 'character' && (isGm || selected.controlledBy?.includes(viewer.userId))) {
         const floor = world.floors.find((f) => f.id === selected.floorId);
         const pos: Vec3 = [round(point[0]), 0, round(point[2])];
@@ -81,24 +124,32 @@ function TableView({ session, world, viewer }: { session: Session; world: Projec
       }
       setSelected(null);
     },
-    [selected, isGm, viewer.userId, world.floors, dispatch],
+    [selected, isGm, viewer.userId, world.floors, dispatch, editing, draft, addUiLog],
   );
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      const presets: Record<string, CameraPreset> = { t: 'top', i: 'iso', p: 'perspective' };
-      const key = e.key.toLowerCase();
-      if (presets[key]) patchView({ preset: presets[key] });
-      else if (key === 'r') setView((v) => ({ ...v, showRoof: !v.showRoof }));
-      else if (key === 'w') setView((v) => ({ ...v, wallMode: WALL_CYCLE[(WALL_CYCLE.indexOf(v.wallMode) + 1) % WALL_CYCLE.length]! }));
-      else if (e.key === 'PageUp') setView((v) => ({ ...v, floorIndex: Math.min(v.floorIndex + 1, floors.length - 1) }));
-      else if (e.key === 'PageDown') setView((v) => ({ ...v, floorIndex: Math.max(v.floorIndex - 1, 0) }));
-      else if (e.key === 'Escape') setSelected(null);
-      else if (key === 'f') focusOn(selectedRaw ?? undefined);
+    const guard = (fn: () => void) => (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+      e.preventDefault();
+      fn();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const editorOnly = (fn: () => void) => guard(() => editing && fn());
+    return tinykeys(window, {
+      t: guard(() => patchView({ preset: 'top' })),
+      i: guard(() => patchView({ preset: 'iso' })),
+      p: guard(() => patchView({ preset: 'perspective' })),
+      r: guard(() => setView((v) => ({ ...v, showRoof: !v.showRoof }))),
+      w: guard(() => setView((v) => ({ ...v, wallMode: WALL_CYCLE[(WALL_CYCLE.indexOf(v.wallMode) + 1) % WALL_CYCLE.length]! }))),
+      PageUp: guard(() => setView((v) => ({ ...v, floorIndex: Math.min(v.floorIndex + 1, floors.length - 1) }))),
+      PageDown: guard(() => setView((v) => ({ ...v, floorIndex: Math.max(v.floorIndex - 1, 0) }))),
+      Escape: guard(() => setSelected(null)),
+      f: guard(() => focusOn(selectedRaw ?? undefined)),
+      '$mod+KeyZ': editorOnly(undo),
+      '$mod+Shift+KeyZ': editorOnly(redo),
+      '$mod+KeyY': editorOnly(redo),
+      '$mod+KeyD': editorOnly(() => selectedRaw && duplicateEntity(selectedRaw, addUiLog, setSelected)),
+      Delete: editorOnly(() => selectedRaw && removeEntity(selectedRaw, addUiLog, setSelected)),
+    });
   });
 
   return (
@@ -164,7 +215,21 @@ function TableView({ session, world, viewer }: { session: Session; world: Projec
           </label>
           <p className="hint">{t.shortcuts}</p>
         </section>
-        {isGm && (
+        {isGm &&
+          (editing ? (
+            draft ? (
+              <EditorToolbar backend={session.editor} onLog={addUiLog} onExit={() => setEditing(false)} />
+            ) : (
+              <p className="hint">{t.editor.loading}</p>
+            )
+          ) : (
+            <section>
+              <button className="primary" onClick={() => void enterEditor()}>
+                {t.editor.enter}
+              </button>
+            </section>
+          ))}
+        {isGm && !editing && (
           <section>
             <h2>{t.regions}</h2>
             <ul className="regions">
@@ -214,7 +279,9 @@ function TableView({ session, world, viewer }: { session: Session; world: Projec
       <aside className="panel right">
         <section>
           <h2>{t.selection}</h2>
-          {selected ? (
+          {editing && selected && draft?.entities[selected.id] ? (
+            <EntityInspector entity={draft.entities[selected.id]!} onLog={addUiLog} onSelect={setSelected} />
+          ) : selected ? (
             <>
               <SelectionPanel entity={selected} isGm={isGm} myCharacterId={myCharacter?.id} dispatch={dispatch} />
               <button className="focus-btn" onClick={() => focusOn(selected.id)}>
@@ -248,7 +315,7 @@ function TableView({ session, world, viewer }: { session: Session; world: Projec
         <section>
           <h2>{t.log}</h2>
           <ul className="log">
-            {session.log.map((l) => (
+            {log.map((l) => (
               <li key={l.id} className={l.ok ? 'ok' : 'err'}>
                 {l.text}
               </li>

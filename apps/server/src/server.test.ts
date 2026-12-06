@@ -234,3 +234,53 @@ describe('multiplayer slice (VTT-027)', () => {
     await a.close();
   });
 });
+
+describe('editor manifest endpoints (VTT-034)', () => {
+  const url = `/api/scenes/${SAMPLE_SCENE_ID}/manifest`;
+  const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+
+  it('only the GM can read or publish; others get a uniform 404', async () => {
+    const tb = await login(SAMPLE_USERS.playerB);
+    const tgm = await login(SAMPLE_USERS.gm);
+    for (const headers of [{}, auth('bogus-token-value'), auth(tb)]) {
+      const get = await server.app.inject({ method: 'GET', url, headers });
+      expect(get.statusCode).toBe(404);
+      expect(get.body).not.toContain('Ataca se a luz');
+      const put = await server.app.inject({ method: 'PUT', url, headers, payload: { manifest: {}, baseRevision: 0 } });
+      expect(put.statusCode).toBe(404);
+    }
+    expect((await server.app.inject({ method: 'GET', url: '/api/scenes/nope/manifest', headers: auth(tgm) })).statusCode).toBe(404);
+    const ok = await server.app.inject({ method: 'GET', url, headers: auth(tgm) });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().manifest.format).toBe('scene.v1');
+  });
+
+  it('publish replaces the scene, persists and sends filtered snapshots; stale base → 409 unless forced', async () => {
+    const tgm = await login(SAMPLE_USERS.gm);
+    const b = await joinAs(SAMPLE_USERS.playerB);
+    const { manifest, revision } = (await server.app.inject({ method: 'GET', url, headers: auth(tgm) })).json();
+    const edited = {
+      ...manifest,
+      entities: manifest.entities.map((e: { id: string; name: string }) => (e.id === 'cabinet-1' ? { ...e, name: 'Armário velho' } : e)),
+    };
+
+    const bad = await server.app.inject({ method: 'PUT', url, headers: auth(tgm), payload: { manifest: { ...edited, format: 'x' }, baseRevision: revision } });
+    expect(bad.statusCode).toBe(422);
+
+    const since = b.messages.length;
+    const put = await server.app.inject({ method: 'PUT', url, headers: auth(tgm), payload: { manifest: edited, baseRevision: revision } });
+    expect(put.statusCode).toBe(200);
+    expect(put.json().revision).toBe(revision + 1);
+    await b.waitFor((m) => m.type === 'snapshot', since);
+    expect(b.world?.entities['cabinet-1']?.name).toBe('Armário velho');
+    const bPayload = b.raw.slice(since).join('\n');
+    for (const s of SECRETS_FOR_B) expect(bPayload.includes(s), `leaked ${s}`).toBe(false);
+    expect(repo.loadScene(SAMPLE_SCENE_ID)!.state.entities['cabinet-1']?.name).toBe('Armário velho');
+
+    const stale = await server.app.inject({ method: 'PUT', url, headers: auth(tgm), payload: { manifest: edited, baseRevision: revision } });
+    expect(stale.statusCode).toBe(409);
+    const forced = await server.app.inject({ method: 'PUT', url, headers: auth(tgm), payload: { manifest: edited, baseRevision: revision, force: true } });
+    expect(forced.statusCode).toBe(200);
+    await b.close();
+  });
+});

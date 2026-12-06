@@ -21,10 +21,10 @@ Versions/licenses below were checked on npm 2026-12-06; re-check when adopting. 
 |---|---|---|
 | Camera, helpers (done) | drei `CameraControls` (camera-controls) | Presets/focus glue |
 | Transform gizmos (VTT-031) | drei `TransformControls` / `PivotControls` | Snapping rules, command emission |
-| Undo/redo (VTT-030) | `zustand` + `zundo` (MIT) for editor state | Mapping to server edit commands |
+| Undo/redo (VTT-030, adopted) | `zustand` + `zundo` (MIT) for editor draft | Edit ops in world-core |
 | Editor panels/layout (VTT-036) | `dockview` (MIT) docking, `react-arborist` (MIT) hierarchy tree, Radix UI primitives | Inspector forms per component |
 | Quick dev/debug inspector | `leva` (MIT) — dev only | — |
-| Keyboard shortcuts | `tinykeys` (MIT) | Shortcut map |
+| Keyboard shortcuts (adopted M3) | `tinykeys` (MIT) | Shortcut map |
 | Picking/raycast perf (VTT-061) | `three-mesh-bvh` (MIT), drei `Bvh`, `Instances`, `Detailed` (LOD) | — |
 | Perf HUD | `r3f-perf` (MIT), drei `PerformanceMonitor` | — |
 | FX, mist, post (VTT-082) | `@react-three/postprocessing` (MIT), drei `Sparkles`/`Cloud`, three fog | Horror presets |
@@ -58,4 +58,4 @@ Versions/licenses below were checked on npm 2026-12-06; re-check when adopting. 
 
 ## Existing VTT as base
 
-Evaluated in ADR-0008 (recommendation: keep own app; owner decides).
+Evaluated in ADR-0008: owner chose to keep our own app (2026-12-06).

@@ -1,6 +1,6 @@
 # ADR-0008: Evaluation of building on an existing VTT
 
-- Status: **Proposed** (recommendation: keep own app; owner decides)
+- Status: **Accepted** 2026-12-06 — owner chose to keep our own app
 - Date: 2026-12-06. Sources checked via web search 2026-12-06; re-verify before acting.
 
 ## Context

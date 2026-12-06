@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { applyDelta, type ProjectedWorld, type Viewer, type WorldCommand } from '@vtt/world-core';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { applyDelta, type ProjectedWorld, type SceneManifestV1, type Viewer, type WorldCommand } from '@vtt/world-core';
 import { PROTOCOL_VERSION, WS_PATH, type ServerMessage } from '@vtt/protocol';
-import { nextLogId, type LogEntry, type Session, type SessionStatus, type UserOption } from './types';
+import { nextLogId, type EditorBackend, type LogEntry, type Session, type SessionStatus, type UserOption } from './types';
 
 /**
  * Network session (M2, VTT-026). The client only ever holds its own projection: snapshot + deltas.
@@ -35,6 +35,7 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
   const wsRef = useRef<WebSocket | null>(null);
   const pending = useRef(new Map<string, string>());
   const reqSeq = useRef(0);
+  const tokenRef = useRef<string | null>(null);
 
   const addLog = useCallback((ok: boolean, text: string) => {
     setLog((prev) => [{ id: nextLogId(), ok, text }, ...prev].slice(0, 8));
@@ -72,6 +73,7 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
     let disposed = false;
     let attempt = 0;
     let token: string | null = null;
+    tokenRef.current = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     setProjected(null);
@@ -84,6 +86,7 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
       setStatus('connecting');
       try {
         token ??= await devLogin(userId);
+        tokenRef.current = token;
       } catch (err) {
         scheduleRetry(String(err instanceof Error ? err.message : err));
         return;
@@ -170,6 +173,35 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
     [addLog],
   );
 
+  const editor = useMemo<EditorBackend>(() => {
+    const call = async (method: 'GET' | 'PUT', body?: unknown): Promise<Response> => {
+      if (!sceneId || !tokenRef.current) throw new Error('Sem sessão autenticada.');
+      return fetch(`/api/scenes/${encodeURIComponent(sceneId)}/manifest`, {
+        method,
+        headers: { authorization: `Bearer ${tokenRef.current}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    };
+    return {
+      async load() {
+        const res = await call('GET');
+        if (!res.ok) throw new Error(`Não foi possível carregar a cena (HTTP ${res.status}).`);
+        return (await res.json()) as { manifest: SceneManifestV1; revision: number };
+      },
+      async publish(manifest, baseRevision, force) {
+        const res = await call('PUT', { manifest, baseRevision, force });
+        const data = (await res.json().catch(() => ({}))) as { revision?: number; error?: string; issues?: Array<{ path: string; message: string }> };
+        if (res.ok && typeof data.revision === 'number') return { ok: true, revision: data.revision };
+        return {
+          ok: false,
+          conflict: res.status === 409,
+          message: data.error ?? `Falha ao publicar (HTTP ${res.status}).`,
+          ...(data.issues ? { issues: data.issues } : {}),
+        };
+      },
+    };
+  }, [sceneId]);
+
   const session: Session = {
     mode: 'network',
     status,
@@ -186,6 +218,7 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
     dispatch,
     log,
     payloadBytes,
+    editor,
   };
   if (statusDetail) session.statusDetail = statusDetail;
   return session;

@@ -86,3 +86,18 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .conn-offline { color: var(--danger); border-color: var(--danger); }
 .conn-connecting { color: var(--muted); }
 .presence { font-size: 0.8rem; color: var(--muted); }
+
+/* Scene editor (M3) */
+button.primary { background: #3a2a12; border-color: var(--accent); }
+button.danger { border-color: var(--danger); color: var(--danger); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.editor-toolbar .btn-row { margin-bottom: 6px; }
+.inspector fieldset { border: 1px solid var(--border); border-radius: 4px; margin: 8px 0; padding: 6px 8px; }
+.inspector fieldset:disabled { opacity: 0.5; }
+.num-row { display: flex; gap: 4px; }
+.num-field, .text-field { display: flex; flex-direction: column; font-size: 0.8rem; color: var(--muted); gap: 2px; margin-bottom: 4px; }
+.num-field input, .text-field input { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 3px 5px; min-width: 0; }
+.num-row .num-field { flex: 1; }
+.inspector fieldset { min-width: 0; }
+.num-row .num-field { min-width: 0; }
+.num-field input, .text-field input { width: 100%; box-sizing: border-box; }

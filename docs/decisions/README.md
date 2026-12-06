@@ -11,4 +11,4 @@ Append new ADRs; supersede rather than silently rewrite. Format: context, option
 | [0005](0005-asset-format-gltf.md) | glTF 2.0 / GLB canonical asset format | Accepted (provisional) |
 | [0006](0006-server-runtime-and-persistence.md) | Server runtime and persistence | Accepted |
 | [0007](0007-reuse-first.md) | Reuse-first policy and library map | Accepted |
-| [0008](0008-existing-vtt-evaluation.md) | Evaluation of building on an existing VTT | Proposed |
+| [0008](0008-existing-vtt-evaluation.md) | Evaluation of building on an existing VTT | Accepted (keep own app) |

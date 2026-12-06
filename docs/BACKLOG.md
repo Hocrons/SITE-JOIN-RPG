@@ -48,13 +48,14 @@ Tasks listed without an explicit status are **TODO**.
 
 ## M3 — Core authoring (R6)
 
-- **VTT-030** Editor command stack (undo/redo) separate from live commands — P0 · reuse: zustand + zundo
+- **VTT-030** Editor command stack (undo/redo) separate from live commands — DONE (v1) · P0 · reuse: zustand + zundo. Evidence: `world-core/src/editing.test.ts` 4 PASS, `apps/client/src/editor/editor-store.test.ts` 2 PASS, `tools/visual-check/editor-flow.mjs` 8/8 PASS 2026-12-06. Ops: add/update/remove/duplicate/replaceWorld; draft→publish model (docs/specs/EDITOR.md).
 - **VTT-031** Placement gizmos, grid snapping, multi-select, duplicate, group — P0 · reuse: drei TransformControls/PivotControls
 - **VTT-032** Floors/rooms/walls/doors/windows/stairs builder (modular pieces) — P0
 - **VTT-033** Prefabs: definition vs defaults vs instance overrides, version policy — P0
-- **VTT-034** Scene manifest `scene.v1` schema, export/import, validation errors, placeholders for missing assets — P0
+- **VTT-034** Scene manifest `scene.v1` schema, export/import, validation errors, placeholders for missing assets — DONE (v1) · P0. Evidence: `protocol` parseSceneManifest tests 2 PASS; server GM-only GET/PUT `/api/scenes/:id/manifest` tests 2 PASS (404 uniform, 409 conflict/force, filtered snapshots). Remaining: asset placeholders render (M4), JSON Schema export via `z.toJSONSchema`.
 - **VTT-035** Autosave + recovery — P1
-- **VTT-036** Scene hierarchy panel, inspector, layers — P0 · reuse: dockview, react-arborist, Radix UI
+- **VTT-036** Scene hierarchy panel, inspector, layers — P0 · reuse: dockview, react-arborist, Radix UI. Partial: basic inspector (name, position, rotation Y, hidden, duplicate, delete) exists.
+- **VTT-038** Editor UX: duplicate places copy only 0.5 m away (overlaps); add floor/region editing ops; selection of parts → select root — P1
 - **VTT-037** Lighting authoring (indoor/outdoor, limited shadow lights) — P1
 
 ## M4 — Asset pipeline (R7)

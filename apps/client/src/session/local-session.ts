@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import { applyCommand, createSampleHouse, projectWorld, SAMPLE_USERS, type Viewer, type WorldCommand, type WorldState } from '@vtt/world-core';
-import { nextLogId, type LogEntry, type Session, type UserOption } from './types';
+import { applyCommand, createSampleHouse, projectWorld, SAMPLE_USERS, worldToManifest, type Viewer, type WorldCommand, type WorldState } from '@vtt/world-core';
+import { parseSceneManifest } from '@vtt/protocol';
+import { nextLogId, type EditorBackend, type LogEntry, type Session, type UserOption } from './types';
 
 /**
  * Offline demo mode (`?local=1`): runs world-core in the browser as a simulated authority.
@@ -35,8 +36,20 @@ export function useLocalSession(enabled: boolean, initialUserId: string): Sessio
     [state, viewer],
   );
 
+  const editor: EditorBackend = {
+    load: async () => ({ manifest: worldToManifest(state), revision: state.revision }),
+    publish: async (manifest, baseRevision, force) => {
+      if (!force && baseRevision !== state.revision) return { ok: false, conflict: true, message: 'A cena mudou desde que o rascunho foi carregado.' };
+      const parsed = parseSceneManifest(manifest, state.revision + 1);
+      if (!parsed.ok) return { ok: false, conflict: false, message: 'Manifesto inválido.', issues: parsed.issues };
+      setState(parsed.state);
+      return { ok: true, revision: parsed.state.revision };
+    },
+  };
+
   return {
     mode: 'local',
+    editor,
     status: 'online',
     projected,
     viewer,
