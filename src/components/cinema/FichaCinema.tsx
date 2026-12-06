@@ -63,6 +63,7 @@ export function FichaCinema({ personagem: p, dados, onSair }: Props) {
   const armas = rolagensDaFicha(emUso, porId, pericias, atributos, f?.nex ?? 0).find((g) => g.titulo === "Armas")?.itens ?? [];
   const efeitos = efeitosDaFicha(emUso, porId, atributos);
 
+  const [animado, setAnimado] = useAnimacoesCinema();
   const [ultima, setUltima] = useState<Rolagem[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [pressionado, setPressionado] = useState<string | null>(null);
@@ -169,7 +170,10 @@ export function FichaCinema({ personagem: p, dados, onSair }: Props) {
   const carga = inventario.reduce((n, i) => n + espacosDoItem(i, efeitos.carga.espacoMeio), 0);
 
   return (
-    <div className="cinema-raiz" style={
+    <div
+      className={`cinema-raiz ${animado ? "" : "cinema-parado"}`}
+      data-animacao={animado ? "sempre" : undefined}
+      style={
         {
           ...variaveisTema(tema),
           ["--meandro-painel" as string]: meandroCss(tema.cores.borda, 0.3),
@@ -192,6 +196,9 @@ export function FichaCinema({ personagem: p, dados, onSair }: Props) {
             ))}
           </select>
         </label>
+        <button onClick={() => setAnimado(!animado)} className="cinema-controle" aria-pressed={animado}>
+          {animado ? "Parar animações" : "Ligar animações"}
+        </button>
         <button onClick={onSair} className="cinema-controle cinema-controle-sair">
           Sair do modo Cinema
         </button>
@@ -668,6 +675,30 @@ function CartaoRolagem({ rolagens, erro, onFechar }: { rolagens: Rolagem[] | nul
       </div>
     </aside>
   );
+}
+
+/**
+ * Animações do Cinema ligadas por padrão, mesmo com "reduzir movimento" no aparelho (muitos Windows
+ * vêm assim sem a pessoa saber). Quem quiser, para pelo botão; a escolha fica neste aparelho.
+ */
+function useAnimacoesCinema() {
+  const [ligadas, setLigadas] = useState(true);
+  useEffect(() => {
+    try {
+      setLigadas(localStorage.getItem("paratus:cinema:animacoes") !== "0");
+    } catch {
+      /* ignora */
+    }
+  }, []);
+  function mudar(v: boolean) {
+    setLigadas(v);
+    try {
+      localStorage.setItem("paratus:cinema:animacoes", v ? "1" : "0");
+    } catch {
+      /* ignora */
+    }
+  }
+  return [ligadas, mudar] as const;
 }
 
 /** Para a ficha clássica: lembra se o jogador deixou o Cinema aberto neste aparelho. */

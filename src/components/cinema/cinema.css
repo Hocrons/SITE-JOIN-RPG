@@ -512,8 +512,9 @@
 .cinema-cartao-rodape { display: flex; justify-content: center; margin-top: 8px; opacity: 0.9; }
 .cinema-cartao-rodape svg path { stroke: var(--c-borda); }
 
-/* sem movimento: efeitos que só existem enquanto animam não aparecem parados */
-@media (prefers-reduced-motion: reduce) {
-  .cinema-onda,
-  .cinema-coroa-critico { display: none; }
-}
+/* animações paradas pelo botão: efeitos que só existem enquanto animam somem */
+.cinema-parado *,
+.cinema-parado *::before,
+.cinema-parado *::after { animation: none !important; transition: none !important; }
+.cinema-parado .cinema-onda,
+.cinema-parado .cinema-coroa-critico { display: none; }
