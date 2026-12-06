@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { PrefabV1 } from '@vtt/world-core';
+import type { PrefabV1, WorldState } from '@vtt/world-core';
 import type { EditorBackend, PrefabSummary } from '../session/types';
 import { t } from '../ui/strings';
 
@@ -10,10 +10,14 @@ interface PrefabPanelProps {
   placingId: string | null;
   onPlace(prefab: PrefabV1): void;
   onLog(ok: boolean, text: string): void;
+  draft: WorldState | null;
+  onUpdateInstances(prefab: PrefabV1): void;
 }
 
 /** Prefab library (VTT-033): list, place (tool), delete. */
-export function PrefabPanel({ backend, refreshKey, placingId, onPlace, onLog }: PrefabPanelProps) {
+export function PrefabPanel({ backend, refreshKey, placingId, onPlace, onLog, draft, onUpdateInstances }: PrefabPanelProps) {
+  const outdated = (p: PrefabSummary) =>
+    draft ? Object.values(draft.entities).filter((e) => e.prefabRef?.id === p.id && e.prefabRef.version < p.version).length : 0;
   const [items, setItems] = useState<PrefabSummary[] | null>(null);
   const refresh = useCallback(() => {
     backend
@@ -49,6 +53,19 @@ export function PrefabPanel({ backend, refreshKey, placingId, onPlace, onLog }: 
                 >
                   {t.editor.place}
                 </button>
+                {outdated(p) > 0 && (
+                  <button
+                    title={t.editor.updateInstancesTitle}
+                    onClick={() =>
+                      backend
+                        .getPrefab(p.id)
+                        .then(onUpdateInstances)
+                        .catch((err: unknown) => onLog(false, err instanceof Error ? err.message : String(err)))
+                    }
+                  >
+                    {t.editor.updateInstances(outdated(p))}
+                  </button>
+                )}
                 <button
                   className="danger"
                   onClick={() => {

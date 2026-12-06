@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ProjectedEntity, Vec3 } from '@vtt/world-core';
 import type { ProjectedWorld, Viewer } from '@vtt/world-core';
-import { extractPrefab, instantiatePrefab, projectWorld, regionAt, SAMPLE_USERS, type PrefabV1 } from '@vtt/world-core';
+import { extractPrefab, instantiatePrefab, projectWorld, regionAt, SAMPLE_USERS, updatePrefabInstances, type PrefabV1 } from '@vtt/world-core';
 import { parseSceneManifest } from '@vtt/protocol';
 import { tinykeys } from 'tinykeys';
 import { editorStore, redo, undo, useEditor } from './editor/editor-store';
@@ -190,6 +190,21 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
     else if (tool === 'stairs') applyBuild(stairsOp(draft, activeFloor.id, a, b), 'stairs');
     else applyBuild(roomOp(draft, activeFloor.id, a, b, roomRegion), 'room');
   };
+  // Play mode (VTT-028): with a controlled character selected, clicking stairs climbs/descends them.
+  const controlsSelected = !!selected && selected.kind === 'character' && (isGm || (selected.controlledBy?.includes(viewer.userId) ?? false));
+  const onPlayStructureClick = (entity: ProjectedEntity) => {
+    if (entity.structure?.role !== 'stairs') return;
+    if (!controlsSelected || !selected) return addUiLog(false, t.stairsSelectCharacter);
+    const root = entity.parentId && world.entities[entity.parentId]?.structure?.role === 'stairs' ? entity.parentId : entity.id;
+    dispatch({ type: 'useStairs', characterId: selected.id, stairsId: root }, t.stairsUsed(selected.name));
+  };
+  // Follow the selected character when it changes floor.
+  const selectedFloor = !editing && controlsSelected ? selected?.floorId : undefined;
+  useEffect(() => {
+    const f = selectedFloor && world.floors.find((x) => x.id === selectedFloor);
+    if (f) setView((v) => (v.floorIndex === f.index ? v : { ...v, floorIndex: f.index }));
+  }, [selectedFloor]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const onStructureClick = (entity: ProjectedEntity, point: Vec3) => {
     if (!draft) return;
     if (tool === 'door' || tool === 'window') {
@@ -200,13 +215,19 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   };
   const savePrefab = async (rootId: string) => {
     if (!draft) return;
-    const name = prompt(t.editor.prefabName, draft.entities[rootId]?.name ?? '')?.trim();
+    // An instance can be saved back as a new version of its prefab (VTT-033b).
+    const ref = draft.entities[rootId]?.prefabRef;
+    let existing: PrefabV1 | null = null;
+    if (ref) existing = await session.editor.getPrefab(ref.id).catch(() => null);
+    const asVersion = existing !== null && confirm(t.editor.prefabNewVersion(existing.name));
+    const name = asVersion ? existing!.name : prompt(t.editor.prefabName, draft.entities[rootId]?.name ?? '')?.trim();
     if (!name) return;
-    const id = randomIds('pf');
+    const id = asVersion ? existing!.id : randomIds('pf');
     const prefab = extractPrefab(draft, rootId, { id, name, version: 1 });
     if (typeof prefab === 'string') return addUiLog(false, prefab);
     try {
       const version = await session.editor.savePrefab(id, name, prefab.entities);
+      if (asVersion) editorStore.getState().apply({ type: 'updateEntity', id: rootId, patch: { prefabRef: { id, version } } });
       addUiLog(true, t.editor.prefabSaved(name, version));
       setPrefabRefresh((n) => n + 1);
     } catch (err) {
@@ -443,6 +464,15 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
                 setPending(null);
               }}
               onLog={addUiLog}
+              draft={draft}
+              onUpdateInstances={(prefab) => {
+                const cur = editorStore.getState().draft;
+                if (!cur) return;
+                const { state, updated } = updatePrefabInstances(cur, prefab);
+                if (updated.length === 0) return;
+                const r = editorStore.getState().apply({ type: 'replaceWorld', state });
+                addUiLog(r.ok, r.ok ? t.editor.prefabInstancesUpdated(prefab.name, updated.length, prefab.version) : r.message);
+              }}
             />
             {tool === 'place' && placing && <p className="hint">{t.editor.placeHint(placing.name)}</p>}
           </>
@@ -488,7 +518,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
           extraSelected={extraSet}
           onFloorClick={onFloorClick}
           gizmo={gizmo}
-          onStructureClick={editing && isBuildTool ? onStructureClick : undefined}
+          onStructureClick={editing ? (isBuildTool ? onStructureClick : undefined) : onPlayStructureClick}
           buildPlane={editing && draft && isBuildTool ? { onClick: onBuildPoint } : null}
           markers={pending ? [pending] : []}
           onStats={setStats}

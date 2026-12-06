@@ -1,4 +1,5 @@
 import type { Entity, Floor, FloorId, Vec3, WorldState } from './model.js';
+import { floorSlabsAt } from './movement.js';
 
 /**
  * Structure generators for the editor (docs/specs/EDITOR.md, VTT-032). They return plain entities with existing
@@ -123,17 +124,7 @@ export function alongWall(wall: Entity, point: Point2): number {
  * inherit the fog of the room they end up in. Undefined when no slab with a region covers the point.
  */
 export function regionAt(state: WorldState, floorId: FloorId, point: Point2): string | undefined {
-  for (const e of Object.values(state.entities)) {
-    if (e.floorId !== floorId || e.structure?.role !== 'floor' || !e.regionId || e.visual?.kind !== 'procedural') continue;
-    const ry = e.transform.rotation[1];
-    const dx = point[0] - e.transform.position[0];
-    const dz = point[1] - e.transform.position[2];
-    const lx = dx * Math.cos(ry) - dz * Math.sin(ry);
-    const lz = dx * Math.sin(ry) + dz * Math.cos(ry);
-    const [w, , d] = e.visual.size;
-    if (Math.abs(lx) <= w / 2 && Math.abs(lz) <= d / 2) return e.regionId;
-  }
-  return undefined;
+  return floorSlabsAt(state, floorId, point).find((e) => e.regionId)?.regionId;
 }
 
 /** Next floor stacked on top of the current highest one (VTT-032b). */
@@ -160,7 +151,7 @@ export function buildStairs(id: string, floorId: FloorId, a: Point2, b: Point2, 
   const root: Entity = {
     ...base(id, floorId, 'Escada'),
     transform: { position: [r3((a[0] + b[0]) / 2), 0, r3((a[1] + b[1]) / 2)], rotation: [0, r3(-Math.atan2(dz, dx)), 0], scale: [1, 1, 1] },
-    structure: { role: 'stairs' },
+    structure: { role: 'stairs', stairs: { run: r3(run), rise: r3(rise) } },
   };
   if (regionId) root.regionId = regionId;
   const children: Entity[] = [];

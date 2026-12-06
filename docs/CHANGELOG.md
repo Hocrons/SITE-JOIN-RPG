@@ -74,3 +74,13 @@ Verified changes only, grouped by milestone/date.
 - VTT-031b: Shift+click multi-select; group move/rotate (rigid, regions recomputed), duplicate and delete as one step.
 - VTT-029: Playwright E2E suite (`pnpm e2e`, 9 specs, Firefox) with isolated ports/DB and dev-only `/api/dev/reset`.
 - M3 gate: brief scenario 5 (editor round trip) automated and PASS.
+
+## M3 closeout + VTT-028 — 2026-12-06
+
+- VTT-028: movement rules (known floor, wall clearance/path, region follows token), `useStairs` command + protocol,
+  stairs `structure.stairs` metadata, sample stairs rebuilt with the builder; play-mode step click, view follows.
+- VTT-033b: prefab versions keep local part ids; save copy as new version; 'Atualizar cópias' with override policy.
+- VTT-038: gizmo lifted to object top via pivot. Fix: autosave draft cleared immediately on publish (stale-draft
+  recovery after a quick reload); pending draft flushed on `pagehide`.
+- E2E: 11 specs; dev reset also empties sample prefab libraries.
+

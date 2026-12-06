@@ -91,6 +91,13 @@ Selection syncs with the viewport. Rename: F2/Enter (entities and floors, `updat
 - Secrecy rule (also for gizmo moves and floor-click placement): a moved/placed root takes the region of the floor
   slab under it (`regionAt`), so objects never keep a stale revealed region inside a hidden room.
 
+- **Versions (VTT-033b)**: parts are stored by local id (`root--door` → `door`), so a placed copy can be saved back
+  as **a new version of its prefab** (confirm on 'Salvar como prefab'). The panel then shows 'Atualizar cópias (N)':
+  older copies are rebuilt from the new definition in one undo step (`replaceWorld`). Kept per copy: root transform,
+  floor, name, region, GM data; per part with the same local id: open/locked state and GM data. Contents added after
+  placement stay (moved to the root spot if their holder part was removed). Removed parts disappear and references
+  to them are cleared.
+
 ## Later (not v1)
 
 VTT-031 gizmos (drei TransformControls) + grid snap; VTT-032 structure builder; VTT-033 prefabs; VTT-035 autosave of

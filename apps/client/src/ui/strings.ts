@@ -1,5 +1,7 @@
 /** Centralized pt-BR UI strings (cheap i18n preparation, VTT-085). */
 export const t = {
+  stairsSelectCharacter: 'Selecione seu personagem e clique na escada para subir ou descer.',
+  stairsUsed: (name: string) => `${name} usou a escada.`,
   appTitle: 'Ordem VTT',
   localBadge: 'Modo local (demo offline, sem servidor)',
   networkBadge: 'Multijogador (M2) — login de desenvolvimento',
@@ -90,6 +92,10 @@ export const t = {
     saveAsPrefab: 'Salvar como prefab',
     prefabName: 'Nome do prefab:',
     prefabSaved: (name: string, v: number) => `Prefab salvo: ${name} (v${v}).`,
+    prefabNewVersion: (name: string) => `Este objeto veio do prefab "${name}". Salvar como nova versão dele? (Cancelar = criar um prefab novo)`,
+    updateInstances: (n: number) => `Atualizar cópias (${n})`,
+    updateInstancesTitle: 'Reconstrói as cópias antigas com a versão atual. Mantém posição, nome, região e o estado (aberto/trancado) das peças.',
+    prefabInstancesUpdated: (name: string, n: number, v: number) => `${n} cópia(s) de "${name}" atualizada(s) para v${v}. Ctrl+Z desfaz.`,
     prefabDeleteConfirm: (name: string) => `Excluir o prefab "${name}"? Objetos já colocados não mudam.`,
     recover: (when: string, base: number, current: number) =>
       `Há um rascunho não publicado salvo neste navegador (${when}, baseado na revisão ${base}; a cena está na revisão ${current}). Recuperar? Cancelar descarta o rascunho.`,

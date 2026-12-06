@@ -3,7 +3,7 @@ import { validateWorld, type ValidationIssue } from './validate.js';
 
 /** Authoring operations applied to a GM draft (docs/specs/EDITOR.md). Never sent over the realtime socket. */
 export type EntityPatch = Partial<
-  Pick<Entity, 'name' | 'kind' | 'floorId' | 'transform' | 'visual' | 'structure' | 'components' | 'gm' | 'regionId'>
+  Pick<Entity, 'name' | 'kind' | 'floorId' | 'transform' | 'visual' | 'prefabRef' | 'structure' | 'components' | 'gm' | 'regionId'>
 >;
 
 export type EditOp =

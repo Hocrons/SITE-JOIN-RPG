@@ -19,8 +19,8 @@ test('shift+click multi-select: group move, duplicate and delete are single undo
   await expect(gm.getByRole('status').filter({ hasText: '+1 objeto' })).toBeVisible();
 
   const d0 = await draft(gm);
-  const a = await handle(gm, 'table-sala', [0.35, 0, 0]);
-  const b = await handle(gm, 'table-sala', [0.6, 0, 0]);
+  const a = await handle(gm, '__gizmo-pivot', [0.35, 0, 0]);
+  const b = await handle(gm, '__gizmo-pivot', [0.6, 0, 0]);
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   await drag(gm, a, ((b.x - a.x) / len) * 100, ((b.y - a.y) / len) * 100);
   const d1 = await draft(gm);

@@ -20,7 +20,7 @@ pnpm e2e         # Playwright (Firefox): own server :8797 + client :5183, fresh 
 | Secrecy payload checks | vitest | serialize projection, assert secret strings/IDs absent | Active (domain + WS level) |
 | Protocol/contract | vitest + zod | message schemas (`packages/protocol`) active; TabletopPort mock contracts planned (VTT-055) |  |
 | Multiplayer integration | vitest + real ws clients + temp SQLite | scenarios 1/2/3/6, reconnect, restart persistence, authz, idempotency, rate limit (`apps/server/src/server.test.ts`) | Active |
-| Browser E2E | @playwright/test (Firefox) | `e2e/tests/*.spec.ts`: scenario 3 reveal/authz, scenario 5 editor round trip, editor/undo/autosave, gizmo drags, builder + floors/stairs, multi-select, outliner + prefab secrecy. Dev-only `POST /api/dev/reset` before each test; serial, 1 worker | Active (VTT-029) |
+| Browser E2E | @playwright/test (Firefox) | `e2e/tests/*.spec.ts` (11): scenario 3 reveal/authz, scenario 5 editor round trip, editor/undo/autosave, gizmo drags, builder + floors/stairs, multi-select, outliner + prefab secrecy, prefab version update, player movement + stairs. Dev-only `POST /api/dev/reset` (sample scene + empty sample prefab libraries) before each test; serial, 1 worker | Active (VTT-029) |
 | Legacy visual flows | puppeteer-core | spike, server restart, late server (`tools/visual-check/`) — to port | Ad hoc |
 | Performance | in-app FPS probe; benchmark scene | VTT-061 | Not started |
 

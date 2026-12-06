@@ -37,7 +37,14 @@ const entitySchema = z.object({
   slot: text(64).optional(),
   transform: z.object({ position: vec3, rotation: vec3, scale: vec3 }).strict(),
   visual: visualSchema.optional(),
-  structure: z.object({ role: z.enum(['floor', 'wall', 'roof', 'stairs']), exteriorNormal: vec3.optional() }).strict().optional(),
+  structure: z
+    .object({
+      role: z.enum(['floor', 'wall', 'roof', 'stairs']),
+      exteriorNormal: vec3.optional(),
+      stairs: z.object({ run: z.number().min(0.5).max(100), rise: z.number().min(0.1).max(50) }).strict().optional(),
+    })
+    .strict()
+    .optional(),
   components: componentsSchema,
   regionId: id.optional(),
   controlledBy: z.array(id).max(64).optional(),

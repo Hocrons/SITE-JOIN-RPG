@@ -144,10 +144,12 @@ export function createVttServer(opts: ServerOptions): VttServer {
 
   if (opts.devAuth) {
     app.get('/api/dev/users', async () => ({ users: repo.listUsers(), sceneId: SAMPLE_SCENE_ID }));
-    // Dev/E2E only: restores the sample scene (new revision, fresh snapshots to everyone connected).
+    // Dev/E2E only: restores the sample scene (new revision, fresh snapshots to everyone connected) and empties the
+    // sample users' prefab libraries, so browser tests start from the same state.
     app.post('/api/dev/reset', async (_req, reply) => {
       const room = getRoom(SAMPLE_SCENE_ID);
       if (!room) return reply.code(404).send({ error: 'Cena não encontrada.' });
+      for (const userId of Object.values(SAMPLE_USERS)) for (const p of repo.listPrefabs(userId)) repo.deletePrefab(userId, p.id);
       const result = room.publishState('dev-reset', createSampleHouse(), room.revision, true);
       return result.ok ? { revision: result.revision } : reply.code(500).send({ error: result.message });
     });

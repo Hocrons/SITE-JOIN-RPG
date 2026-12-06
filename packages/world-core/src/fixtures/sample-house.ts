@@ -1,3 +1,4 @@
+import { buildStairs } from '../builders.js';
 import type { Components, Entity, EntityKind, FloorId, GmData, ProceduralVisual, Region, Vec3, WorldState } from '../model.js';
 
 /**
@@ -114,6 +115,12 @@ function floorSlab(id: string, floorId: FloorId, x0: number, x1: number, z0: num
   return entity(init);
 }
 
+function sampleStairs(floorId: FloorId, rise: number): Entity[] {
+  const parts = buildStairs('stairs', floorId, [-4.4, -0.6], [-4.4, -3.6], rise, 'r-sala');
+  if (typeof parts === 'string') throw new Error(parts);
+  return parts;
+}
+
 export function createSampleHouse(): WorldState {
   const F0 = 'floor-0';
   const F1 = 'floor-1';
@@ -139,19 +146,8 @@ export function createSampleHouse(): WorldState {
     ...wall('w0-east', F0, [5, -4], [5, 4], { height: H0, exteriorNormal: [1, 0, 0] }),
     ...wall('w0-mid', F0, [0, -4], [0, 4], { height: H0, gaps: [[1.5, 2.5], [5.5, 6.5]] }),
     ...wall('w0-kitchen', F0, [0, 0], [5, 0], { height: H0 }),
-    // Stairs (visual only in the spike)
-    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) =>
-      entity({
-        id: `stairs-${i}`,
-        kind: 'structure',
-        name: 'Escada',
-        floorId: F0,
-        position: [-4.4, 0, -3.6 + i * 0.3],
-        visual: box([1, 0.3 * (i + 1), 0.3], '#5b4a3a'),
-        structure: { role: 'stairs' },
-        regionId: 'r-sala',
-      }),
-    ),
+    // Stairs: foot near the living-room middle, climbing north to the upper corridor (VTT-028).
+    ...sampleStairs(F0, H0),
 
     // Upper floor structure
     floorSlab('slab-corredor', F1, -5, 0, -4, 4, '#3f362e', 'r-corredor'),

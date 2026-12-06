@@ -181,6 +181,18 @@ describe('multiplayer slice (VTT-027)', () => {
     await Promise.all([gm.close(), b.close()]);
   });
 
+  it('VTT-028: walls block, stairs move a character upstairs and out of sight of players without that room', async () => {
+    const a = await joinAs(SAMPLE_USERS.playerA);
+    const b = await joinAs(SAMPLE_USERS.playerB);
+    expect(await a.command({ type: 'move', entityId: 'pc-a', position: [2, 0, -3] })).toMatchObject({ type: 'error', code: 'INVALID' });
+    expect((await a.command({ type: 'move', entityId: 'pc-a', position: [-4, 0, 0] })).type).toBe('ack');
+    expect((await a.command({ type: 'useStairs', characterId: 'pc-a', stairsId: 'stairs' })).type).toBe('ack');
+    expect(a.world?.entities['pc-a']?.floorId).toBe('floor-1');
+    await b.waitFor((m) => m.type === 'delta' && m.delta.removes.includes('pc-a'));
+    expect(b.world?.entities['pc-a']).toBeUndefined();
+    await Promise.all([a.close(), b.close()]);
+  });
+
   it('hidden and missing targets are indistinguishable over the wire', async () => {
     const b = await joinAs(SAMPLE_USERS.playerB);
     const hidden = await b.command({ type: 'open', entityId: 'creature-1' }, 'h1');

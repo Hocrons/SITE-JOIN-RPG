@@ -56,9 +56,19 @@ export function startAutosave(
   const unsubscribe = store.subscribe((s, prev) => {
     if (s.draft === prev.draft && s.dirty === prev.dirty) return;
     clearTimeout(timer);
+    // Published/discarded: clear now, so a reload right after publishing never offers a stale draft.
+    if (!s.dirty) return clearDraft(storage, key);
     timer = setTimeout(flush, delayMs);
   });
+  // Closing/reloading the tab: write a pending dirty draft immediately.
+  const onHide = () => {
+    clearTimeout(timer);
+    flush();
+  };
+  const target = typeof window !== 'undefined' ? window : undefined;
+  target?.addEventListener('pagehide', onHide);
   return () => {
+    target?.removeEventListener('pagehide', onHide);
     clearTimeout(timer);
     flush();
     unsubscribe();

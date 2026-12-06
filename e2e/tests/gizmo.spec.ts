@@ -14,8 +14,8 @@ test('translate arrow and rotate ring: snapped, axis-locked, one undo step per d
   await gm.waitForTimeout(1500);
   const t0 = (await draft(gm)).entities['cabinet-1'].transform;
 
-  const a = await handle(gm, 'cabinet-1', [0.35, 0, 0]);
-  const b = await handle(gm, 'cabinet-1', [0.6, 0, 0]);
+  const a = await handle(gm, '__gizmo-pivot', [0.35, 0, 0]);
+  const b = await handle(gm, '__gizmo-pivot', [0.6, 0, 0]);
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   await drag(gm, a, ((b.x - a.x) / len) * 120, ((b.y - a.y) / len) * 120);
   const t1 = (await draft(gm)).entities['cabinet-1'].transform;
@@ -27,7 +27,7 @@ test('translate arrow and rotate ring: snapped, axis-locked, one undo step per d
   await gm.keyboard.press('e');
   await gm.evaluate(() => (window as any).__vttDebug.setView({ preset: 'top' }));
   await gm.waitForTimeout(1500);
-  const c = await handle(gm, 'cabinet-1', [0, 0, 0]);
+  const c = await handle(gm, '__gizmo-pivot', [0, 0, 0]);
   let start: { x: number; y: number; ang: number } | null = null;
   search: for (let rad = 50; rad <= 130; rad += 6) {
     for (let ang = 0; ang < 360; ang += 20) {

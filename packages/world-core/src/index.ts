@@ -8,3 +8,4 @@ export * from './editing.js';
 export * from './manifest.js';
 export * from './builders.js';
 export * from './prefabs.js';
+export * from './movement.js';

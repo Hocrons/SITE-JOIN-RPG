@@ -13,6 +13,7 @@ export async function openAs(browser: Browser, user: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
   page.on('dialog', (d) => void d.accept());
+  page.on('pageerror', (e) => console.error(`[pageerror ${user}] ${e.message}`));
   await page.goto(`/?user=${user}`);
   await expect(page.locator('.mono')).toContainText('entidades', { timeout: 20_000 });
   return page;
@@ -31,6 +32,7 @@ export const draft = (page: Page) =>
 export const historyLength = (page: Page) => page.evaluate(() => (window as any).__vttDebug.editor.temporal.getState().pastStates.length as number);
 
 export async function clickWorld(page: Page, point: Vec3, opts: { shift?: boolean } = {}): Promise<void> {
+  await page.waitForFunction(() => !!(window as any).__vttProbe);
   const p = await page.evaluate((w) => (window as any).__vttProbe.point(w), point);
   await page.mouse.move(p.x, p.y);
   if (opts.shift) await page.keyboard.down('Shift');

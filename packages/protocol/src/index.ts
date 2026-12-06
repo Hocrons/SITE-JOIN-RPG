@@ -17,6 +17,7 @@ export const worldCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('close'), entityId: id }).strict(),
   z.object({ type: z.literal('collect'), itemId: id, characterId: id }).strict(),
   z.object({ type: z.literal('move'), entityId: id, position: vec3, rotationY: finite.optional() }).strict(),
+  z.object({ type: z.literal('useStairs'), characterId: id, stairsId: id }).strict(),
   z.object({ type: z.literal('setHidden'), entityId: id, hidden: z.boolean() }).strict(),
   z.object({ type: z.literal('setRegionRevealed'), regionId: id, revealedTo: z.union([z.literal('all'), userList]) }).strict(),
   z.object({ type: z.literal('setLocked'), entityId: id, locked: z.boolean() }).strict(),

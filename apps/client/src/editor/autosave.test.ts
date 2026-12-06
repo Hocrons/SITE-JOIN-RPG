@@ -35,7 +35,11 @@ describe('draft autosave (VTT-035)', () => {
     const saved = loadDraft(storage, key);
     expect(saved?.baseRevision).toBe(4);
     expect(saved?.draft.entities['cabinet-1']?.name).toBe('Novo');
+    // a newer edit is pending (not yet flushed) when the GM publishes: storage is cleared at once, no stale draft
+    store.getState().apply({ type: 'updateEntity', id: 'cabinet-1', patch: { name: 'Mais novo' } });
+    vi.advanceTimersByTime(100);
     store.getState().markPublished(5);
+    expect(loadDraft(storage, key)).toBeNull();
     vi.advanceTimersByTime(1000);
     expect(loadDraft(storage, key)).toBeNull();
     stop();

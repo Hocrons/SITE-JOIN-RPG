@@ -1,11 +1,14 @@
 import type { Entity, EntityId, RegionId, UserId, Vec3, Viewer, WorldState } from './model.js';
 import { isContainerClosed, isVisibleTo } from './projection.js';
+import { regionAt } from './builders.js';
+import { stairsDestination, standError, walkError } from './movement.js';
 
 export type WorldCommand =
   | { type: 'open'; entityId: EntityId; characterId?: EntityId }
   | { type: 'close'; entityId: EntityId }
   | { type: 'collect'; itemId: EntityId; characterId: EntityId }
   | { type: 'move'; entityId: EntityId; position: Vec3; rotationY?: number }
+  | { type: 'useStairs'; characterId: EntityId; stairsId: EntityId }
   | { type: 'setHidden'; entityId: EntityId; hidden: boolean }
   | { type: 'setRegionRevealed'; regionId: RegionId; revealedTo: 'all' | UserId[] }
   | { type: 'setLocked'; entityId: EntityId; locked: boolean };
@@ -35,6 +38,26 @@ function withEntities(state: WorldState, updated: Entity[]): WorldState {
   const entities = { ...state.entities };
   for (const e of updated) entities[e.id] = e;
   return { ...state, revision: state.revision + 1, entities };
+}
+
+/** Moves a root (and its subtree's floor) to a new spot; the root takes the room region under it. */
+function relocate(state: WorldState, target: Entity, floorId: string, position: Vec3, rotation: Vec3): Entity[] {
+  const region = regionAt(state, floorId, [position[0], position[2]]);
+  const { regionId: _old, ...rest } = target;
+  const root: Entity = { ...rest, floorId, transform: { ...target.transform, position: [...position], rotation: [...rotation] } };
+  if (region) root.regionId = region;
+  else if (target.regionId && floorId === target.floorId) root.regionId = target.regionId; // off-slab: keep (safe default)
+  const out = [root];
+  if (floorId !== target.floorId) {
+    const ids = [target.id];
+    for (let i = 0; i < ids.length; i++)
+      for (const e of Object.values(state.entities))
+        if (e.parentId === ids[i]) {
+          ids.push(e.id);
+          out.push({ ...e, floorId });
+        }
+  }
+  return out;
 }
 
 function carries(state: WorldState, characterId: EntityId, itemId: EntityId): boolean {
@@ -118,8 +141,30 @@ export function applyCommand(state: WorldState, actor: Viewer, cmd: WorldCommand
         if (!Number.isFinite(cmd.rotationY)) return fail('INVALID', 'Rotação inválida.');
         rotation[1] = cmd.rotationY;
       }
-      const moved: Entity = { ...target, transform: { ...target.transform, position: [...cmd.position], rotation } };
-      return { ok: true, state: withEntities(state, [moved]), changed: [moved.id], regionsChanged: [] };
+      // VTT-028: players walk on known floor along open straight paths; the GM may place freely.
+      const from = [target.transform.position[0], target.transform.position[2]] as const;
+      const to = [cmd.position[0], cmd.position[2]] as const;
+      if (actor.role !== 'gm') {
+        const err = walkError(state, actor, target.floorId, from, to);
+        if (err) return fail('INVALID', err);
+      }
+      const moved = relocate(state, target, target.floorId, [cmd.position[0], target.transform.position[1], cmd.position[2]], rotation);
+      return { ok: true, state: withEntities(state, moved), changed: moved.map((e) => e.id), regionsChanged: [] };
+    }
+
+    case 'useStairs': {
+      const character = findVisible(state, actor, cmd.characterId);
+      if (!character || character.kind !== 'character') return fail('NOT_FOUND', 'Personagem não encontrado.');
+      if (!canControl(character, actor)) return fail('FORBIDDEN', 'Você não controla este personagem.');
+      if (character.parentId !== null) return fail('INVALID', 'Personagem precisa estar no mapa.');
+      const stairs = findVisible(state, actor, cmd.stairsId);
+      if (!stairs) return fail('NOT_FOUND', 'Escada não encontrada.');
+      const dest = stairsDestination(state, stairs, character.floorId, [character.transform.position[0], character.transform.position[2]]);
+      if (typeof dest === 'string') return fail('INVALID', dest);
+      const err = standError(state, actor, dest.floorId, dest.position);
+      if (err) return fail('INVALID', 'Não dá para sair da escada ali.');
+      const moved = relocate(state, character, dest.floorId, [dest.position[0], 0, dest.position[1]], character.transform.rotation);
+      return { ok: true, state: withEntities(state, moved), changed: moved.map((e) => e.id), regionsChanged: [] };
     }
 
     case 'setHidden': {

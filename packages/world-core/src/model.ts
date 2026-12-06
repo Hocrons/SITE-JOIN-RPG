@@ -53,6 +53,8 @@ export interface StructureInfo {
   role: StructureRole;
   /** Outward normal (world XZ) for exterior walls; used by client-side cutaways only. */
   exteriorNormal?: Vec3;
+  /** Stairs root only: climbs `rise` m over `run` m along local +X, centered on the root (VTT-028). */
+  stairs?: { run: number; rise: number };
 }
 
 export interface Openable {

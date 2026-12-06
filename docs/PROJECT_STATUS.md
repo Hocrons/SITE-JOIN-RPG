@@ -27,19 +27,18 @@ Missing / prototype only:
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
-- Task: M3 gate reached (scenario 5 PASS in E2E). VTT-030/031/032/034/035/039 v1 DONE; VTT-033/036/038 partial (follow-ups P1/P2). VTT-029 Playwright suite DONE v1.
+- Task: M3 closed except VTT-037 lighting authoring (P1, not started) and P2 follow-ups (VTT-032c, VTT-036b). VTT-028 movement v1 DONE.
 - Relevant files: packages/world-core/src/{editing,manifest}.ts, packages/protocol/src/scene-manifest.ts,
   apps/server/src/{server,room}.ts (manifest routes, publishState), apps/client/src/editor/*, docs/specs/EDITOR.md
 
 ## Recent verified changes
 - See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
-## Validation (2026-12-06, session 3)
-- PASS: `pnpm test` → world-core 32, protocol 5, client 16, server 12. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
-- PASS: `pnpm e2e` (Playwright, Firefox headless) 9/9, run twice; includes brief scenario 5 (editor round trip) and
-  scenario 3 (live reveal + player authz). Builder spec 3× stable after waiting for the floor camera transition.
-- Superseded: `tools/visual-check/*-flow.mjs` (puppeteer) — kept only for spike/restart flows not yet ported.
-- NOT RUN: manual checklist VTT-012; manual editor use with real mouse; Chromium.
+## Validation (2026-12-06, session 3b)
+- PASS: `pnpm test` → world-core 36, protocol 5, client 16, server 13. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
+- PASS: `pnpm e2e` (Playwright, Firefox headless) 11/11, two consecutive full runs; includes scenario 3, scenario 5,
+  movement/stairs (VTT-028) and prefab version update (VTT-033b).
+- NOT RUN: manual checklist VTT-012; manual editor/movement use with real mouse; Chromium.
 - BLOCKED: none.
 
 ## Important decisions and constraints
@@ -55,8 +54,7 @@ Missing / prototype only:
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. M3 closeout leftovers (P1): VTT-033b prefab instance update, VTT-038 gizmo visibility. Then start M4 (asset
-   pipeline, VTT-040+) or VTT-028 movement rules / stairs walking — owner priority call welcome.
+2. Next: VTT-037 lighting authoring (last M3 P1) or start M4 asset pipeline (VTT-040+) — owner call; default M4.
 3. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e uses ports 8797/5183, safe alongside `pnpm dev`).
 
 ## Deferred work
