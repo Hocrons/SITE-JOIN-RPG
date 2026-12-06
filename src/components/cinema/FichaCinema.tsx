@@ -14,7 +14,6 @@ import { useEstatisticas } from "@/lib/estatisticas";
 import { itensEmUso } from "@/lib/fichaAlternativa";
 import { ativaveisDaFicha, campoDoRecurso, contextoDaFicha, regraDaHabilidade, type Regra } from "@/lib/habilidades";
 import { usePatenteMesa } from "@/lib/patentes";
-import { enviarRetrato, nomeDoTraje, useRetratos } from "@/lib/retratos";
 import { useUrlArquivo } from "@/lib/quadro";
 import { ATRIBUTOS, NOME_ATRIBUTO, varianteAtiva } from "@/lib/regras";
 import { armaComAtivos, gastarPreparados, grauDoBonus, lerPreparados, montarTeste } from "@/lib/rolagemFicha";
@@ -193,7 +192,6 @@ export function FichaCinema({ personagem: p, dados, onSair }: Props) {
             ))}
           </select>
         </label>
-        <TrocarRetrato p={p} onTrocar={(c) => dados.atualizarPersonagem(p.id, { retrato_caminho: c })} />
         <button onClick={onSair} className="cinema-controle cinema-controle-sair">
           Sair do modo Cinema
         </button>
@@ -492,69 +490,6 @@ function Retrato({ p }: { p: Personagem }) {
         <span>{iniciais}</span>
       )}
     </div>
-  );
-}
-
-function TrocarRetrato({ p, onTrocar }: { p: Personagem; onTrocar: (caminho: string) => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const [enviando, setEnviando] = useState(false);
-  const { retratos, recarregar } = useRetratos(p.mesa_id, p.id);
-  // o mestre pode ter importado retratos novos enquanto a ficha estava aberta
-  useEffect(() => {
-    if (p.retrato_caminho && !retratos.some((r) => r.caminho === p.retrato_caminho)) recarregar();
-  }, [p.retrato_caminho, retratos, recarregar]);
-  async function enviar(arquivo: File) {
-    setEnviando(true);
-    try {
-      const traje = prompt("Nome do traje deste retrato (ex.: padrão, missão, disfarce):", retratos.length ? "" : "padrão");
-      if (traje === null) return;
-      const r = await enviarRetrato(p.mesa_id, p.id, arquivo, traje, retratos);
-      onTrocar(r.caminho);
-      if (r.antigos.length) await supabase().storage.from("midia").remove(r.antigos);
-      await recarregar();
-    } catch (e) {
-      alert(`Não foi possível enviar o retrato: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      setEnviando(false);
-    }
-  }
-  const ativo = retratos.some((r) => r.caminho === p.retrato_caminho) ? p.retrato_caminho! : "";
-  return (
-    <>
-      <label className="cinema-controle">
-        <span className="sr-only">Retrato</span>
-        <select
-          aria-label="Retrato"
-          value={enviando ? "enviando" : ativo}
-          disabled={enviando}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === "novo") ref.current?.click();
-            else onTrocar(v);
-          }}
-        >
-          {enviando && <option value="enviando">Enviando…</option>}
-          {!ativo && !enviando && <option value="">{retratos.length ? "Escolher retrato" : "Sem retrato"}</option>}
-          {retratos.map((r) => (
-            <option key={r.caminho} value={r.caminho}>
-              Retrato: {nomeDoTraje(r.traje)}
-            </option>
-          ))}
-          <option value="novo">Enviar novo retrato…</option>
-        </select>
-      </label>
-      <input
-        ref={ref}
-        type="file"
-        accept="image/png,image/webp"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (f) enviar(f);
-        }}
-      />
-    </>
   );
 }
 

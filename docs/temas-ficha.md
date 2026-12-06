@@ -27,3 +27,11 @@ no seletor do topo, e a escolha fica salva em `personagens.tema_ficha` (migraç�
 
 O Cinema sempre mostra os valores da ficha em uso, sem rótulo nem diferença visual entre fichas.
 Nenhum tema deve exibir nome, ícone ou dica de mecânica secreta.
+
+## Retratos
+
+Só o mestre controla os retratos (migração 0040). No Escudo, o botão **Retratos** importa um
+`.zip` de PNGs transparentes nomeados `agente_traje.png` e mostra os trajes de cada agente; tocar
+num traje coloca ele na ficha do jogador. Os arquivos ficam em `mestre/<mesa>/retratos/<agente>/`
+com nomes aleatórios, a tabela `retratos` (com o nome dos trajes) é só do mestre, e o jogador só
+consegue abrir o retrato ativo. Um gatilho no banco impede o jogador de trocar `retrato_caminho`.
