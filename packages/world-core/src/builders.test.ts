@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { regionAt, alongWall, buildFloorSlab, buildWall, cutOpening, DOOR_HEIGHT, outwardNormal } from './builders.js';
+import { buildStairs, nextFloor, regionAt, alongWall, buildFloorSlab, buildWall, cutOpening, DOOR_HEIGHT, outwardNormal } from './builders.js';
 import { applyEdit } from './editing.js';
 import { createSampleHouse } from './fixtures/sample-house.js';
 import type { Entity } from './model.js';
@@ -66,5 +66,34 @@ describe('structure builders (VTT-032)', () => {
     expect(regionAt(s, 'floor-0', [-2.5, 0])).toBe('r-sala');
     expect(regionAt(s, 'floor-0', [3.5, 3.5])).toBe('r-cozinha');
     expect(regionAt(s, 'floor-0', [40, 40])).toBeUndefined();
+  });
+
+  it('stacks floors, removes only the top floor with its content, builds stairs', () => {
+    let s = createSampleHouse();
+    const f2 = nextFloor(s, 'floor-2');
+    const f1 = s.floors.find((f) => f.id === 'floor-1')!;
+    expect(f2).toMatchObject({ index: 2, elevation: f1.elevation + f1.height });
+    let r = applyEdit(s, { type: 'batch', ops: [
+      { type: 'addFloor', floor: f2 },
+      { type: 'addRegion', region: { id: 'r-sotao', floorId: 'floor-2', name: 'Sótão', revealedTo: [] } },
+      { type: 'addEntity', entity: asEntity(buildFloorSlab('slab-sotao', 'floor-2', [-2, -2], [2, 2], 'r-sotao')) },
+    ] });
+    if (!r.ok) throw new Error(r.message);
+    s = r.state;
+    expect(applyEdit(s, { type: 'removeFloor', id: 'floor-0' }).ok).toBe(false);
+    r = applyEdit(s, { type: 'removeFloor', id: 'floor-2' });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.state.floors).toHaveLength(2);
+    expect(r.state.regions['r-sotao']).toBeUndefined();
+    expect(r.state.entities['slab-sotao']).toBeUndefined();
+
+    const stairs = buildStairs('st', 'floor-0', [0, 0], [3, 0], 3);
+    if (typeof stairs === 'string') throw new Error(stairs);
+    expect(stairs.length).toBe(1 + 17);
+    const last = stairs.at(-1)!;
+    expect(last.visual?.kind === 'procedural' && last.visual.size[1]).toBeCloseTo(3);
+    const added = applyEdit(createSampleHouse(), { type: 'batch', ops: stairs.map((entity) => ({ type: 'addEntity' as const, entity })) });
+    expect(added.ok).toBe(true);
+    expect(typeof buildStairs('x', 'floor-0', [0, 0], [0.5, 0], 3)).toBe('string');
   });
 });

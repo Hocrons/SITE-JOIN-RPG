@@ -1,5 +1,8 @@
 # Visual check (spike)
 
+> Editor flows moved to the Playwright suite (`pnpm e2e`, `e2e/tests/`, VTT-029). The scripts left here cover the
+> spike/multiplayer/restart flows not yet ported.
+
 `spike-flow.mjs` drives the **dev server** (`pnpm dev`, http://127.0.0.1:5173) in headless Firefox through
 `puppeteer-core` (WebDriver BiDi, no browser download) and saves screenshots. It uses the dev-only
 `window.__vttDebug` hook (absent from production builds).
@@ -20,21 +23,6 @@ Require `pnpm dev` running (server + client). `VTT_DB` should point to a throwaw
 - `mp-reveal.mjs <outdir>` — GM and player B tabs; GM reveals the kitchen; checks B's entity count and a forbidden GM command.
 - `mp-reconnect.mjs <dbdir>` — kills the server process, restarts it with `<dbdir>/e2e.sqlite`, checks Offline → Online and preserved revision.
 - `mp-late-server.mjs <dbdir>` — opens the page with the server down, then starts it; checks the client recovers.
-
-- `editor-flow.mjs <outdir>` — GM enters the editor, edits X in the inspector, Ctrl+Z / Ctrl+Shift+Z, Ctrl+D duplicate,
-  publishes; checks player B receives the new snapshot. Prints PASS/FAIL lines.
-
-- `gizmo-flow.mjs <outdir>` — drags the real translate arrow and rotate ring (found by hover via the dev-only
-  `window.__vttGizmo`/`__vttProbe` hooks) and checks snap, axis locks and one undo step per drag.
-
-- `build-flow.mjs <outdir>` — GM builds a room (new hidden region), an exterior wall and a door by clicking in the
-  view, publishes; checks undo steps and that player B receives the update.
-
-- `outliner-prefab-flow.mjs <outdir>` — outliner select/F2 rename/Del, region rename, save prefab, place it in the
-  hidden kitchen, publish; player B must lose only the deleted table (copy stays secret).
-
-- `autosave-flow.mjs` — outliner chunk not loaded before the editor opens; draft survives reload (recover prompt);
-  storage cleared after publish.
 
 Run each script once per fresh `VTT_DB` (several of them publish and change the scene).
 

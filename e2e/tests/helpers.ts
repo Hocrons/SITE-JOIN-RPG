@@ -1,0 +1,57 @@
+import { expect, type Browser, type Page } from '@playwright/test';
+
+/** Shared E2E helpers. Uses the dev-only `window.__vttDebug` / `__vttProbe` / `__vttGizmo` hooks. */
+type Vec3 = [number, number, number];
+
+export async function resetScene(page: Page): Promise<void> {
+  const res = await page.request.post('/api/dev/reset');
+  expect(res.ok()).toBe(true);
+}
+
+/** Opens the client as `user` in its own browser context (separate storage) and waits for the first snapshot. */
+export async function openAs(browser: Browser, user: string): Promise<Page> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on('dialog', (d) => void d.accept());
+  await page.goto(`/?user=${user}`);
+  await expect(page.locator('.mono')).toContainText('entidades', { timeout: 20_000 });
+  return page;
+}
+
+export const entityCount = async (page: Page) => Number(/(\d+) entidades/.exec((await page.locator('.mono').first().textContent()) ?? '')?.[1]);
+export const revision = async (page: Page) => Number(/revisão (\d+)/.exec((await page.locator('.mono').first().textContent()) ?? '')?.[1]);
+
+export async function enterEditor(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Editar cena' }).click();
+  await expect(page.locator('.editor-toolbar')).toBeVisible();
+}
+
+export const draft = (page: Page) =>
+  page.evaluate(() => (window as any).__vttDebug.editor.getState().draft as { entities: Record<string, any>; regions: Record<string, any>; floors: any[] });
+export const historyLength = (page: Page) => page.evaluate(() => (window as any).__vttDebug.editor.temporal.getState().pastStates.length as number);
+
+export async function clickWorld(page: Page, point: Vec3, opts: { shift?: boolean } = {}): Promise<void> {
+  const p = await page.evaluate((w) => (window as any).__vttProbe.point(w), point);
+  await page.mouse.move(p.x, p.y);
+  if (opts.shift) await page.keyboard.down('Shift');
+  await page.mouse.click(p.x, p.y);
+  if (opts.shift) await page.keyboard.up('Shift');
+  await page.waitForTimeout(150);
+}
+
+export async function publish(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Publicar', exact: true }).click();
+  await expect(page.locator('.log li').first()).toContainText('Cena publicada');
+}
+
+export async function select(page: Page, id: string | null): Promise<void> {
+  await page.evaluate((i) => (window as any).__vttDebug.select(i), id);
+}
+
+export async function drag(page: Page, from: { x: number; y: number }, dx: number, dy: number): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(from.x + (dx * i) / 10, from.y + (dy * i) / 10);
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+}

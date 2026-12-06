@@ -5,7 +5,8 @@ import { extractPrefab, instantiatePrefab, projectWorld, regionAt, SAMPLE_USERS,
 import { parseSceneManifest } from '@vtt/protocol';
 import { tinykeys } from 'tinykeys';
 import { editorStore, redo, undo, useEditor } from './editor/editor-store';
-import { duplicateEntity, removeEntity, type EditorTool } from './editor/actions';
+import { duplicateEntity, newEntityId, removeEntity, type EditorTool } from './editor/actions';
+import { groupRemoveOp, groupTransformOp } from './editor/group';
 import { clearDraft, draftKey, loadDraft, startAutosave } from './editor/autosave';
 
 import { EditorToolbar, EntityInspector } from './editor/EditorPanel';
@@ -13,7 +14,7 @@ import { PrefabPanel } from './editor/PrefabPanel';
 
 // The outliner pulls react-arborist (~100 kB): loaded only when a GM opens the editor (VTT-039).
 const SceneOutliner = lazy(() => import('./editor/SceneOutliner').then((m) => ({ default: m.SceneOutliner })));
-import { NEW_REGION, openingOp, randomIds, roomOp, wallOp, type BuildTool } from './editor/build-tools';
+import { addFloorOp, NEW_REGION, openingOp, randomIds, roomOp, stairsOp, wallOp, type BuildTool } from './editor/build-tools';
 import { ANGLE_STEP_RAD, GRID_STEP_M, normalizeAngle, snap } from './editor/snap';
 import type { GizmoSpec } from './scene/EditGizmo';
 import { nextLogId, type LogEntry } from './session/types';
@@ -62,7 +63,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const [pending, setPending] = useState<Vec3 | null>(null);
   const [placing, setPlacing] = useState<PrefabV1 | null>(null);
   const [prefabRefresh, setPrefabRefresh] = useState(0);
-  const isBuildTool = tool === 'wall' || tool === 'room' || tool === 'door' || tool === 'window' || tool === 'place';
+  const isBuildTool = tool === 'wall' || tool === 'room' || tool === 'door' || tool === 'window' || tool === 'stairs' || tool === 'place';
   const chooseTool = (next: EditorTool) => {
     setTool(next);
     setPending(null);
@@ -113,14 +114,26 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
 
   const selected = selectedRaw ? world.entities[selectedRaw] : undefined;
   // In the editor, clicking a part/content selects its root object (parts move with their parent).
+  // Editor multi-select (VTT-031b): Shift+click toggles extra roots; the primary carries the gizmo/inspector.
+  const [extra, setExtra] = useState<string[]>([]);
   const selectEntity = useCallback(
-    (id: string | null) => {
+    (id: string | null, additive = false) => {
       let cur = id && editing && draft ? draft.entities[id] : undefined;
       while (cur && cur.parentId !== null) cur = draft!.entities[cur.parentId];
-      setSelected(cur ? cur.id : id);
+      const next = cur ? cur.id : id;
+      if (editing && additive && next && selectedRaw && next !== selectedRaw) {
+        setExtra((xs) => (xs.includes(next) ? xs.filter((x) => x !== next) : [...xs, next]));
+        return;
+      }
+      if (additive && next === selectedRaw) return;
+      setExtra([]);
+      setSelected(next);
     },
-    [editing, draft],
+    [editing, draft, selectedRaw],
   );
+  const extraRoots = useMemo(() => (editing && draft ? extra.filter((id) => draft.entities[id]?.parentId === null) : []), [editing, draft, extra]);
+  const extraSet = useMemo(() => new Set(extraRoots), [extraRoots]);
+  const selectionIds = selectedRaw ? [selectedRaw, ...extraRoots] : [];
   const draftSelected = editing && selectedRaw ? draft?.entities[selectedRaw] : undefined;
   /** Moved/placed objects take the fog region of the room under them (secrecy: no stale revealed region). */
   const regionPatch = (floorId: string, x: number, z: number): { regionId?: string } => {
@@ -136,24 +149,18 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       fixed: { y: target.transform.position[1], rx: target.transform.rotation[0], rz: target.transform.rotation[2] },
       snap: snapOn ? { grid: GRID_STEP_M, angle: ANGLE_STEP_RAD } : null,
       onCommit: (position, rotationY) => {
-        const [rx, , rz] = target.transform.rotation;
-        const r = editorStore.getState().apply({
-          type: 'updateEntity',
-          id: target.id,
-          patch: {
-            transform: {
-              ...target.transform,
-              position: [round3(position[0]), target.transform.position[1], round3(position[2])],
-              rotation: [rx, normalizeAngle(rotationY), rz],
-            },
-            ...regionPatch(target.floorId, position[0], position[2]),
-          },
-        });
+        if (!draft) return false;
+        const op = groupTransformOp(draft, target.id, extraRoots, [round3(position[0]), target.transform.position[1], round3(position[2])], normalizeAngle(rotationY));
+        if (typeof op === 'string') {
+          addUiLog(false, op);
+          return false;
+        }
+        const r = editorStore.getState().apply(op);
         if (!r.ok) addUiLog(false, r.message);
         return r.ok;
       },
     };
-  }, [draftSelected, tool, snapOn, addUiLog, draft]);
+  }, [draftSelected, tool, snapOn, addUiLog, draft, extraRoots]);
 
   const activeFloor = world.floors.find((f) => f.index === view.floorIndex) ?? world.floors[0];
   const applyBuild = (op: ReturnType<typeof wallOp>, kind: BuildTool) => {
@@ -174,19 +181,20 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       if (r.ok) setSelected(rootId);
       return;
     }
-    if (tool !== 'wall' && tool !== 'room') return;
+    if (tool !== 'wall' && tool !== 'room' && tool !== 'stairs') return;
     if (!pending) return setPending(p);
     const a: [number, number] = [pending[0], pending[2]];
     const b: [number, number] = [p[0], p[2]];
     setPending(null);
     if (tool === 'wall') applyBuild(wallOp(draft, activeFloor.id, a, b, wallExterior), 'wall');
+    else if (tool === 'stairs') applyBuild(stairsOp(draft, activeFloor.id, a, b), 'stairs');
     else applyBuild(roomOp(draft, activeFloor.id, a, b, roomRegion), 'room');
   };
   const onStructureClick = (entity: ProjectedEntity, point: Vec3) => {
     if (!draft) return;
     if (tool === 'door' || tool === 'window') {
       applyBuild(openingOp(draft, entity.id, [point[0], point[2]], tool, snapOn ? GRID_STEP_M : null), tool);
-    } else if (tool === 'wall' || tool === 'room') {
+    } else if (tool === 'wall' || tool === 'room' || tool === 'stairs') {
       onBuildPoint(point); // clicking a wall face while drawing still places a point
     }
   };
@@ -274,7 +282,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       w: guard(() => setView((v) => ({ ...v, wallMode: WALL_CYCLE[(WALL_CYCLE.indexOf(v.wallMode) + 1) % WALL_CYCLE.length]! }))),
       PageUp: guard(() => setView((v) => ({ ...v, floorIndex: Math.min(v.floorIndex + 1, floors.length - 1) }))),
       PageDown: guard(() => setView((v) => ({ ...v, floorIndex: Math.max(v.floorIndex - 1, 0) }))),
-      Escape: guard(() => (pending ? setPending(null) : tool === 'place' ? chooseTool('translate') : setSelected(null))),
+      Escape: guard(() => (pending ? setPending(null) : tool === 'place' ? chooseTool('translate') : (setSelected(null), setExtra([])))),
       f: guard(() => focusOn(selectedRaw ?? undefined)),
       g: editorOnly(() => chooseTool('translate')),
       e: editorOnly(() => chooseTool('rotate')),
@@ -282,11 +290,27 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       '2': editorOnly(() => chooseTool('room')),
       '3': editorOnly(() => chooseTool('door')),
       '4': editorOnly(() => chooseTool('window')),
+      '5': editorOnly(() => chooseTool('stairs')),
       '$mod+KeyZ': editorOnly(undo),
       '$mod+Shift+KeyZ': editorOnly(redo),
       '$mod+KeyY': editorOnly(redo),
-      '$mod+KeyD': editorOnly(() => selectedRaw && duplicateEntity(selectedRaw, addUiLog, setSelected)),
-      Delete: editorOnly(() => selectedRaw && removeEntity(selectedRaw, addUiLog, setSelected)),
+      '$mod+KeyD': editorOnly(() => {
+        if (!selectedRaw) return;
+        if (extraRoots.length === 0) return duplicateEntity(selectedRaw, addUiLog, setSelected);
+        const ids = selectionIds.map((id) => [id, newEntityId(id)] as const);
+        const r = editorStore.getState().apply({ type: 'batch', ops: ids.map(([id, newId]) => ({ type: 'duplicateEntity' as const, id, newId })) });
+        if (!r.ok) return addUiLog(false, r.message);
+        setSelected(ids[0]![1]);
+        setExtra(ids.slice(1).map(([, n]) => n));
+      }),
+      Delete: editorOnly(() => {
+        if (!selectedRaw) return;
+        if (extraRoots.length === 0) return removeEntity(selectedRaw, addUiLog, setSelected);
+        const r = editorStore.getState().apply(groupRemoveOp(selectionIds));
+        if (!r.ok) return addUiLog(false, r.message);
+        setSelected(null);
+        setExtra([]);
+      }),
     });
   });
 
@@ -326,6 +350,35 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
               </button>
             ))}
           </div>
+          {editing && draft && (
+            <div className="btn-row">
+              <button
+                onClick={() => {
+                  const { op, floorIndex } = addFloorOp(draft);
+                  const r = editorStore.getState().apply(op);
+                  addUiLog(r.ok, r.ok && op.type === 'addFloor' ? t.editor.floorAdded(op.floor.name) : r.ok ? '' : r.message);
+                  if (r.ok) patchView({ floorIndex });
+                }}
+              >
+                {t.editor.addFloor}
+              </button>
+              {floors.length > 1 && (
+                <button
+                  className="danger"
+                  onClick={() => {
+                    const top = floors[floors.length - 1]!;
+                    if (!confirm(t.editor.removeFloorConfirm(top.name))) return;
+                    const r = editorStore.getState().apply({ type: 'removeFloor', id: top.id });
+                    if (!r.ok) return addUiLog(false, r.message);
+                    setSelected(null);
+                    patchView({ floorIndex: Math.min(view.floorIndex, top.index - 1) });
+                  }}
+                >
+                  {t.editor.removeFloor}
+                </button>
+              )}
+            </div>
+          )}
         </section>
         <section>
           <h2>{t.camera}</h2>
@@ -432,6 +485,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
           view={view}
           selectedId={selected?.id ?? null}
           onSelect={selectEntity}
+          extraSelected={extraSet}
           onFloorClick={onFloorClick}
           gizmo={gizmo}
           onStructureClick={editing && isBuildTool ? onStructureClick : undefined}
@@ -448,6 +502,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       <aside className="panel right">
         <section>
           <h2>{t.selection}</h2>
+          {editing && extraRoots.length > 0 && <p className="hint" role="status">{t.editor.multi(extraRoots.length)}</p>}
           {editing && selected && draft?.entities[selected.id] ? (
             <EntityInspector entity={draft.entities[selected.id]!} onLog={addUiLog} onSelect={setSelected} onSavePrefab={(id) => void savePrefab(id)} />
           ) : selected ? (

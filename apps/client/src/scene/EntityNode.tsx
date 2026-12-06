@@ -9,8 +9,10 @@ export interface SceneContext {
   world: ProjectedWorld;
   childrenOf: Map<string, ProjectedEntity[]>;
   selectedId: string | null;
+  /** Additional selected roots (editor multi-select). */
+  extraSelected?: ReadonlySet<string> | undefined;
   view: ViewSettings;
-  onSelect: (id: string | null) => void;
+  onSelect: (id: string | null, additive?: boolean) => void;
   onFloorClick: (entity: ProjectedEntity, point: Vec3) => void;
   /** Clicks on non-floor structure (walls), used by editor build tools. Point is floor-local. */
   onStructureClick?: ((entity: ProjectedEntity, point: Vec3) => void) | undefined;
@@ -38,6 +40,7 @@ function lookFor(entity: ProjectedEntity, ctx: SceneContext): MaterialLook {
     look.emissive = '#4b2a6b';
   }
   if (entity.id === ctx.selectedId) look.emissive = '#3a2606';
+  else if (ctx.extraSelected?.has(entity.id)) look.emissive = '#2a2a06';
   return look;
 }
 
@@ -83,7 +86,7 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
     if (entity.structure?.role === 'floor') {
       ctx.onFloorClick(entity, [e.point.x, e.point.y, e.point.z]);
     } else if (!entity.structure) {
-      ctx.onSelect(entity.id);
+      ctx.onSelect(entity.id, e.nativeEvent.shiftKey);
     } else if (ctx.onStructureClick) {
       const elevation = ctx.world.floors.find((f) => f.id === entity.floorId)?.elevation ?? 0;
       ctx.onStructureClick(entity, [e.point.x, e.point.y - elevation, e.point.z]);

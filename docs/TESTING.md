@@ -8,6 +8,7 @@ Statuses in reports: PASS / FAIL / NOT RUN / BLOCKED. Never mark untested behavi
 pnpm test        # vitest: packages/world-core + apps/client pure logic
 pnpm typecheck   # tsc (TypeScript 7) on every workspace package
 pnpm build       # vite production build of the client
+pnpm e2e         # Playwright (Firefox): own server :8797 + client :5183, fresh SQLite in e2e/.tmp/
 ```
 
 ## Layers
@@ -19,7 +20,8 @@ pnpm build       # vite production build of the client
 | Secrecy payload checks | vitest | serialize projection, assert secret strings/IDs absent | Active (domain + WS level) |
 | Protocol/contract | vitest + zod | message schemas (`packages/protocol`) active; TabletopPort mock contracts planned (VTT-055) |  |
 | Multiplayer integration | vitest + real ws clients + temp SQLite | scenarios 1/2/3/6, reconnect, restart persistence, authz, idempotency, rate limit (`apps/server/src/server.test.ts`) | Active |
-| Browser E2E / visual | puppeteer-core (Firefox) | spike flow, multi-tab reveal, server restart, late server, editor flow (edit/undo/redo/duplicate/publish → player), gizmo drags (translate/rotate/snap/undo), structure builder (room/wall/door → player), outliner + prefabs (hidden-room placement → player) | Ad hoc scripts `tools/visual-check/` (suite: VTT-029) |
+| Browser E2E | @playwright/test (Firefox) | `e2e/tests/*.spec.ts`: scenario 3 reveal/authz, scenario 5 editor round trip, editor/undo/autosave, gizmo drags, builder + floors/stairs, multi-select, outliner + prefab secrecy. Dev-only `POST /api/dev/reset` before each test; serial, 1 worker | Active (VTT-029) |
+| Legacy visual flows | puppeteer-core | spike, server restart, late server (`tools/visual-check/`) — to port | Ad hoc |
 | Performance | in-app FPS probe; benchmark scene | VTT-061 | Not started |
 
 ## Manual checklist — spike gate VTT-012 (run on owner hardware)

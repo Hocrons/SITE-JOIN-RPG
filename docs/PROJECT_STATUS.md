@@ -27,20 +27,18 @@ Missing / prototype only:
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
-- Task: M3. VTT-030 v1, VTT-034 v1 DONE; VTT-031 partial (gizmos + snap; multi-select/group pending); VTT-032/033/035/036/039 v1 done. Next: VTT-032b stairs/floors.
+- Task: M3 gate reached (scenario 5 PASS in E2E). VTT-030/031/032/034/035/039 v1 DONE; VTT-033/036/038 partial (follow-ups P1/P2). VTT-029 Playwright suite DONE v1.
 - Relevant files: packages/world-core/src/{editing,manifest}.ts, packages/protocol/src/scene-manifest.ts,
   apps/server/src/{server,room}.ts (manifest routes, publishState), apps/client/src/editor/*, docs/specs/EDITOR.md
 
 ## Recent verified changes
 - See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
-## Validation (2026-12-06, session 2)
-- PASS: `pnpm test` → world-core 31, protocol 5, client 13, server 11. `pnpm typecheck`, `pnpm build` (main 1.38 MB + outliner chunk 106 kB, R-11).
-- PASS: browser flows (fresh DB, one run each): outliner-prefab 9/9, gizmo 8/8, editor 8/8, build 6/6, autosave 5/5.
-- PASS: `tools/visual-check/build-flow.mjs` 6/6 (room + exterior wall + door, publish → player).
-- PASS: `tools/visual-check/gizmo-flow.mjs` 8/8 (real drags of translate arrow and rotate ring).
-- PASS: `tools/visual-check/editor-flow.mjs` 8/8 (Firefox headless): edit X, Ctrl+Z/Ctrl+Shift+Z, Ctrl+D, publish,
-  player B gets new snapshot without secrets (secrecy of publish also asserted in server tests).
+## Validation (2026-12-06, session 3)
+- PASS: `pnpm test` → world-core 32, protocol 5, client 16, server 12. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
+- PASS: `pnpm e2e` (Playwright, Firefox headless) 9/9, run twice; includes brief scenario 5 (editor round trip) and
+  scenario 3 (live reveal + player authz). Builder spec 3× stable after waiting for the floor camera transition.
+- Superseded: `tools/visual-check/*-flow.mjs` (puppeteer) — kept only for spike/restart flows not yet ported.
 - NOT RUN: manual checklist VTT-012; manual editor use with real mouse; Chromium.
 - BLOCKED: none.
 
@@ -57,9 +55,9 @@ Missing / prototype only:
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. Next: VTT-032b (stairs + add/remove floor), then M3 gate review (scenario 5) and VTT-031b multi-select.
-   Consider VTT-029 (Playwright suite) soon: 6 ad-hoc puppeteer flows now exist.
-3. Checks: `pnpm test && pnpm typecheck && pnpm build`; `pnpm dev` + `tools/visual-check/*-flow.mjs` (fresh VTT_DB).
+2. M3 closeout leftovers (P1): VTT-033b prefab instance update, VTT-038 gizmo visibility. Then start M4 (asset
+   pipeline, VTT-040+) or VTT-028 movement rules / stairs walking — owner priority call welcome.
+3. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e uses ports 8797/5183, safe alongside `pnpm dev`).
 
 ## Deferred work
 docs/BACKLOG.md: VTT-025b, VTT-026b, M7 section (VTT-080..092), Rejected (VTT-R01..R03).

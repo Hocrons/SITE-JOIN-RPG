@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyEdit, createSampleHouse, type EditOp } from '@vtt/world-core';
-import { NEW_REGION, openingOp, roomOp, wallOp, type IdFactory } from './build-tools';
+import { addFloorOp, NEW_REGION, openingOp, roomOp, stairsOp, wallOp, type IdFactory } from './build-tools';
 
 const seqIds = (): IdFactory => {
   let n = 0;
@@ -36,5 +36,19 @@ describe('build tools (VTT-032)', () => {
     expect(typeof wallOp(s, 'nope', [0, 0], [1, 0], false)).toBe('string');
     expect(typeof roomOp(s, 'floor-0', [0, 0], [0.2, 0.2], NEW_REGION)).toBe('string');
     expect(typeof openingOp(s, 'missing', [0, 0], 'door', null)).toBe('string');
+  });
+
+  it('adds a floor and stairs inheriting the room region', () => {
+    let s = createSampleHouse();
+    const { op, floorIndex } = addFloorOp(s, seqIds());
+    const r = applyEdit(s, op);
+    if (!r.ok) throw new Error(r.message);
+    s = r.state;
+    expect(floorIndex).toBe(2);
+    const st = ok(stairsOp(s, 'floor-0', [-2, -1], [-2, 2], seqIds()));
+    const r2 = applyEdit(s, st);
+    if (!r2.ok) throw new Error(r2.message);
+    const root = Object.values(r2.state.entities).find((e) => e.id.startsWith('stairs-t') && e.parentId === null);
+    expect(root?.regionId).toBe('r-sala');
   });
 });

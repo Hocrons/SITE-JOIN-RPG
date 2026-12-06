@@ -15,6 +15,9 @@ export type EditOp =
   | { type: 'addRegion'; region: Region }
   | { type: 'updateRegion'; id: string; patch: Partial<Pick<Region, 'name' | 'revealedTo'>> }
   | { type: 'updateFloor'; id: string; patch: Partial<Pick<Floor, 'name'>> }
+  | { type: 'addFloor'; floor: Floor }
+  /** Removes the top floor with all its entities and regions. */
+  | { type: 'removeFloor'; id: string }
   | { type: 'batch'; ops: EditOp[] };
 
 export type EditResult =
@@ -55,6 +58,18 @@ function apply(state: WorldState, op: EditOp): WorldState | string {
     case 'updateFloor': {
       if (!state.floors.some((f) => f.id === op.id)) return 'Andar não encontrado.';
       return { ...state, floors: state.floors.map((f) => (f.id === op.id ? { ...f, ...clone(op.patch) } : f)) };
+    }
+    case 'addFloor': {
+      if (state.floors.some((f) => f.id === op.floor.id || f.index === op.floor.index)) return 'Já existe um andar com esse id ou índice.';
+      return { ...state, floors: [...state.floors, clone(op.floor)] };
+    }
+    case 'removeFloor': {
+      if (state.floors.length <= 1) return 'A cena precisa de pelo menos um andar.';
+      const top = state.floors.reduce((a, b) => (b.index > a.index ? b : a));
+      if (top.id !== op.id) return 'Só o andar mais alto pode ser removido.';
+      const entities = Object.fromEntries(Object.entries(state.entities).filter(([, e]) => e.floorId !== op.id));
+      const regions = Object.fromEntries(Object.entries(state.regions).filter(([, r]) => r.floorId !== op.id));
+      return { ...state, floors: state.floors.filter((f) => f.id !== op.id), entities, regions };
     }
     case 'batch': {
       let cur = state;

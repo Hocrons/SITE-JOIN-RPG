@@ -66,3 +66,11 @@ Verified changes only, grouped by milestone/date.
 - VTT-035: draft autosave to browser storage + recovery prompt; cleared on publish/discard.
 - Tests: world-core 31, protocol 5, client 13, server 11 PASS; typecheck/build PASS; browser flows outliner-prefab 9/9,
   gizmo 8/8, editor 8/8, build 6/6, autosave 5/5 PASS (fresh DB, one run each).
+
+## M3 slice 6 — 2026-12-06
+
+- VTT-032b: `addFloor`/`removeFloor` edit ops, `nextFloor` + `buildStairs` builders; editor '+ Andar', 'Remover andar
+  mais alto' and Escada tool (5).
+- VTT-031b: Shift+click multi-select; group move/rotate (rigid, regions recomputed), duplicate and delete as one step.
+- VTT-029: Playwright E2E suite (`pnpm e2e`, 9 specs, Firefox) with isolated ports/DB and dev-only `/api/dev/reset`.
+- M3 gate: brief scenario 5 (editor round trip) automated and PASS.

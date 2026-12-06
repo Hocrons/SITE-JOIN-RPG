@@ -311,3 +311,19 @@ describe('prefab library (VTT-033)', () => {
     expect((await server.app.inject({ method: 'GET', url: '/api/prefabs/pf-cab', headers: h(tgm) })).statusCode).toBe(404);
   });
 });
+
+describe('dev reset (E2E support)', () => {
+  it('restores the sample scene with a newer revision', async () => {
+    const tgm = await login(SAMPLE_USERS.gm);
+    const gm = await joinAs(SAMPLE_USERS.gm);
+    await gm.command({ type: 'open', entityId: 'cabinet-1-door' });
+    const since = gm.messages.length;
+    const res = await server.app.inject({ method: 'POST', url: '/api/dev/reset' });
+    expect(res.statusCode).toBe(200);
+    await gm.waitFor((m) => m.type === 'snapshot', since);
+    expect(gm.world?.entities['cabinet-1-door']?.components.openable?.isOpen).toBe(false);
+    expect(gm.world?.revision).toBe(res.json().revision);
+    void tgm;
+    await gm.close();
+  });
+});

@@ -144,6 +144,13 @@ export function createVttServer(opts: ServerOptions): VttServer {
 
   if (opts.devAuth) {
     app.get('/api/dev/users', async () => ({ users: repo.listUsers(), sceneId: SAMPLE_SCENE_ID }));
+    // Dev/E2E only: restores the sample scene (new revision, fresh snapshots to everyone connected).
+    app.post('/api/dev/reset', async (_req, reply) => {
+      const room = getRoom(SAMPLE_SCENE_ID);
+      if (!room) return reply.code(404).send({ error: 'Cena não encontrada.' });
+      const result = room.publishState('dev-reset', createSampleHouse(), room.revision, true);
+      return result.ok ? { revision: result.revision } : reply.code(500).send({ error: result.message });
+    });
     app.post<{ Body: { userId?: unknown } }>('/api/dev/login', async (req, reply) => {
       const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
       const user = repo.getUser(userId);

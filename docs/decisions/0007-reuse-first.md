@@ -41,7 +41,7 @@ Versions/licenses below were checked on npm 2026-12-06; re-check when adopting. 
 | DB access/migrations (M5) | `drizzle-orm` (Apache-2.0) or `kysely` (MIT) over SQLite/Postgres | Repository adapters |
 | SQLite backups (VTT-063) | Litestream (verify current status) → S3 | Ops docs |
 | HTTP hardening (VTT-02A/060) | `@fastify/helmet`, `@fastify/rate-limit`, `@fastify/static`, `@fastify/multipart` (MIT) | WS Origin check |
-| Browser E2E (VTT-029) | `@playwright/test` (Apache-2.0) replacing ad-hoc puppeteer scripts | Test scenarios |
+| Browser E2E (VTT-029) | `@playwright/test` (Apache-2.0) — **adopted** 2026-12-06 (`e2e/`), replaced editor puppeteer flows | Test scenarios |
 | Lint/format | `@biomejs/biome` (no TS compiler API dependency → TS 7 safe, R-07) | Config |
 | i18n (VTT-085) | `i18next` (MIT) when a 2nd language is needed | — |
 | Client state (as UI grows) | `zustand` (MIT) | — |

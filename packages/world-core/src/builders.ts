@@ -1,4 +1,4 @@
-import type { Entity, FloorId, Vec3, WorldState } from './model.js';
+import type { Entity, Floor, FloorId, Vec3, WorldState } from './model.js';
 
 /**
  * Structure generators for the editor (docs/specs/EDITOR.md, VTT-032). They return plain entities with existing
@@ -134,4 +134,44 @@ export function regionAt(state: WorldState, floorId: FloorId, point: Point2): st
     if (Math.abs(lx) <= w / 2 && Math.abs(lz) <= d / 2) return e.regionId;
   }
   return undefined;
+}
+
+/** Next floor stacked on top of the current highest one (VTT-032b). */
+export function nextFloor(state: WorldState, id: string, height = 3): Floor {
+  const top = state.floors.reduce((a, b) => (b.index > a.index ? b : a));
+  return { id, name: `Andar ${top.index + 2}`, index: top.index + 1, elevation: r3(top.elevation + top.height), height };
+}
+
+export const STAIR_WIDTH = 1.0;
+const STAIR_RISER = 0.18;
+
+/**
+ * Straight stairs from A (bottom) towards B (top), rising `rise` meters (VTT-032b). Returns a root (no visual) with one
+ * child per step, all `structure.role = 'stairs'`. Floor change for characters is VTT-028.
+ */
+export function buildStairs(id: string, floorId: FloorId, a: Point2, b: Point2, rise: number, regionId?: string): Entity[] | string {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const run = Math.hypot(dx, dz);
+  if (run < 1) return 'Escada curta demais (mínimo 1 m).';
+  const steps = Math.max(2, Math.round(rise / STAIR_RISER));
+  const tread = run / steps;
+  const riser = rise / steps;
+  const root: Entity = {
+    ...base(id, floorId, 'Escada'),
+    transform: { position: [r3((a[0] + b[0]) / 2), 0, r3((a[1] + b[1]) / 2)], rotation: [0, r3(-Math.atan2(dz, dx)), 0], scale: [1, 1, 1] },
+    structure: { role: 'stairs' },
+  };
+  if (regionId) root.regionId = regionId;
+  const children: Entity[] = [];
+  for (let i = 0; i < steps; i++) {
+    children.push({
+      ...base(`${id}--step-${i}`, floorId, `Degrau ${i + 1}`),
+      parentId: id,
+      transform: { position: [r3(-run / 2 + (i + 0.5) * tread), 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      visual: { kind: 'procedural', shape: 'box', size: [r3(tread), r3(riser * (i + 1)), STAIR_WIDTH], color: '#5b4a3a' },
+      structure: { role: 'stairs' },
+    });
+  }
+  return [root, ...children];
 }

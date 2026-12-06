@@ -43,6 +43,9 @@ Status: **v1 specified 2026-12-06** — slice 1 (VTT-030 + VTT-034) implemented;
 | `duplicateEntity { id, newId }` | Copies entity subtree with ids `newId` / `newId--<childId>`, offset +0.5 m X (roots only) |
 | `replaceWorld { state }` | Whole draft replacement (import) |
 | `addRegion { region }` | New fog region on an existing floor; id must be new |
+| `updateRegion { id, patch }` / `updateFloor { id, patch }` | Rename (region also `revealedTo`) |
+| `addFloor { floor }` | New floor; id and index must be new (UI stacks it on top: elevation = top + height) |
+| `removeFloor { id }` | Only the highest floor, never the last one; removes its entities and regions |
 | `batch { ops }` | Applies ops in order as **one** undo step; all-or-nothing |
 
 ## UI (v1, pt-BR)
@@ -65,7 +68,13 @@ projection, fog and cutaway keep working unchanged. Each tool action becomes one
   sill + lintel (window 1.0 m, 0.9–2.1 m), centered on the click (snapped). Rejected if it does not fit (0.1 m margins)
   or the segment is already a lintel/sill.
 - Input: a transparent build plane at the active floor elevation receives clicks; a marker shows the pending point.
-- Not in v1: stairs authoring, wall joins/corners mitering, editing an existing opening, curved walls.
+- **Escada** (VTT-032b): click foot A then direction B (≥ 1 m) → root `structure.role = 'stairs'` (no visual) + one
+  box per step (riser ≈ 0.18 m, total rise = floor height, width 1 m); root takes the region under A.
+- **Andares**: '+ Andar' stacks a floor; 'Remover andar mais alto' (confirm, undoable).
+- **Multi-seleção** (VTT-031b): Shift+click toggles extra roots; the gizmo applies the primary's translation and
+  rotation to all (rigid, about the primary); every moved root re-takes the region under it; Ctrl+D/Del on all; one
+  undo step each. Inspector edits only the primary.
+- Not in v1: wall joins/corners mitering, editing an existing opening, curved walls, walking stairs (VTT-028).
 
 ## Outliner (VTT-036 v1)
 

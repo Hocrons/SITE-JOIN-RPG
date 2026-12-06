@@ -1,9 +1,12 @@
 import {
   alongWall,
   buildFloorSlab,
+  buildStairs,
   buildWall,
   cutOpening,
+  nextFloor,
   outwardNormal,
+  regionAt,
   type EditOp,
   type OpeningKind,
   type Point2,
@@ -11,7 +14,7 @@ import {
 } from '@vtt/world-core';
 
 /** Structure builder tools (VTT-032, docs/specs/EDITOR.md). Each returns one edit op (one undo step) or an error. */
-export type BuildTool = 'wall' | 'room' | 'door' | 'window';
+export type BuildTool = 'wall' | 'room' | 'door' | 'window' | 'stairs';
 export const NEW_REGION = '__new__';
 
 export type IdFactory = (prefix: string) => string;
@@ -60,4 +63,18 @@ export function openingOp(draft: WorldState, wallId: string, point: Point2, kind
   const pieces = cutOpening(wall, along, kind, (i) => `${prefix}-${i}`);
   if (typeof pieces === 'string') return pieces;
   return { type: 'batch', ops: [{ type: 'removeEntity', id: wallId }, ...pieces.map((entity) => ({ type: 'addEntity' as const, entity }))] };
+}
+
+export function stairsOp(draft: WorldState, floorId: string, a: Point2, b: Point2, ids: IdFactory = randomIds): EditOp | string {
+  const floor = draft.floors.find((f) => f.id === floorId);
+  if (!floor) return 'Andar inexistente.';
+  const parts = buildStairs(ids('stairs'), floorId, a, b, floor.height, regionAt(draft, floorId, a));
+  if (typeof parts === 'string') return parts;
+  return { type: 'batch', ops: parts.map((entity) => ({ type: 'addEntity' as const, entity })) };
+}
+
+/** New floor on top of the highest one, with a hidden region so new rooms start secret. */
+export function addFloorOp(draft: WorldState, ids: IdFactory = randomIds): { op: EditOp; floorIndex: number } {
+  const floor = nextFloor(draft, ids('floor'));
+  return { op: { type: 'addFloor', floor }, floorIndex: floor.index };
 }

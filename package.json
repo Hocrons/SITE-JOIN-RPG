@@ -11,6 +11,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "build": "pnpm -r --if-present build",
     "dev:client": "pnpm --filter @vtt/client dev",
-    "dev:server": "pnpm --filter @vtt/server dev"
+    "dev:server": "pnpm --filter @vtt/server dev",
+    "e2e": "pnpm --filter @vtt/e2e e2e"
   }
 }

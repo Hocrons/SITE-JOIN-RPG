@@ -13,7 +13,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 
 const TRANSFORM_TOOLS = ['translate', 'rotate'] as const;
-const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window'];
+const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window', 'stairs'];
 
 interface ToolbarProps {
   tool: EditorTool;

@@ -16,7 +16,8 @@ export interface WorldViewportProps {
   world: ProjectedWorld;
   view: ViewSettings;
   selectedId: string | null;
-  onSelect: (id: string | null) => void;
+  extraSelected?: ReadonlySet<string>;
+  onSelect: (id: string | null, additive?: boolean) => void;
   onFloorClick: (entity: ProjectedEntity, point: Vec3) => void;
   onStats?: (stats: FrameStats) => void;
   focus?: FocusRequest | null;
@@ -72,7 +73,7 @@ function StatsProbe({ onStats }: { onStats: (s: FrameStats) => void }) {
  * Embeddable 3D viewport (R11): depends only on projected state, local view settings and callbacks.
  * Candidate for extraction into `packages/viewport` (VTT-058).
  */
-export function WorldViewport({ world, view, selectedId, onSelect, onFloorClick, onStats, focus = null, gizmo = null, onStructureClick, buildPlane = null, markers = [] }: WorldViewportProps) {
+export function WorldViewport({ world, view, selectedId, extraSelected, onSelect, onFloorClick, onStats, focus = null, gizmo = null, onStructureClick, buildPlane = null, markers = [] }: WorldViewportProps) {
   const childrenOf = useMemo(() => {
     const map = new Map<string, ProjectedEntity[]>();
     for (const e of Object.values(world.entities)) {
@@ -88,7 +89,7 @@ export function WorldViewport({ world, view, selectedId, onSelect, onFloorClick,
   const topIndex = floors[floors.length - 1]?.index ?? 0;
   const activeFloor = floors.find((f) => f.index === view.floorIndex) ?? floors[0];
 
-  const ctx: SceneContext = { world, childrenOf, selectedId, view, onSelect, onFloorClick, onStructureClick };
+  const ctx: SceneContext = { world, childrenOf, selectedId, extraSelected, view, onSelect, onFloorClick, onStructureClick };
   const elevation = activeFloor?.elevation ?? 0;
 
   return (
