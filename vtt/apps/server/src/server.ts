@@ -112,7 +112,13 @@ export function createVttServer(opts: ServerOptions): VttServer {
     return room;
   };
 
-  app.get('/api/health', async () => ({ ok: true }));
+  // CORS open on purpose: the site checks whether the GM's map server is on (no data here).
+  app.get('/api/health', async (_req, reply) => {
+    reply.header('access-control-allow-origin', '*');
+    return { ok: true };
+  });
+  // Public, non-secret: which site origins may embed this client (the hand-off only accepts these).
+  app.get('/api/config', async () => ({ siteOrigins: opts.frameAncestors ?? [] }));
 
   if (opts.frameAncestors?.length) {
     const policy = `frame-ancestors 'self' ${opts.frameAncestors.join(' ')}`;

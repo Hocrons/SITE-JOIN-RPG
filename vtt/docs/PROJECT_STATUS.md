@@ -31,7 +31,11 @@ Missing / prototype only:
 - Paratus integration (2026-12-06): Supabase identity bridge (`/api/auth/paratus`, mesa = campaign, VTT ids
   `paratus-gm:<mesa>` / `paratus-pc:<personagem>`), campaign scenes + scene switcher, iframe hand-off
   (site `/mapa3d`, `src/components/Mapa3D.tsx`), book map rules module (docs/specs/MAP_RULES.md), Docker image +
-  compose/Caddy for an Azure VM (docs/DEPLOY_AZURE.md). Next: MAP-2 overlays, then MAP-3 combat link.
+  compose/Caddy for an Azure VM (docs/DEPLOY_AZURE.md, now the alternative).
+- Hosting decided by the owner: **GM's own PC** (docs/LOCAL_HOST.md). Double-click packages (Windows/Linux) with
+  portable Node + Cloudflare quick tunnel; launcher `apps/server/src/local-host.ts`, builder
+  `scripts/package-local.ts`, CI `.github/workflows/mapa3d-pacotes.yml`; site stores `mesas.vtt_url`
+  (migration 0039) and shows on/off. Next: MAP-2 overlays, MAP-3 combat link, VTT-064 Postgres.
 - M4 DONE 2026-12-06 (scenario 4 PASS; thumbnails done). Owner action: VTT-070 price/terms check before buying.
   Next milestone: M5 private playable MVP (plan: docs/progress/m5-plan.md).
 - Relevant files: packages/world-core/src/assets.ts, packages/protocol/src/asset-manifest.ts,
@@ -42,11 +46,13 @@ Missing / prototype only:
 - See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
 ## Validation (2026-12-06, Paratus integration)
-- PASS: `pnpm test` → world-core 62, protocol 6, client 28, server 24. `pnpm typecheck`, `pnpm build`.
+- PASS: `pnpm test` → world-core 62, protocol 6, client 28, server 27. `pnpm typecheck`, `pnpm build`.
 - PASS: `pnpm e2e` 34/34 (17 specs × Firefox + Chromium).
 - PASS: site `npx tsc --noEmit`, eslint on changed files, `next build` (dummy env); Docker image build + smoke
   (health, CSP frame-ancestors, dev login absent, bad Paratus token → 401); compose + Caddyfile validate.
-- NOT RUN: real Supabase login end-to-end (needs deployed VTT + site env); Azure deploy; VTT-012 manual checklist.
+- PASS: Linux package end-to-end with a real quick tunnel (health, config, CSP, WebSocket, clean shutdown);
+  migrations 0001–0039 + `supabase/test/test_mapa3d.sql` on Docker Postgres 16.
+- NOT RUN: Windows package execution (no Windows here); real Supabase login end-to-end (needs deployed VTT + site env); Azure deploy; VTT-012 manual checklist.
 
 ## Important decisions and constraints
 - ADR-0008 Accepted: keep our own app (no Foundry/other VTT base). ADR-0007 reuse-first.
@@ -58,7 +64,7 @@ Missing / prototype only:
 ## Blockers / open questions
 - Identity decided by the owner: use the Paratus site (Supabase) identity.
 - Owner: run VTT-012 checklist (docs/TESTING.md) and report FPS/issues; confirm A-02 (group size) and A-03 (map layout non-confidential by default).
-- Owner: create the Azure VM and env vars per docs/DEPLOY_AZURE.md; set NEXT_PUBLIC_VTT_URL on Vercel.
+- Owner: run migration 0039 in Supabase; set GitHub Actions variables and build the packages (docs/LOCAL_HOST.md); test on the GM's Windows PC.
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).

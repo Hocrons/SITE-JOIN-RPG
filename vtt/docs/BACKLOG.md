@@ -78,7 +78,8 @@ Tasks listed without an explicit status are **TODO**.
 - **MAP-3** Combat link: turn from Supabase `combates`, server-checked move budget on the player's turn — P0
 - **MAP-4** Sync with 2D board (blocked squares, tokens) where a scene has both — P2
 - **VTT-064** Postgres (Supabase) `WorldRepository` + Blob/Storage assets → stateless server (Container Apps) — P1
-- **VTT-057a** Azure VM deploy: Dockerfile, compose + Caddy, guide docs/DEPLOY_AZURE.md — DONE (deploy itself NOT RUN)
+- **VTT-057b** GM-PC hosting: double-click packages (Windows/Linux), quick tunnel, site stores the address — DONE 2026-12-06 (Windows run NOT RUN)
+- **VTT-057a** Azure VM deploy (alternative): Dockerfile, compose + Caddy, guide docs/DEPLOY_AZURE.md — DONE (deploy itself NOT RUN)
 
 - **VTT-041** Fog brush/shape tools mapped to regions/cells (R4) — P0
 - **VTT-050** Auth, campaigns, memberships, invitations, lobby, scene switching — P0 · reuse: better-auth or tabletop app identity (decide after VTT-090); drizzle/kysely

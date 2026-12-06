@@ -1,5 +1,8 @@
 # Subir o back-end do mapa 3D na Azure
 
+> Forma escolhida pelo dono em 2026-12-06: **servidor no PC do mestre** (docs/LOCAL_HOST.md). Este guia fica
+> como alternativa para um servidor fixo na nuvem.
+
 O site (Next.js) continua na Vercel e o banco no Supabase. Na Azure fica só o **servidor do mapa 3D**
 (`vtt/`): API, WebSocket em tempo real, arquivos 3D (GLB) e a página do mapa que o site embute.
 

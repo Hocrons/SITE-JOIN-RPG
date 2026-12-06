@@ -20,7 +20,8 @@ interface Handoff {
   mesaId: string;
 }
 
-const ORIGINS = String(import.meta.env.VITE_PARATUS_ORIGINS ?? '')
+/** Build-time default; replaced by the server's `/api/config` (the GM's local server knows the site address). */
+let ORIGINS = String(import.meta.env.VITE_PARATUS_ORIGINS ?? '')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -28,8 +29,8 @@ const ORIGINS = String(import.meta.env.VITE_PARATUS_ORIGINS ?? '')
 let handoff: Handoff | null = null;
 const waiters: Array<(h: Handoff) => void> = [];
 
-export function isAllowedOrigin(origin: string, allowed: string[] = ORIGINS): boolean {
-  return allowed.includes(origin);
+export function isAllowedOrigin(origin: string, allowed?: string[]): boolean {
+  return (allowed ?? ORIGINS).includes(origin);
 }
 
 /** Parses a hand-off message; anything else (wrong shape, oversized) is ignored. */
@@ -49,7 +50,16 @@ if (PARATUS_MODE && typeof window !== 'undefined') {
     handoff = h;
     for (const w of waiters.splice(0)) w(h);
   });
-  if (window.parent !== window) for (const o of ORIGINS) window.parent.postMessage({ type: 'paratus-vtt-ready' }, o);
+  const announce = () => {
+    if (window.parent !== window) for (const o of ORIGINS) window.parent.postMessage({ type: 'paratus-vtt-ready' }, o);
+  };
+  fetch('/api/config')
+    .then((r) => (r.ok ? (r.json() as Promise<{ siteOrigins?: unknown }>) : null))
+    .then((c) => {
+      if (c && Array.isArray(c.siteOrigins) && c.siteOrigins.length) ORIGINS = c.siteOrigins.filter((o): o is string => typeof o === 'string');
+    })
+    .catch(() => undefined)
+    .finally(announce);
 }
 
 const waitHandoff = (): Promise<Handoff> => (handoff ? Promise.resolve(handoff) : new Promise((resolve) => waiters.push(resolve)));

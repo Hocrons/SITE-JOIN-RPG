@@ -15,6 +15,7 @@ import { JanelaNomes } from "@/components/mestre/JanelaNomes";
 import { IconeGlossario, JanelaGlossario } from "@/components/Glossario";
 import { useCombateAtivo } from "@/lib/combate";
 import { useSessao } from "@/lib/sessao";
+import { useAplicarServidorPendente } from "@/lib/mapa3d";
 
 const SECOES = [
   { href: "/mestre", rotulo: "Escudo", icone: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" },
@@ -45,6 +46,7 @@ export function CascaMestre({ subtitulo, status, largo, children }: Props) {
   const router = useRouter();
   const rota = usePathname();
   const { carregando, membro, mesa, eMestre, sair } = useSessao();
+  const avisoMapa = useAplicarServidorPendente(mesa, eMestre);
   const app = useApp();
   const { ativo: combate } = useCombateAtivo(mesa?.id);
   const [menu, setMenu] = useState(false);
@@ -72,6 +74,11 @@ export function CascaMestre({ subtitulo, status, largo, children }: Props) {
 
   return (
     <main className="tema-mestre pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+      {avisoMapa && (
+        <div role="status" className="fixed bottom-20 right-4 z-50 rounded bg-black/85 px-3 py-2 text-sm text-amber-200 lg:bottom-4">
+          {avisoMapa}
+        </div>
+      )}
       <header className="sticky top-0 z-30 border-b border-ouro/15 bg-noite/90 backdrop-blur">
         <div className={`mx-auto flex items-center gap-3 px-4 py-2.5 ${largo ? "max-w-none" : "max-w-7xl"}`}>
           <Brasao tamanho={32} />

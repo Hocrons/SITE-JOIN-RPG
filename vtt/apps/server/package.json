@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "assets:reference": "tsx scripts/build-reference-assets.ts",
-    "asset": "tsx scripts/asset-cli.ts"
+    "asset": "tsx scripts/asset-cli.ts",
+    "package:local": "tsx scripts/package-local.ts"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.9",
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

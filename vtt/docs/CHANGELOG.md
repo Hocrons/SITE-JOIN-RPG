@@ -137,3 +137,9 @@ Verified changes only, grouped by milestone/date.
 - Supabase identity bridge, campaigns (mesa) with scenes, scene switcher, iframe hand-off; site page `/mapa3d`.
 - Server serves the built client, CSP frame-ancestors, SQLite journal option; Dockerfile, compose + Caddy.
 
+## Map server on the GM's PC — 2026-12-06
+
+- Launcher (`local-host.ts`): local server + Cloudflare quick tunnel + opens the site with the address.
+- Packages for Windows/Linux with portable Node and cloudflared (checksums verified); CI workflow and Releases.
+- Site: `mesas.vtt_url` (migration 0039), map page shows on/off and uses the mesa's address; `/api/config`.
+

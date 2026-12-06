@@ -1,0 +1,34 @@
+MAPA 3D DA MESA (PARATUS) - SERVIDOR NO SEU COMPUTADOR
+=======================================================
+
+O que é: este programa liga o mapa 3D no SEU computador durante a sessão.
+Os jogadores entram pelo site da mesa, como sempre. Não precisa instalar nada.
+
+COMO USAR (toda sessão)
+1. Abra a pasta e dê dois cliques em:
+     Windows: "Iniciar Mapa 3D"  (ou "Iniciar Mapa 3D.cmd")
+     Linux:   "iniciar-mapa-3d.sh"  (se abrir como texto: botão direito > Executar como programa)
+2. Uma janela preta aparece. Espere a mensagem "PRONTO!" (até 1 minuto).
+3. O navegador abre o site da mesa sozinho e salva o endereço do mapa.
+   Se pedir, entre como MESTRE nesse navegador.
+4. Pronto: mestre e jogadores abrem "Mapa 3D" no site.
+5. DEIXE A JANELA PRETA ABERTA durante a sessão. Para desligar, feche a janela.
+
+AVISOS DO WINDOWS
+- "O Windows protegeu o computador": clique em "Mais informações" > "Executar assim mesmo".
+- O antivírus pode perguntar sobre "cloudflared": é o programa que cria o acesso pela internet
+  (gratuito, da Cloudflare). Permita.
+
+ONDE FICAM AS CENAS
+- Windows: %LOCALAPPDATA%\ParatusMapa3D   (copie essa pasta para fazer backup)
+- Linux:   ~/.local/share/paratus-mapa3d
+Atualizar o programa (trocar esta pasta por uma nova) NÃO apaga as cenas.
+
+PROBLEMAS COMUNS
+- Jogador vê "O mapa 3D está desligado": o programa não está aberto, ou foi fechado e aberto de
+  novo (o endereço muda a cada vez). Abra o programa e deixe o navegador do mestre abrir o site.
+- Fica lento para carregar modelos 3D: a internet de envio (upload) do mestre é que manda os
+  modelos para os jogadores. Na primeira vez de cada sessão é mais demorado.
+- "config.json": já vem preenchido. Só mexa se o endereço do site mudar.
+
+Versões incluídas: Node.js {NODE}, cloudflared {CLOUDFLARED}. Licenças em sistema/LICENCAS.txt.

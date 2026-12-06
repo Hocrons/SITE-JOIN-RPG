@@ -11,6 +11,9 @@ export interface Mesa {
   /** Nome que os jogadores veem para cada mecânica secreta (ver lib/mecanicas). */
   rotulos?: Record<string, string> | null;
   patente?: string | null;
+  /** Endereço do servidor do mapa 3D desta sessão (gravado pelo programa do mestre). */
+  vtt_url?: string | null;
+  vtt_url_em?: string | null;
 }
 
 export interface Membro {
