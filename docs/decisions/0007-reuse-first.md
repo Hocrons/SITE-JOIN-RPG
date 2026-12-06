@@ -56,7 +56,6 @@ Versions/licenses below were checked on npm 2026-12-06; re-check when adopting. 
   matchmaking, horizontal scaling or reconnection features we lack.
 - **Cutaway logic, articulated-part mapping, fog regions**: no fitting library; thin layers over three.js.
 
-## Not yet evaluated (owner decision)
+## Existing VTT as base
 
-- Building on an existing VTT instead of our own app (e.g., Foundry VTT + a 3D module). Conflicts with the brief's
-  server-side secrecy and React integration goals as stated; would need an explicit scope change and evaluation.
+Evaluated in ADR-0008 (recommendation: keep own app; owner decides).
