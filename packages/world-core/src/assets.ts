@@ -136,3 +136,35 @@ export function prefabFromAsset(m: AssetManifestV1, version: number, r: AssetRep
   });
   return { format: 'prefab.v1', id: `asset-${m.id}`, name: m.name, version, entities: [root, ...children] };
 }
+
+// world-core has no DOM/Node typings; TextDecoder exists in every target runtime (browsers, Node ≥ 11).
+declare const TextDecoder: { new (): { decode(bytes: Uint8Array): string } };
+
+export interface GltfJson {
+  asset?: { version?: string };
+  buffers?: { uri?: string }[];
+  images?: { uri?: string; mimeType?: string }[];
+  nodes?: { name?: string }[];
+  extensionsRequired?: string[];
+  extensionsUsed?: string[];
+}
+
+/** Reads the JSON chunk of a GLB without resolving anything (pure; client and server); undefined if malformed. */
+export function readGlbJson(bytes: Uint8Array): GltfJson | undefined {
+  if (bytes.byteLength < 20) return undefined;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0, true) !== 0x46546c67 || view.getUint32(4, true) !== 2) return undefined; // 'glTF', v2
+  if (view.getUint32(8, true) !== bytes.byteLength) return undefined;
+  const len = view.getUint32(12, true);
+  if (view.getUint32(16, true) !== 0x4e4f534a || 20 + len > bytes.byteLength) return undefined; // 'JSON'
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + len))) as GltfJson;
+  } catch {
+    return undefined;
+  }
+}
+
+/** True if the GLB pulls anything from outside the file (external or data URIs): such files are refused. */
+export function glbHasExternalRefs(json: GltfJson): boolean {
+  return (json.buffers ?? []).some((b) => b.uri !== undefined) || (json.images ?? []).some((i) => i.uri !== undefined);
+}

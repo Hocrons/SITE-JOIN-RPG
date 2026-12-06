@@ -39,7 +39,7 @@ test('outliner chunk loads on demand; draft autosave survives reload and clears 
   await gm.evaluate(() => (window as any).__vttDebug.editor.getState().apply({ type: 'updateEntity', id: 'cabinet-1', patch: { name: 'Armário salvo' } }));
   await expect.poll(() => gm.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('vtt.draft.v1.')))).toBe(true);
   await gm.reload();
-  await expect(gm.locator('.mono')).toContainText('entidades');
+  await expect(gm.locator('.mono')).toContainText('entidades', { timeout: 20_000 });
   await enterEditor(gm); // recover prompt auto-accepted
   await expect.poll(async () => (await draft(gm)).entities['cabinet-1'].name).toBe('Armário salvo');
   await publish(gm);

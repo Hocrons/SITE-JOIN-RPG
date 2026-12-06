@@ -58,7 +58,8 @@ test('scenario 5: editor round trip', async ({ browser }) => {
 
   // Reload → state comes back from the server
   await gm.reload();
-  await expect(gm.locator('.mono')).toContainText('entidades');
+  // Firefox reloads the dev (unbundled) client slowly; same allowance as openAs
+  await expect(gm.locator('.mono')).toContainText('entidades', { timeout: 20_000 });
   await enterEditor(gm);
   const reloaded = await draft(gm);
   expect(reloaded.entities[root.id]).toEqual(before.entities[root.id]);

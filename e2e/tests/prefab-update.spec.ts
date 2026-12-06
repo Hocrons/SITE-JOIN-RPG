@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickWorld, draft, enterEditor, openAs, resetScene, select } from './helpers';
+import { clickWorld, draft, enterEditor, openAs, resetScene, select, setViewAndSettle } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -10,6 +10,8 @@ test('save an edited copy as a new prefab version and update the older copies (V
   await gm.getByRole('button', { name: 'Salvar como prefab' }).click(); // default name accepted
   const item = gm.locator('.prefab-list li', { hasText: 'Armário antigo' }).first();
   await expect(item).toBeVisible();
+  // Top view: the first copy must not hide the floor point of the second.
+  await setViewAndSettle(gm, 'top');
   for (const x of [-4, -2]) {
     await item.getByRole('button', { name: 'Colocar' }).click();
     await clickWorld(gm, [x, 0, 3]);

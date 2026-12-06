@@ -65,6 +65,17 @@ footprints/clearance like procedural sizes); a part entity renders only `node` (
 origin); the root renders the file without the `exclude`d part nodes. Missing/failed files render a labeled
 placeholder box (never blocks the scene).
 
+## Import wizard (VTT-043)
+
+'Assets 3D' → 'Assistente de importação (só o GLB)': the GLB is parsed **in the browser** for preview only (refused
+before parsing if it references external/data URIs). Named glTF nodes are listed (three's sanitized names are
+mapped back through `userData.name`, so Blender names like `Door.001` work); names containing door/porta/lid/tampa
+or drawer/gaveta are pre-marked as hinge/slide parts. The GM sets name, id, category, license (SPDX or
+`LicenseRef-own`), author, source, generator, shelf, description and per part motion/axis/amount (degrees or m),
+container, locked; 'Testar abertura' animates the parts in the preview (assumes unrotated part parents).
+Unit (> 30 m) and Z-up hints show immediately. 'Validar' runs the server dry run (the server stays the authority);
+'Baixar asset.json' exports the manifest. Scale/axis are not rewritten in the browser: fix and re-export (hints say how).
+
 ## Later slices
 
 Wizard part editing + preview (VTT-043), CLI + Blender conversion (VTT-044), more reference assets (VTT-045),

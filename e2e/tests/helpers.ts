@@ -58,3 +58,15 @@ export async function drag(page: Page, from: { x: number; y: number }, dx: numbe
   await page.mouse.up();
   await page.waitForTimeout(250);
 }
+
+/** Switches the camera preset and waits until the camera transition has settled (clicks use projected points). */
+export async function setViewAndSettle(page: Page, preset: 'top' | 'iso' | 'perspective'): Promise<void> {
+  await page.evaluate((p) => (window as any).__vttDebug.setView({ preset: p }), preset);
+  let last = '';
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(100);
+    const now = JSON.stringify(await page.evaluate(() => (window as any).__vttProbe.camera()));
+    if (now === last) return;
+    last = now;
+  }
+}

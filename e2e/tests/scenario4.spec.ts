@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { clickWorld, draft, enterEditor, openAs, publish, resetScene } from './helpers';
+import { clickWorld, draft, enterEditor, openAs, publish, resetScene, setViewAndSettle } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -39,6 +39,8 @@ test('scenario 4: import GLB + asset.json, validate, prefab, two independent ins
   const prefabRow = gm.locator('section.prefabs .prefab-list li', { hasText: 'Gaveteiro antigo' });
   await expect(prefabRow).toBeVisible();
   const ids0 = new Set(Object.keys((await draft(gm)).entities));
+  // Top view: the first copy must not hide the floor point of the second.
+  await setViewAndSettle(gm, 'top');
   for (const p of [[-4.3, 0, 2.6], [-3.2, 0, 2.6]] as const) {
     await prefabRow.getByRole('button', { name: 'Colocar' }).click();
     await clickWorld(gm, [...p]);

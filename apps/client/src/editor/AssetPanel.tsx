@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { AssetReport, PrefabV1 } from '@vtt/world-core';
 import type { AssetSummary, EditorBackend } from '../session/types';
 import { t } from '../ui/strings';
+import { AssetWizard } from './AssetWizard';
 
 interface AssetPanelProps {
   backend: EditorBackend;
@@ -13,6 +14,40 @@ interface AssetPanelProps {
 
 type Check = { ok: true; report: AssetReport } | { ok: false; message: string; errors: string[] };
 
+/** Server validation result: errors (blocking) or report with warnings. */
+export function CheckView({ check }: { check: Check }) {
+  if (!check.ok) {
+    return (
+      <ul className="asset-errors" role="alert">
+        <li>
+          <strong>{check.message}</strong>
+        </li>
+        {check.errors.map((e) => (
+          <li key={e}>{e}</li>
+        ))}
+      </ul>
+    );
+  }
+  const r = check.report;
+  return (
+    <div className="asset-report">
+      <p>{t.assets.reportLine(r.triangles, r.nodes.length, r.materials, r.bytes)}</p>
+      <p className="hint">
+        {t.assets.nodes}: {r.nodes.map((n) => n.name).join(', ')}
+      </p>
+      {r.warnings.length === 0 ? (
+        <p className="ok">{t.assets.noWarnings}</p>
+      ) : (
+        <ul className="asset-warnings">
+          {r.warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Asset library (M4, docs/specs/ASSET_PIPELINE.md): import GLB + asset.json, validate, store, make prefab, place. */
@@ -22,6 +57,7 @@ export function AssetPanel({ backend, onLog, onPrefabSaved, onPlace }: AssetPane
   const [model, setModel] = useState<File | null>(null);
   const [check, setCheck] = useState<Check | null>(null);
   const [busy, setBusy] = useState(false);
+  const [wizard, setWizard] = useState(false);
 
   const refresh = useCallback(() => {
     backend.listAssets().then(setItems).catch((err: unknown) => onLog(false, errText(err)));
@@ -63,6 +99,8 @@ export function AssetPanel({ backend, onLog, onPrefabSaved, onPlace }: AssetPane
   return (
     <section className="assets">
       <h3>{t.assets.title}</h3>
+      <button onClick={() => setWizard(true)}>{t.wizard.open}</button>
+      {wizard && <AssetWizard backend={backend} onLog={onLog} onClose={() => setWizard(false)} onStored={refresh} />}
       <details className="asset-import">
         <summary>{t.assets.import}</summary>
         <label className="text-field">
@@ -81,31 +119,7 @@ export function AssetPanel({ backend, onLog, onPrefabSaved, onPlace }: AssetPane
             {t.assets.upload}
           </button>
         </p>
-        {check && !check.ok && (
-          <ul className="asset-errors" role="alert">
-            <li>
-              <strong>{check.message}</strong>
-            </li>
-            {check.errors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
-        )}
-        {check?.ok && (
-          <div className="asset-report">
-            <p>{t.assets.reportLine(check.report.triangles, check.report.nodes.length, check.report.materials, check.report.bytes)}</p>
-            <p className="hint">{t.assets.nodes}: {check.report.nodes.map((n) => n.name).join(', ')}</p>
-            {check.report.warnings.length === 0 ? (
-              <p className="ok">{t.assets.noWarnings}</p>
-            ) : (
-              <ul className="asset-warnings">
-                {check.report.warnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        {check && <CheckView check={check} />}
         <p className="hint">{t.assets.importHint}</p>
       </details>
       {items === null ? (

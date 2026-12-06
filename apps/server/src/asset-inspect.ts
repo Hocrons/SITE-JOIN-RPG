@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { getBounds, NodeIO, type Node as GNode } from '@gltf-transform/core';
-import type { AssetReport, Vec3 } from '@vtt/world-core';
+import { glbHasExternalRefs, readGlbJson, type AssetReport, type Vec3 } from '@vtt/world-core';
 
 /** Required glTF extensions the client can render (docs/specs/ASSET_PIPELINE.md). */
 export const ALLOWED_REQUIRED_EXTENSIONS = new Set([
@@ -13,30 +13,6 @@ export const MAX_ASSET_NODES = 512;
 export const MAX_TEXTURE_PX = 4096;
 
 export type InspectResult = { ok: true; report: AssetReport } | { ok: false; errors: string[] };
-
-interface GltfJson {
-  asset?: { version?: string };
-  buffers?: { uri?: string }[];
-  images?: { uri?: string; mimeType?: string }[];
-  nodes?: { name?: string }[];
-  extensionsRequired?: string[];
-  extensionsUsed?: string[];
-}
-
-/** Reads the JSON chunk of a GLB without resolving anything; undefined if the container is malformed. */
-function glbJson(bytes: Uint8Array): GltfJson | undefined {
-  if (bytes.byteLength < 20) return undefined;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (view.getUint32(0, true) !== 0x46546c67 || view.getUint32(4, true) !== 2) return undefined; // 'glTF', v2
-  if (view.getUint32(8, true) !== bytes.byteLength) return undefined;
-  const len = view.getUint32(12, true);
-  if (view.getUint32(16, true) !== 0x4e4f534a || 20 + len > bytes.byteLength) return undefined; // 'JSON'
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + len))) as GltfJson;
-  } catch {
-    return undefined;
-  }
-}
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000 || 0;
 const v3 = (v: ArrayLike<number>): Vec3 => [r3(v[0]!), r3(v[1]!), r3(v[2]!)];
@@ -56,11 +32,11 @@ function nodeTriangles(node: GNode): number {
  * touch the filesystem or network), unsupported required extensions and oversized content. Never throws.
  */
 export async function inspectGlb(bytes: Uint8Array): Promise<InspectResult> {
-  const json = glbJson(bytes);
+  const json = readGlbJson(bytes);
   if (!json) return { ok: false, errors: ['Arquivo não é um GLB (glTF 2.0 binário) válido.'] };
   const errors: string[] = [];
   if (!json.asset?.version?.startsWith('2.')) errors.push('Versão glTF não suportada (precisa ser 2.x).');
-  if ((json.buffers ?? []).some((b) => b.uri !== undefined) || (json.images ?? []).some((i) => i.uri !== undefined)) {
+  if (glbHasExternalRefs(json)) {
     errors.push('O GLB referencia arquivos externos ou URIs; exporte com tudo embutido (buffers e texturas).');
   }
   if ((json.images ?? []).some((i) => i.mimeType !== 'image/png' && i.mimeType !== 'image/jpeg')) errors.push('Texturas devem ser PNG ou JPEG.');

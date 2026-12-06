@@ -13,12 +13,21 @@ export function setAssetToken(token: string | null): void {
 export const assetUrl = (v: Pick<AssetVisual, 'assetId' | 'version'>) =>
   `/api/assets/${encodeURIComponent(v.assetId)}/${v.version}/model.glb`;
 
+/** Node by its glTF name: three strips '.', ':' etc. from `name` (Blender's "Door.001") but keeps the original. */
+export function findGltfNode(root: Object3D, name: string): Object3D | undefined {
+  let found: Object3D | undefined;
+  root.traverse((o) => {
+    if (!found && (o.userData.name === name || o.name === name)) found = o;
+  });
+  return found;
+}
+
 /** Clone of the GLB part this entity renders: one node moved to its pivot, or the file minus excluded parts. */
 function buildObject(scene: Object3D, visual: AssetVisual): { obj: Object3D; materials: MeshStandardMaterial[] } {
   scene.updateMatrixWorld(true);
   let obj: Object3D;
   if (visual.node) {
-    const src = scene.getObjectByName(visual.node);
+    const src = findGltfNode(scene, visual.node);
     if (!src) throw new Error(`Nó ${visual.node} ausente`);
     obj = src.clone(true);
     const pivot = new Matrix4().makeTranslation(...src.getWorldPosition(src.position.clone()).toArray());
@@ -26,7 +35,7 @@ function buildObject(scene: Object3D, visual: AssetVisual): { obj: Object3D; mat
     obj.matrix.copy(pivot.invert().multiply(src.matrixWorld));
   } else {
     obj = scene.clone(true);
-    for (const name of visual.exclude ?? []) obj.getObjectByName(name)?.removeFromParent();
+    for (const name of visual.exclude ?? []) findGltfNode(obj, name)?.removeFromParent();
   }
   // Per-instance materials: selection/hover tint and ghosting must not leak to other copies.
   const materials: MeshStandardMaterial[] = [];

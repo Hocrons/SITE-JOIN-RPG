@@ -108,3 +108,10 @@ Verified changes only, grouped by milestone/date.
 - Client: GLB rendering (parts as articulated child entities, room light mask, placeholder), 'Assets 3D' panel.
 - Reference cabinet GLB with door + drawer (CC0). E2E scenario 4.
 
+## M4 slice 2 — 2026-12-06
+
+- VTT-043 import wizard: GLB-only import with browser preview, part guesses and test-open, behaviors, license,
+  unit/axis hints, server dry run, upload, asset.json download.
+- Fix: Blender-style node names (`Door.001`) now resolve in the renderer (three sanitizes names).
+- E2E: wizard spec; camera-settle helper and reload allowance remove three flaky placements/reloads.
+
