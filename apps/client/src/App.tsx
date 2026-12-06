@@ -11,6 +11,7 @@ import { clearDraft, draftKey, loadDraft, startAutosave } from './editor/autosav
 
 import { EditorToolbar, EntityInspector, LayerToggles, NumberField, type LayerKind } from './editor/EditorPanel';
 import { PrefabPanel } from './editor/PrefabPanel';
+import { AssetPanel } from './editor/AssetPanel';
 
 // The outliner pulls react-arborist (~100 kB): loaded only when a GM opens the editor (VTT-039).
 const SceneOutliner = lazy(() => import('./editor/SceneOutliner').then((m) => ({ default: m.SceneOutliner })));
@@ -502,6 +503,16 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
               }}
             />
             {tool === 'place' && placing && <p className="hint">{t.editor.placeHint(placing.name)}</p>}
+            <AssetPanel
+              backend={session.editor}
+              onLog={addUiLog}
+              onPrefabSaved={() => setPrefabRefresh((n) => n + 1)}
+              onPlace={(p) => {
+                setPlacing(p);
+                setTool('place');
+                setPending(null);
+              }}
+            />
           </>
         )}
         {isGm && !editing && (

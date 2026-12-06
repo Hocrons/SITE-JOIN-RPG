@@ -58,6 +58,11 @@ export function useLocalSession(enabled: boolean, initialUserId: string): Sessio
     deletePrefab: async (id) => {
       localPrefabs.delete(id);
     },
+    listAssets: async () => [],
+    uploadAsset: async () => ({ ok: false, message: 'Assets exigem o servidor.', errors: ['Importar assets exige o modo multijogador (servidor).'] }),
+    getAsset: async () => {
+      throw new Error('Assets exigem o servidor.');
+    },
     load: async () => ({ manifest: worldToManifest(state), revision: state.revision }),
     publish: async (manifest, baseRevision, force) => {
       if (!force && baseRevision !== state.revision) return { ok: false, conflict: true, message: 'A cena mudou desde que o rascunho foi carregado.' };

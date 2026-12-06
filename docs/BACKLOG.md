@@ -61,11 +61,11 @@ Tasks listed without an explicit status are **TODO**.
 
 ## M4 — Asset pipeline (R7)
 
-- **VTT-040** `asset.v1` manifest + validation (paths, sizes, budgets, licenses) — P0 · reuse: gltf-validator, glTF-Transform
-- **VTT-042** GLB loader with articulated-node mapping (hinge/slide pivots, compartments, anchors) — P0
-- **VTT-043** Import wizard UI (preview, scale, axes, nodes, behaviors, collision, warnings) — P0
+- **VTT-040** `asset.v1` manifest + validation (paths, sizes, budgets, licenses) — DONE (v1) · P0 · reuse: @gltf-transform/core (MIT), @fastify/multipart (MIT); gltf-validator not adopted (unmaintained dev build). Strict zod schema (safe relative paths, SPDX license), GLB container/URI/extension/size checks, semantic checks vs nodes/bounds/budgets, dry run, content-addressed storage, per-viewer GLB delivery. Evidence: `assets.test.ts` (world-core 2, server 2), `asset-inspect.test.ts` 2, protocol asset test, e2e scenario4.
+- **VTT-042** GLB loader with articulated-node mapping — DONE (v1) · P0. Parts = named nodes (origin = pivot) → child entities with openable/lockable/container; root hides part nodes (`exclude`); per-instance materials with room light mask; placeholder box when missing/forbidden. Remaining: anchors/sockets, compartments bounds, collision proxies (later slices).
+- **VTT-043** Import wizard UI (preview, scale, axes, nodes, behaviors, collision, warnings) — IN PROGRESS · P0. v1: 'Assets 3D' panel (pick asset.json + GLB, Validar shows errors/warnings/nodes, Enviar, Criar prefab, Colocar). Next: manifest-less import (build manifest from nodes in the UI), 3D preview, part/pivot/behavior editing, scale/axis fixes.
 - **VTT-044** CLI validator + Blender conversion script (dry-run, non-destructive) — P1 · reuse: @gltf-transform/cli, Blender bpy
-- **VTT-045** Reference assets incl. working cabinet GLB — P0 · reuse: Kenney/Quaternius/Poly Haven CC0 (verify each)
+- **VTT-045** Reference assets incl. working cabinet GLB — IN PROGRESS · P0. `assets/reference/gaveteiro-antigo/` (door + drawer, CC0, built by `pnpm --filter @vtt/server assets:reference`). Next: more references (Kenney/Quaternius CC0, license verified per file).
 - **VTT-046** AI asset prompt/style guide (static prop, hinged cabinet, humanoid, creature, modular wall, scene layout) — P1
 - **VTT-070** Verify current external generators (Meshy, Tripo, others): formats, licenses, costs from official sources — P1
 

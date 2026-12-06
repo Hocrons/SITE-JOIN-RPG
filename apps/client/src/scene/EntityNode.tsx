@@ -4,6 +4,7 @@ import { Group, Quaternion, Vector3 } from 'three';
 import { isLightOn, type ProjectedEntity, type ProjectedWorld, type Vec3 } from '@vtt/world-core';
 import { ProceduralMesh, type MaterialLook } from './ProceduralMesh';
 import { LightNode } from './LightNode';
+import { AssetMesh } from './AssetMesh';
 import { roomBoxAt } from './room-mask';
 import { shouldLowerWall, WALL_STUB_HEIGHT, type ViewSettings } from './view-settings';
 
@@ -110,7 +111,7 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
   return (
     <group ref={outer} position={position} rotation={rotation} scale={scale} name={entity.id}>
       <group ref={articulated}>
-        {visual?.kind === 'procedural' && (
+        {visual && (
           <group
             onClick={handleClick}
             onPointerOver={(e) => {
@@ -121,7 +122,11 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
             }}
             onPointerOut={() => (document.body.style.cursor = '')}
           >
-            <ProceduralMesh visual={visual} look={lookFor(entity, ctx)} glow={lightOn ? entity.components.light!.color : null} />
+            {visual.kind === 'procedural' ? (
+              <ProceduralMesh visual={visual} look={lookFor(entity, ctx)} glow={lightOn ? entity.components.light!.color : null} />
+            ) : (
+              <AssetMesh visual={visual} look={lookFor(entity, ctx)} />
+            )}
           </group>
         )}
         {children.map((child) => (

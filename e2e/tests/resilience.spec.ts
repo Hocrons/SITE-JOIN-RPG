@@ -39,7 +39,7 @@ async function waitFor(url: string, timeoutMs = 30_000) {
   throw new Error(`timeout waiting for ${url}`);
 }
 const startServer = async () => {
-  server = run(['--filter', '@vtt/server', 'exec', 'tsx', 'src/main.ts'], { PORT: '8798', VTT_DB: DB, VTT_DEV_AUTH: '1' });
+  server = run(['--filter', '@vtt/server', 'exec', 'tsx', 'src/main.ts'], { PORT: '8798', VTT_DB: DB, VTT_ASSETS: DB.replace(/vtt\.sqlite$/, 'assets'), VTT_DEV_AUTH: '1' });
   await waitFor(`${SERVER}/api/health`);
 };
 

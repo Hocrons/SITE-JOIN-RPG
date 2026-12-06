@@ -35,7 +35,7 @@ export default defineConfig({
   webServer: [
     {
       command: `node -e "for (const s of ['', '-wal', '-shm']) require('fs').rmSync(process.env.VTT_DB + s, { force: true })" && pnpm --filter @vtt/server exec tsx src/main.ts`,
-      env: { PORT: String(SERVER_PORT), VTT_DB: DB, VTT_DEV_AUTH: '1' },
+      env: { PORT: String(SERVER_PORT), VTT_DB: DB, VTT_ASSETS: fileURLToPath(new URL('./.tmp/assets', import.meta.url)), VTT_DEV_AUTH: '1' },
       url: `http://127.0.0.1:${SERVER_PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,

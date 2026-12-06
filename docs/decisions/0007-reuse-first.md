@@ -31,7 +31,7 @@ Versions/licenses below were checked on npm 2026-12-06; re-check when adopting. 
 | Audio (VTT-056) | three `PositionalAudio`; `howler` (MIT) for music/UI | GM audio controls |
 | Physics/collision (VTT-028/083) | `@react-three/rapier` (license: verify) | Only if movement needs it |
 | Pathfinding (VTT-083) | `recast-navigation` (MIT) | — |
-| glTF validation/optimization (VTT-040/044) | `@gltf-transform/cli` (MIT), Khronos `gltf-validator` (Apache-2.0) | Our `asset.v1` semantic checks |
+| glTF validation/optimization (VTT-040/044) | `@gltf-transform/core` (MIT) — **adopted** for parsing/inspection; `@gltf-transform/cli` for VTT-044; Khronos `gltf-validator` **not adopted** (last npm build is a 2024 dev release) | Our `asset.v1` semantic checks |
 | GLB → React components | `gltfjsx` (MIT) — tooling only | — |
 | FBX/OBJ conversion | Blender CLI (`bpy`) scripts | Thin scripts |
 | Free assets | Kenney, Quaternius (CC0), Poly Haven (CC0 textures/HDRIs/models) — verify each license | Provenance records |

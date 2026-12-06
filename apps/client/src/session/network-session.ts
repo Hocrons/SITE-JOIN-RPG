@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyDelta, type PrefabV1, type ProjectedWorld, type SceneManifestV1, type Viewer, type WorldCommand } from '@vtt/world-core';
 import { PROTOCOL_VERSION, WS_PATH, type ServerMessage } from '@vtt/protocol';
-import { nextLogId, type EditorBackend, type PrefabSummary, type LogEntry, type Session, type SessionStatus, type UserOption } from './types';
+import { setAssetToken } from '../scene/AssetMesh';
+import { nextLogId, type AssetSummary, type AssetUploadResult, type EditorBackend, type PrefabSummary, type LogEntry, type Session, type SessionStatus, type UserOption } from './types';
 
 /**
  * Network session (M2, VTT-026). The client only ever holds its own projection: snapshot + deltas.
@@ -74,6 +75,7 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
     let attempt = 0;
     let token: string | null = null;
     tokenRef.current = null;
+    setAssetToken(null);
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     setProjected(null);
@@ -87,6 +89,7 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
       try {
         token ??= await devLogin(userId);
         tokenRef.current = token;
+        setAssetToken(token);
       } catch (err) {
         scheduleRetry(String(err instanceof Error ? err.message : err));
         return;
@@ -199,6 +202,18 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
       savePrefab: async (id, name, entities) => (await api<{ version: number }>('PUT', `/api/prefabs/${encodeURIComponent(id)}`, { name, entities })).version,
       deletePrefab: async (id) => {
         await api('DELETE', `/api/prefabs/${encodeURIComponent(id)}`);
+      },
+      listAssets: async () => (await api<{ assets: AssetSummary[] }>('GET', '/api/assets')).assets,
+      getAsset: (id, version) => api('GET', `/api/assets/${encodeURIComponent(id)}/${version}`),
+      async uploadAsset(manifest, model, dryRun) {
+        if (!tokenRef.current) throw new Error('Sem sessão autenticada.');
+        const form = new FormData();
+        form.append('manifest', manifest);
+        form.append('model', model, 'model.glb');
+        const res = await fetch(`/api/assets${dryRun ? '?dryRun=1' : ''}`, { method: 'POST', headers: { authorization: `Bearer ${tokenRef.current}` }, body: form });
+        const data = (await res.json().catch(() => ({}))) as { error?: string; errors?: string[] } & Omit<Extract<AssetUploadResult, { ok: true }>, 'ok'>;
+        if (!res.ok) return { ok: false, message: data.error ?? `HTTP ${res.status}`, errors: data.errors ?? [] };
+        return { ok: true, report: data.report, ...(data.prefab ? { prefab: data.prefab } : {}), ...(data.id ? { id: data.id, version: data.version! } : {}) };
       },
       async load() {
         const res = await call('GET');

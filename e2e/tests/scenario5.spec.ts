@@ -71,7 +71,7 @@ test('scenario 5: editor round trip', async ({ browser }) => {
   const manifest = JSON.parse(await readFile(file!, 'utf8'));
   expect(manifest.format).toBe('scene.v1');
   await gm.evaluate(() => (window as any).__vttDebug.editor.getState().apply({ type: 'removeEntity', id: 'cabinet-1' }));
-  await gm.locator('input[type="file"]').setInputFiles({ name: 'scene.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(manifest)) });
+  await gm.locator('input[type="file"][hidden]').setInputFiles({ name: 'scene.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(manifest)) });
   await expect.poll(async () => !!(await draft(gm)).entities['cabinet-1']).toBe(true);
   const reimported = await draft(gm);
   for (const id of Object.keys(before.entities)) expect(reimported.entities[id], id).toEqual(before.entities[id]);

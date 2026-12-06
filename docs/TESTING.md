@@ -20,7 +20,7 @@ pnpm e2e         # Playwright (Firefox + Chromium): own server :8797 + client :5
 | Secrecy payload checks | vitest | serialize projection, assert secret strings/IDs absent | Active (domain + WS level) |
 | Protocol/contract | vitest + zod | message schemas (`packages/protocol`) active; TabletopPort mock contracts planned (VTT-055) |  |
 | Multiplayer integration | vitest + real ws clients + temp SQLite | scenarios 1/2/3/6, reconnect, restart persistence, authz, idempotency, rate limit (`apps/server/src/server.test.ts`) | Active |
-| Browser E2E | @playwright/test (Firefox + Chromium) | `e2e/tests/*.spec.ts` (15): scenarios 1/2/3/5, server restart + late server, editor/undo/autosave, gizmo drags, builder + floors/stairs + openings/regions/layers, lights, multi-select, outliner + prefab secrecy, prefab versions, movement + stairs. Dev-only `POST /api/dev/reset` (sample scene + empty sample prefab libraries) before each test; serial, 1 worker; Chromium uses the real GPU (ANGLE/GL flags) | Active (VTT-029) |
+| Browser E2E | @playwright/test (Firefox + Chromium) | `e2e/tests/*.spec.ts` (16): scenarios 1/2/3/4/5, server restart + late server, editor/undo/autosave, gizmo drags, builder + floors/stairs + openings/regions/layers, lights, multi-select, outliner + prefab secrecy, prefab versions, movement + stairs. Dev-only `POST /api/dev/reset` (sample scene + empty sample prefab libraries) before each test; serial, 1 worker; Chromium uses the real GPU (ANGLE/GL flags) | Active (VTT-029) |
 | Performance | in-app FPS probe; benchmark scene | VTT-061 | Not started |
 
 ## Manual checklist — spike gate VTT-012 (run on owner hardware)

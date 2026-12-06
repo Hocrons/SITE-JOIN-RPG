@@ -83,7 +83,7 @@ offline demos (not secure). `?user=<id>` picks the dev user per tab.
   - Hierarchy: `parentId` = transform parent. A child **with `slot`** is *content* of the parent's
     `container` compartment; a child **without `slot`** is a *part* (door, drawer).
   - `transform`: local to parent (`position`, `rotation` Euler XYZ radians, `scale`).
-  - `visual`: `{ kind: 'procedural', shape, size, color }` now; `{ kind: 'asset', assetId, version, node? }` in M4.
+  - `visual`: `{ kind: 'procedural', shape, size, color }` or `{ kind: 'asset', assetId, version, size, node?, exclude? }` (M4, docs/specs/ASSET_PIPELINE.md).
   - `components` (declarative, validated): `openable { motion: hinge|slide, axis, openAmount, isOpen }`,
     `lockable { locked }`, `container { slots[], coveredBy[] }`, `inspectable { description }`,
     `collectible {}`, `movable {}`.

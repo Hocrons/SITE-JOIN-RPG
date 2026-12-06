@@ -99,3 +99,12 @@ Verified changes only, grouped by milestone/date.
 - VTT-037b: lights masked to their room (no leaks through walls), spot lights (angle/pitch), flicker/blink effects;
   sample office lamp flickers, upstairs corridor lamp blinks.
 
+## M4 slice 1 — 2026-12-06
+
+- `asset.v1` manifest (strict schema, JSON Schema in `docs/schemas/asset.v1.schema.json`), GLB inspection with
+  @gltf-transform/core (rejects external/data URIs, unsupported extensions, oversize), semantic checks and budgets.
+- Asset library API: upload with dry run, versions, content-addressed files (`VTT_ASSETS`), GLB served only to the
+  owner or viewers whose projection references it.
+- Client: GLB rendering (parts as articulated child entities, room light mask, placeholder), 'Assets 3D' panel.
+- Reference cabinet GLB with door + drawer (CC0). E2E scenario 4.
+

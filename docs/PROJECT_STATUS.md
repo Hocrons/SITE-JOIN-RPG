@@ -27,17 +27,19 @@ Missing / prototype only:
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
-- M3 DONE 2026-12-06 (all P0/P1 items; moved-out items listed in BACKLOG). Next milestone: M4 asset pipeline.
-- Relevant files: packages/world-core/src/{editing,manifest}.ts, packages/protocol/src/scene-manifest.ts,
-  apps/server/src/{server,room}.ts (manifest routes, publishState), apps/client/src/editor/*, docs/specs/EDITOR.md
+- M4 asset pipeline IN PROGRESS. Done: asset.v1 + validation + library API + GLB rendering + reference cabinet +
+  minimal import panel; scenario 4 PASS (e2e). Next: VTT-043 wizard (manifest-less import, preview, part editing).
+- Relevant files: packages/world-core/src/assets.ts, packages/protocol/src/asset-manifest.ts,
+  apps/server/src/{asset-inspect,server,repository}.ts, apps/client/src/{scene/AssetMesh,editor/AssetPanel}.tsx,
+  docs/specs/ASSET_PIPELINE.md
 
 ## Recent verified changes
 - See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
-## Validation (2026-12-06, M3 closeout)
-- PASS: `pnpm test` → world-core 42, protocol 5, client 22, server 14. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
-- PASS: `pnpm e2e` 30/30 (15 specs × Firefox + Chromium), incl. scenarios 1/2/3/5 and server restart/late server.
-- NOT RUN: manual checklist VTT-012; manual use with a real mouse (incl. outliner drag); performance budget (VTT-061).
+## Validation (2026-12-06, M4 slice 1)
+- PASS: `pnpm test` → world-core 44, protocol 6, client 22, server 18. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
+- PASS: `pnpm e2e` 32/32 (16 specs × Firefox + Chromium), incl. scenarios 1/2/3/4/5 and server restart/late server.
+- NOT RUN: manual checklist VTT-012; manual use with a real mouse; performance budget (VTT-061).
 - BLOCKED: none.
 
 ## Important decisions and constraints
@@ -53,9 +55,10 @@ Missing / prototype only:
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. Start M4 (asset pipeline): read docs/specs/ASSET_PIPELINE.md, plan VTT-040+ slices (asset.v1 manifest, GLB loading,
-   placeholders for missing assets, thumbnails incl. prefabs).
-3. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e ports 8797/5183 + 8798/5184).
+2. M4 slice 2 = VTT-043 wizard: import a bare GLB (dry run returns nodes) and build the manifest in the UI
+   (category, license, parts with motion/axis/amount, containers), 3D preview with part test-open, scale/axis hints.
+3. Then VTT-044 CLI (`validate`/dry-run using the same checks), VTT-046 prompt/style guide, VTT-070 generator survey.
+4. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e ports 8797/5183 + 8798/5184).
 
 ## Deferred work
 docs/BACKLOG.md: VTT-025b, VTT-026b, M7 section (VTT-080..092), Rejected (VTT-R01..R03).
