@@ -16,7 +16,14 @@ const visualSchema = z.discriminatedUnion('kind', [
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     offset: vec3.optional(),
   }).strict(),
-  z.object({ kind: z.literal('asset'), assetId: id, version: z.number().int().min(0), node: text(128).optional() }).strict(),
+  z.object({
+    kind: z.literal('asset'),
+    assetId: id,
+    version: z.number().int().min(1),
+    size: z.tuple([z.number().gt(0).max(500), z.number().gt(0).max(500), z.number().gt(0).max(500)]),
+    node: text(128).optional(),
+    exclude: z.array(text(128)).max(64).optional(),
+  }).strict(),
 ]);
 
 const componentsSchema = z.object({

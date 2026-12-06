@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { PrefabV1, Role, UserId, WorldState } from '@vtt/world-core';
+import type { AssetManifestV1, AssetReport, PrefabV1, Role, UserId, WorldState } from '@vtt/world-core';
 
 export interface Member {
   userId: UserId;
@@ -46,10 +46,33 @@ export interface WorldRepository {
   /** Inserts or replaces; returns the stored version (previous + 1). */
   savePrefab(ownerId: string, prefab: Omit<PrefabV1, 'version'>): number;
   deletePrefab(ownerId: string, id: string): boolean;
+  /** Scenes the user belongs to, with their role. */
+  scenesOf(userId: string): Array<{ sceneId: string; role: Role }>;
+  /** Stores a new version (previous + 1); undefined if the asset id belongs to another user. */
+  saveAssetVersion(ownerId: string, manifest: AssetManifestV1, report: AssetReport): number | undefined;
+  listAssets(ownerId: string): AssetSummary[];
+  getAssetVersion(id: string, version: number): StoredAssetVersion | undefined;
+  deleteAsset(ownerId: string, id: string): boolean;
   close(): void;
 }
 
-const SCHEMA_VERSION = 2;
+export interface AssetSummary {
+  id: string;
+  name: string;
+  category: string;
+  version: number;
+  triangles: number;
+  warnings: number;
+}
+
+export interface StoredAssetVersion {
+  ownerId: string;
+  version: number;
+  manifest: AssetManifestV1;
+  report: AssetReport;
+}
+
+const SCHEMA_VERSION = 3;
 
 export class SqliteWorldRepository implements WorldRepository {
   private readonly db: DatabaseSync;
@@ -104,6 +127,29 @@ export class SqliteWorldRepository implements WorldRepository {
           PRIMARY KEY (owner_id, id)
         );
         PRAGMA user_version = 2;
+      `);
+    }
+    if (row.user_version < 3) {
+      // Asset library (M4, docs/specs/ASSET_PIPELINE.md). GLB bytes live on disk by sha256, not in SQLite.
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS assets (
+          id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          category TEXT NOT NULL,
+          latest INTEGER NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS asset_versions (
+          asset_id TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+          version INTEGER NOT NULL,
+          manifest TEXT NOT NULL,
+          report TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          PRIMARY KEY (asset_id, version)
+        );
+        PRAGMA user_version = 3;
       `);
     }
   }
@@ -205,6 +251,56 @@ export class SqliteWorldRepository implements WorldRepository {
 
   deletePrefab(ownerId: string, id: string): boolean {
     return this.db.prepare('DELETE FROM prefabs WHERE owner_id = ? AND id = ?').run(ownerId, id).changes > 0;
+  }
+
+  scenesOf(userId: string): Array<{ sceneId: string; role: Role }> {
+    const rows = this.db.prepare('SELECT scene_id, role FROM scene_members WHERE user_id = ? ORDER BY scene_id').all(userId) as Array<{ scene_id: string; role: Role }>;
+    return rows.map((r) => ({ sceneId: r.scene_id, role: r.role }));
+  }
+
+  saveAssetVersion(ownerId: string, manifest: AssetManifestV1, report: AssetReport): number | undefined {
+    const prev = this.db.prepare('SELECT owner_id, latest FROM assets WHERE id = ?').get(manifest.id) as { owner_id: string; latest: number } | undefined;
+    if (prev && prev.owner_id !== ownerId) return undefined;
+    const version = (prev?.latest ?? 0) + 1;
+    const now = new Date().toISOString();
+    this.db.exec('BEGIN');
+    try {
+      this.db
+        .prepare(
+          'INSERT INTO assets (id, owner_id, name, category, latest, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, category = excluded.category, latest = excluded.latest, updated_at = excluded.updated_at',
+        )
+        .run(manifest.id, ownerId, manifest.name, manifest.category, version, now);
+      this.db
+        .prepare('INSERT INTO asset_versions (asset_id, version, manifest, report, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(manifest.id, version, JSON.stringify(manifest), JSON.stringify(report), report.sha256, now);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+    return version;
+  }
+
+  listAssets(ownerId: string): AssetSummary[] {
+    const rows = this.db
+      .prepare('SELECT a.id, a.name, a.category, a.latest, v.report FROM assets a JOIN asset_versions v ON v.asset_id = a.id AND v.version = a.latest WHERE a.owner_id = ? ORDER BY a.name')
+      .all(ownerId) as Array<{ id: string; name: string; category: string; latest: number; report: string }>;
+    return rows.map((r) => {
+      const report = JSON.parse(r.report) as AssetReport;
+      return { id: r.id, name: r.name, category: r.category, version: r.latest, triangles: report.triangles, warnings: report.warnings.length };
+    });
+  }
+
+  getAssetVersion(id: string, version: number): StoredAssetVersion | undefined {
+    const row = this.db
+      .prepare('SELECT a.owner_id, v.version, v.manifest, v.report FROM asset_versions v JOIN assets a ON a.id = v.asset_id WHERE v.asset_id = ? AND v.version = ?')
+      .get(id, version) as { owner_id: string; version: number; manifest: string; report: string } | undefined;
+    return row ? { ownerId: row.owner_id, version: row.version, manifest: JSON.parse(row.manifest), report: JSON.parse(row.report) } : undefined;
+  }
+
+  deleteAsset(ownerId: string, id: string): boolean {
+    this.db.prepare('DELETE FROM asset_versions WHERE asset_id = (SELECT id FROM assets WHERE id = ? AND owner_id = ?)').run(id, ownerId);
+    return this.db.prepare('DELETE FROM assets WHERE id = ? AND owner_id = ?').run(id, ownerId).changes > 0;
   }
 
   close(): void {

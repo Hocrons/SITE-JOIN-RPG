@@ -32,7 +32,7 @@ const toLocal = (b: Box, p: Point2): Point2 => {
 };
 
 function boxOf(e: Entity): Box | undefined {
-  if (e.visual?.kind !== 'procedural') return undefined;
+  if (!e.visual) return undefined;
   const [w, , d] = e.visual.size;
   const [sx, , sz] = e.transform.scale;
   return { cx: e.transform.position[0], cz: e.transform.position[2], ry: e.transform.rotation[1], hx: (w * sx) / 2, hz: (d * sz) / 2 };

@@ -1,3 +1,4 @@
+import { parseAssetManifest } from './asset-manifest.js';
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage } from './index.js';
 
@@ -61,5 +62,30 @@ describe('parsePrefab', () => {
     expect(parsePrefab({ ...body, entities: p.entities.map((e, i) => (i === 1 ? { ...e, parentId: 'ghost' } : e)) }, 'pf', 1).ok).toBe(false);
     expect(parsePrefab({ ...body, entities: p.entities.map((e, i) => (i === 0 ? { ...e, regionId: 'r-x' } : e)) }, 'pf', 1).ok).toBe(false);
     expect(parsePrefab({ name: '', entities: p.entities }, 'pf', 1).ok).toBe(false);
+  });
+});
+
+describe('asset.v1 manifest (VTT-040)', () => {
+  const ok = {
+    format: 'asset.v1',
+    id: 'gaveteiro-antigo',
+    name: 'Gaveteiro antigo',
+    category: 'furniture',
+    file: 'models/model.glb',
+    dimensions: [0.9, 1.2, 0.45],
+    license: { id: 'CC0-1.0', author: 'Ordem VTT' },
+    parts: [{ node: 'Drawer', name: 'Gaveta', openable: { motion: 'slide', axis: [0, 0, 1], openAmount: 0.3 }, container: { slots: ['inside'] } }],
+  };
+  it('accepts a valid manifest and rejects unsafe paths, unknown keys and bad ids', () => {
+    expect(parseAssetManifest(ok).ok).toBe(true);
+    for (const file of ['../x.glb', '/abs/model.glb', 'https://evil/model.glb', 'model.gltf', 'a/./b.glb', 'a\\b.glb', 'a//b.glb']) {
+      const r = parseAssetManifest({ ...ok, file });
+      expect(r.ok, file).toBe(false);
+    }
+    expect(parseAssetManifest({ ...ok, script: 'alert(1)' }).ok).toBe(false);
+    expect(parseAssetManifest({ ...ok, id: 'Bad Id' }).ok).toBe(false);
+    expect(parseAssetManifest({ ...ok, parts: [{ node: '../x', name: 'x' }] }).ok).toBe(false);
+    const bad = parseAssetManifest({ ...ok, license: { author: 'x' } });
+    expect(!bad.ok && bad.issues[0]!.path).toBe('license.id');
   });
 });

@@ -38,12 +38,17 @@ export interface ProceduralVisual {
   offset?: Vec3;
 }
 
-/** Placeholder for M4 asset-backed visuals. */
+/** GLB-backed visual (M4, docs/specs/ASSET_PIPELINE.md). */
 export interface AssetVisual {
   kind: 'asset';
   assetId: string;
   version: number;
+  /** Bounding box (m) of what this entity renders; used like a procedural size for footprints. */
+  size: Vec3;
+  /** Render only this node (an articulated part), moved so its pivot is the entity origin. */
   node?: string;
+  /** Part nodes rendered by child entities, hidden from this one. */
+  exclude?: string[];
 }
 
 export type Visual = ProceduralVisual | AssetVisual;

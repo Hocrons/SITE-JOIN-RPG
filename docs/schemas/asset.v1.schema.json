@@ -1,0 +1,270 @@
+{
+  "$id": "https://ordem-vtt.local/schemas/asset.v1.json",
+  "title": "Ordem VTT asset manifest v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "const": "asset.v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "furniture",
+        "prop",
+        "item",
+        "character",
+        "creature",
+        "architecture",
+        "environment"
+      ]
+    },
+    "file": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 200
+    },
+    "dimensions": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 500
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 500
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 500
+        }
+      ],
+      "items": false,
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "license": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(LicenseRef-[A-Za-z0-9.-]+|[A-Za-z0-9.+-]+)$"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 500,
+          "format": "uri"
+        },
+        "generator": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "id",
+        "author"
+      ],
+      "additionalProperties": false
+    },
+    "parts": {
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "node": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_.-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "openable": {
+            "type": "object",
+            "properties": {
+              "motion": {
+                "type": "string",
+                "enum": [
+                  "hinge",
+                  "slide"
+                ]
+              },
+              "axis": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "openAmount": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "motion",
+              "axis",
+              "openAmount"
+            ],
+            "additionalProperties": false
+          },
+          "lockable": {
+            "type": "object",
+            "properties": {
+              "locked": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "locked"
+            ],
+            "additionalProperties": false
+          },
+          "container": {
+            "type": "object",
+            "properties": {
+              "slots": {
+                "minItems": 1,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              }
+            },
+            "required": [
+              "slots"
+            ],
+            "additionalProperties": false
+          },
+          "inspectable": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            },
+            "required": [
+              "title",
+              "description"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "node",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "root": {
+      "type": "object",
+      "properties": {
+        "container": {
+          "type": "object",
+          "properties": {
+            "slots": {
+              "minItems": 1,
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            }
+          },
+          "required": [
+            "slots"
+          ],
+          "additionalProperties": false
+        },
+        "inspectable": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "title",
+            "description"
+          ],
+          "additionalProperties": false
+        },
+        "lockable": {
+          "type": "object",
+          "properties": {
+            "locked": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "locked"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "format",
+    "id",
+    "name",
+    "category",
+    "file",
+    "dimensions",
+    "license"
+  ],
+  "additionalProperties": false
+}

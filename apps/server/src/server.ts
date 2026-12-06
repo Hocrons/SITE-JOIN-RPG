@@ -1,8 +1,23 @@
 import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
+import multipart from '@fastify/multipart';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MAX_MESSAGE_BYTES, MAX_SCENE_BYTES, parseClientMessage, parsePrefab, parseSceneManifest, WS_PATH, type ServerMessage } from '@vtt/protocol';
-import { createSampleHouse, SAMPLE_USERS, worldToManifest } from '@vtt/world-core';
+import {
+  MAX_ASSET_GLB_BYTES,
+  MAX_ASSET_MANIFEST_BYTES,
+  MAX_MESSAGE_BYTES,
+  MAX_SCENE_BYTES,
+  parseAssetManifest,
+  parseClientMessage,
+  parsePrefab,
+  parseSceneManifest,
+  WS_PATH,
+  type ServerMessage,
+} from '@vtt/protocol';
+import { checkAssetAgainstReport, createSampleHouse, prefabFromAsset, projectWorld, SAMPLE_USERS, worldToManifest } from '@vtt/world-core';
+import { inspectGlb } from './asset-inspect.js';
 import type { FastifyRequest } from 'fastify';
 import type { WorldRepository } from './repository.js';
 import { SceneRoom, type RoomConnection } from './room.js';
@@ -14,6 +29,8 @@ export interface ServerOptions {
   /** Milliseconds a socket may stay unauthenticated. */
   helloTimeoutMs?: number;
   rateLimit?: { capacity: number; refillPerSecond: number };
+  /** Directory for uploaded GLBs (content-addressed). Without it the asset routes answer 503. */
+  assetsDir?: string;
 }
 
 export interface VttServer {
@@ -117,6 +134,96 @@ export function createVttServer(opts: ServerOptions): VttServer {
     return repo.deletePrefab(userId, req.params.id) ? { ok: true } : reply.code(404).send({ error: 'Prefab não encontrado.' });
   });
 
+  // Asset library (M4, docs/specs/ASSET_PIPELINE.md): upload/list per GM; files only for owners or viewers whose
+  // projection references the asset in a scene that asset owner runs as GM.
+  const assetId = /^[a-z0-9][a-z0-9-]{2,63}$/;
+  const glbPath = (sha256: string) => join(opts.assetsDir!, `${sha256}.glb`);
+  const canReadAsset = (userId: string, id: string, version: number): boolean => {
+    const stored = repo.getAssetVersion(id, version);
+    if (!stored) return false;
+    if (stored.ownerId === userId) return true;
+    for (const { sceneId, role } of repo.scenesOf(userId)) {
+      const room = getRoom(sceneId);
+      if (!room || room.memberOf(stored.ownerId)?.role !== 'gm') continue;
+      const view = projectWorld(room.fullState, { userId, role });
+      if (Object.values(view.entities).some((e) => e.visual?.kind === 'asset' && e.visual.assetId === id && e.visual.version === version)) return true;
+    }
+    return false;
+  };
+  app.register(multipart);
+  app.post<{ Querystring: { dryRun?: string } }>('/api/assets', async (req, reply) => {
+    const userId = author(req);
+    if (!userId) return reply.code(403).send({ error: 'Acesso negado.' });
+    if (!opts.assetsDir) return reply.code(503).send({ error: 'Armazenamento de assets não configurado.' });
+    if (!req.isMultipart()) return reply.code(400).send({ error: 'Envie multipart com "manifest" (JSON) e "model" (GLB).' });
+    let manifestText: string | undefined;
+    let bytes: Buffer | undefined;
+    try {
+      const limits = { fileSize: MAX_ASSET_GLB_BYTES, files: 1, fields: 1, fieldSize: MAX_ASSET_MANIFEST_BYTES, parts: 2 };
+      for await (const part of req.parts({ limits })) {
+        if (part.type === 'file') {
+          if (part.fieldname === 'model') bytes = await part.toBuffer();
+          else part.file.resume();
+        } else if (part.fieldname === 'manifest') {
+          if (part.valueTruncated) return reply.code(413).send({ error: 'asset.json grande demais (máx. 64 KiB).' });
+          manifestText = String(part.value);
+        }
+      }
+    } catch (err) {
+      const tooLarge = (err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE';
+      return reply.code(tooLarge ? 413 : 400).send({ error: tooLarge ? 'GLB grande demais (máx. 32 MiB).' : 'Upload inválido.' });
+    }
+    if (!manifestText || !bytes) return reply.code(400).send({ error: 'Faltam "manifest" e/ou "model".' });
+    let json: unknown;
+    try {
+      json = JSON.parse(manifestText);
+    } catch {
+      return reply.code(422).send({ error: 'asset.json inválido.', errors: ['O asset.json não é JSON válido.'] });
+    }
+    const parsed = parseAssetManifest(json);
+    if (!parsed.ok) return reply.code(422).send({ error: 'asset.json inválido.', errors: parsed.issues.map((i) => `${i.path || 'raiz'}: ${i.message}`) });
+    const inspected = await inspectGlb(bytes);
+    if (!inspected.ok) return reply.code(422).send({ error: 'GLB inválido.', errors: inspected.errors });
+    const check = checkAssetAgainstReport(parsed.manifest, inspected.report);
+    if (check.errors.length) return reply.code(422).send({ error: 'O asset.json não confere com o GLB.', errors: check.errors });
+    const report = { ...inspected.report, warnings: check.warnings };
+    const owner = repo.getAssetVersion(parsed.manifest.id, 1)?.ownerId;
+    if (owner && owner !== userId) return reply.code(409).send({ error: 'Já existe um asset com esse id de outro autor.' });
+    if (req.query.dryRun === '1') return { dryRun: true, report, prefab: prefabFromAsset(parsed.manifest, 1, report) };
+    const path = glbPath(report.sha256);
+    if (!existsSync(path)) {
+      writeFileSync(`${path}.tmp`, bytes);
+      renameSync(`${path}.tmp`, path);
+    }
+    const version = repo.saveAssetVersion(userId, parsed.manifest, report);
+    if (version === undefined) return reply.code(409).send({ error: 'Já existe um asset com esse id de outro autor.' });
+    return { id: parsed.manifest.id, version, report };
+  });
+  app.get('/api/assets', async (req, reply) => {
+    const userId = author(req);
+    if (!userId) return reply.code(403).send({ error: 'Acesso negado.' });
+    return { assets: repo.listAssets(userId) };
+  });
+  app.get<{ Params: { id: string; version: string } }>('/api/assets/:id/:version', async (req, reply) => {
+    const userId = author(req);
+    const version = Number(req.params.version);
+    const stored = userId && assetId.test(req.params.id) && Number.isInteger(version) ? repo.getAssetVersion(req.params.id, version) : undefined;
+    if (!stored || stored.ownerId !== userId) return reply.code(404).send({ error: 'Asset não encontrado.' });
+    return { manifest: stored.manifest, report: stored.report, prefab: prefabFromAsset(stored.manifest, version, stored.report) };
+  });
+  app.get<{ Params: { id: string; version: string } }>('/api/assets/:id/:version/model.glb', async (req, reply) => {
+    const auth = req.headers.authorization ?? '';
+    const userId = auth.startsWith('Bearer ') ? tokens.get(auth.slice(7)) : undefined;
+    const version = Number(req.params.version);
+    // Uniform 404: an asset the viewer may not see is indistinguishable from a missing one.
+    if (!userId || !opts.assetsDir || !assetId.test(req.params.id) || !Number.isInteger(version) || !canReadAsset(userId, req.params.id, version)) {
+      return reply.code(404).send({ error: 'Asset não encontrado.' });
+    }
+    const path = glbPath(repo.getAssetVersion(req.params.id, version)!.report.sha256);
+    if (!existsSync(path)) return reply.code(404).send({ error: 'Asset não encontrado.' });
+    return reply.header('content-type', 'model/gltf-binary').header('cache-control', 'private, max-age=31536000, immutable').send(readFileSync(path));
+  });
+
   // Editor authoring (docs/specs/EDITOR.md). Full state incl. GM data: GM only.
   app.get<{ Params: { sceneId: string } }>('/api/scenes/:sceneId/manifest', async (req, reply) => {
     const ctx = gmRoom(req);
@@ -149,7 +256,10 @@ export function createVttServer(opts: ServerOptions): VttServer {
     app.post('/api/dev/reset', async (_req, reply) => {
       const room = getRoom(SAMPLE_SCENE_ID);
       if (!room) return reply.code(404).send({ error: 'Cena não encontrada.' });
-      for (const userId of Object.values(SAMPLE_USERS)) for (const p of repo.listPrefabs(userId)) repo.deletePrefab(userId, p.id);
+      for (const userId of Object.values(SAMPLE_USERS)) {
+        for (const p of repo.listPrefabs(userId)) repo.deletePrefab(userId, p.id);
+        for (const a of repo.listAssets(userId)) repo.deleteAsset(userId, a.id);
+      }
       const result = room.publishState('dev-reset', createSampleHouse(), room.revision, true);
       return result.ok ? { revision: result.revision } : reply.code(500).send({ error: result.message });
     });

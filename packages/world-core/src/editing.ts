@@ -38,7 +38,7 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /** Places a duplicated root beside the original: its footprint width plus a 0.25 m gap (0.5 m without a visual). */
 function duplicateOffset(e: Entity): number {
-  if (e.visual?.kind !== 'procedural') return 0.5;
+  if (!e.visual) return 0.5;
   const [x, , z] = e.visual.size;
   return Math.round((Math.max(x * e.transform.scale[0], z * e.transform.scale[2]) + 0.25) * 100) / 100;
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { prefabBodySchema, sceneManifestSchema } from './scene-manifest.js';
+import { assetManifestSchema } from './asset-manifest.js';
 
 /**
  * JSON Schema (draft 2020-12) of the authoring file formats, generated from the zod schemas that the server and the
@@ -10,5 +11,6 @@ export function authoringJsonSchemas(): Record<string, unknown> {
   return {
     'scene.v1': { $id: 'https://ordem-vtt.local/schemas/scene.v1.json', title: 'Ordem VTT scene manifest v1', ...z.toJSONSchema(sceneManifestSchema) },
     'prefab.v1': { $id: 'https://ordem-vtt.local/schemas/prefab.v1.json', title: 'Ordem VTT prefab body v1', ...z.toJSONSchema(prefabBodySchema) },
+    'asset.v1': { $id: 'https://ordem-vtt.local/schemas/asset.v1.json', title: 'Ordem VTT asset manifest v1', ...z.toJSONSchema(assetManifestSchema, { unrepresentable: 'any' }) },
   };
 }

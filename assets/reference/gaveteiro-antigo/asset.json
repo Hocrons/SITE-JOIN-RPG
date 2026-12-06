@@ -1,0 +1,23 @@
+{
+  "format": "asset.v1",
+  "id": "gaveteiro-antigo",
+  "name": "Gaveteiro antigo",
+  "category": "furniture",
+  "file": "model.glb",
+  "dimensions": [0.9, 1.2, 0.45],
+  "license": { "id": "CC0-1.0", "author": "Ordem VTT", "generator": "apps/server/scripts/build-reference-assets.ts" },
+  "parts": [
+    { "node": "Door", "name": "Porta", "openable": { "motion": "hinge", "axis": [0, 1, 0], "openAmount": -1.9 } },
+    {
+      "node": "Drawer",
+      "name": "Gaveta",
+      "openable": { "motion": "slide", "axis": [0, 0, 1], "openAmount": 0.32 },
+      "container": { "slots": ["inside"] },
+      "lockable": { "locked": false }
+    }
+  ],
+  "root": {
+    "container": { "slots": ["shelf"] },
+    "inspectable": { "title": "Gaveteiro antigo", "description": "Madeira escura, puxadores de latão. Uma porta em cima, uma gaveta embaixo." }
+  }
+}

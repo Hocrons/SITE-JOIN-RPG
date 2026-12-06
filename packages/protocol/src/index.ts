@@ -81,3 +81,4 @@ export const WS_PATH = '/ws';
 export const MAX_MESSAGE_BYTES = 64 * 1024;
 export * from './scene-manifest.js';
 export * from './json-schema.js';
+export * from './asset-manifest.js';
