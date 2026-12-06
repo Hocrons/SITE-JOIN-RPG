@@ -48,6 +48,14 @@ const componentsSchema = z.object({
     .strict()
     .optional(),
   switchable: z.object({ on: z.boolean() }).strict().optional(),
+  terrain: z.object({ difficult: z.boolean() }).strict().optional(),
+  creature: z
+    .object({
+      size: z.enum(['minusculo', 'pequeno', 'medio', 'grande', 'enorme', 'colossal']),
+      sense: z.enum(['normal', 'penumbra', 'escuro']).optional(),
+    })
+    .strict()
+    .optional(),
 }).strict();
 
 const entitySchema = z.object({

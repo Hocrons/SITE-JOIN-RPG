@@ -10,3 +10,5 @@ export * from './builders.js';
 export * from './prefabs.js';
 export * from './movement.js';
 export * from './assets.js';
+export * from './map-rules.js';
+export * from './map-grid.js';

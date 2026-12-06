@@ -129,6 +129,10 @@ export interface Components {
   movable?: Record<string, never>;
   light?: LightSource;
   switchable?: Switchable;
+  /** Area where moving costs double (terrain difícil); footprint = the entity's visual box. */
+  terrain?: { difficult: boolean };
+  /** Map-rule data of a character/creature: size category (table 7.1) and darkness senses. */
+  creature?: { size: import('./map-rules.js').SizeCategory; sense?: import('./map-rules.js').Sense };
 }
 
 /** GM-only data. Never projected to players. */
