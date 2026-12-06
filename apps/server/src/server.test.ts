@@ -284,3 +284,30 @@ describe('editor manifest endpoints (VTT-034)', () => {
     await b.close();
   });
 });
+
+describe('prefab library (VTT-033)', () => {
+  it('GM saves, lists, versions, fetches and deletes own prefabs; players are denied', async () => {
+    const { extractPrefab, createSampleHouse } = await import('@vtt/world-core');
+    const p = extractPrefab(createSampleHouse(), 'cabinet-1', { id: 'x', name: 'Armário', version: 1 });
+    if (typeof p === 'string') throw new Error(p);
+    const tgm = await login(SAMPLE_USERS.gm);
+    const tb = await login(SAMPLE_USERS.playerB);
+    const h = (tok: string) => ({ authorization: `Bearer ${tok}` });
+    const body = { name: 'Armário', entities: p.entities };
+
+    expect((await server.app.inject({ method: 'PUT', url: '/api/prefabs/pf-cab', headers: h(tb), payload: body })).statusCode).toBe(403);
+    expect((await server.app.inject({ method: 'GET', url: '/api/prefabs', headers: h(tb) })).statusCode).toBe(403);
+    const v1 = await server.app.inject({ method: 'PUT', url: '/api/prefabs/pf-cab', headers: h(tgm), payload: body });
+    expect(v1.json()).toEqual({ id: 'pf-cab', version: 1 });
+    const v2 = await server.app.inject({ method: 'PUT', url: '/api/prefabs/pf-cab', headers: h(tgm), payload: { ...body, name: 'Armário 2' } });
+    expect(v2.json().version).toBe(2);
+    const bad = await server.app.inject({ method: 'PUT', url: '/api/prefabs/pf-bad', headers: h(tgm), payload: { name: 'x', entities: p.entities.slice(1) } });
+    expect(bad.statusCode).toBe(422);
+    const list = (await server.app.inject({ method: 'GET', url: '/api/prefabs', headers: h(tgm) })).json();
+    expect(list.prefabs).toEqual([{ id: 'pf-cab', name: 'Armário 2', version: 2, entityCount: p.entities.length }]);
+    const got = (await server.app.inject({ method: 'GET', url: '/api/prefabs/pf-cab', headers: h(tgm) })).json();
+    expect(got.version).toBe(2);
+    expect((await server.app.inject({ method: 'DELETE', url: '/api/prefabs/pf-cab', headers: h(tgm) })).statusCode).toBe(200);
+    expect((await server.app.inject({ method: 'GET', url: '/api/prefabs/pf-cab', headers: h(tgm) })).statusCode).toBe(404);
+  });
+});

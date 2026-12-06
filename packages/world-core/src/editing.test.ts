@@ -55,6 +55,20 @@ describe('applyEdit', () => {
   });
 });
 
+describe('region/floor edits', () => {
+  it('renames regions and floors immutably', () => {
+    const s = createSampleHouse();
+    const next = edit(s, { type: 'batch', ops: [
+      { type: 'updateRegion', id: 'r-sala', patch: { name: 'Sala principal' } },
+      { type: 'updateFloor', id: 'floor-0', patch: { name: 'Térreo (novo)' } },
+    ] });
+    expect(next.regions['r-sala']?.name).toBe('Sala principal');
+    expect(next.floors.find((f) => f.id === 'floor-0')?.name).toBe('Térreo (novo)');
+    expect(s.regions['r-sala']?.name).toBe('Sala de estar');
+    expect(applyEdit(s, { type: 'updateRegion', id: 'nope', patch: {} }).ok).toBe(false);
+  });
+});
+
 describe('scene.v1 manifest', () => {
   it('round-trips world state', () => {
     const s = createSampleHouse();

@@ -30,6 +30,9 @@ Require `pnpm dev` running (server + client). `VTT_DB` should point to a throwaw
 - `build-flow.mjs <outdir>` — GM builds a room (new hidden region), an exterior wall and a door by clicking in the
   view, publishes; checks undo steps and that player B receives the update.
 
+- `outliner-prefab-flow.mjs <outdir>` — outliner select/F2 rename/Del, region rename, save prefab, place it in the
+  hidden kitchen, publish; player B must lose only the deleted table (copy stays secret).
+
 To stop `pnpm dev` started by an agent as a background task, use the task-stop tool, not a `ps`/kill filter.
 
 Caution: the reconnect scripts find the server via `ps` (args containing `tsx` and `src/main.ts`). Run them from a

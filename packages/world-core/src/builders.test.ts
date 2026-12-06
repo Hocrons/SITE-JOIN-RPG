@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alongWall, buildFloorSlab, buildWall, cutOpening, DOOR_HEIGHT, outwardNormal } from './builders.js';
+import { regionAt, alongWall, buildFloorSlab, buildWall, cutOpening, DOOR_HEIGHT, outwardNormal } from './builders.js';
 import { applyEdit } from './editing.js';
 import { createSampleHouse } from './fixtures/sample-house.js';
 import type { Entity } from './model.js';
@@ -59,5 +59,12 @@ describe('structure builders (VTT-032)', () => {
     expect(JSON.stringify(player)).not.toContain('r-new');
     const bad = applyEdit(s, { type: 'batch', ops: [{ type: 'addEntity', entity: slab }] }); // unknown region
     expect(bad.ok).toBe(false);
+  });
+
+  it('regionAt finds the room under a point', () => {
+    const s = createSampleHouse();
+    expect(regionAt(s, 'floor-0', [-2.5, 0])).toBe('r-sala');
+    expect(regionAt(s, 'floor-0', [3.5, 3.5])).toBe('r-cozinha');
+    expect(regionAt(s, 'floor-0', [40, 40])).toBeUndefined();
   });
 });

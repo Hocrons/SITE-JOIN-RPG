@@ -108,6 +108,7 @@ function projectEntity(state: WorldState, entity: Entity, viewer: Viewer): Proje
   const copy = clone(entity) as ProjectedEntity;
   if (viewer.role !== 'gm') {
     delete copy.gm;
+    delete copy.prefabRef;
     // Non-confidential structure of an unrevealed region is sent, but the region ID itself is secret.
     if (copy.regionId && !isRegionRevealedTo(state.regions[copy.regionId], viewer)) delete copy.regionId;
   }

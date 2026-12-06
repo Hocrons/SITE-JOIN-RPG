@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { applyDelta, type ProjectedWorld, type SceneManifestV1, type Viewer, type WorldCommand } from '@vtt/world-core';
+import { applyDelta, type PrefabV1, type ProjectedWorld, type SceneManifestV1, type Viewer, type WorldCommand } from '@vtt/world-core';
 import { PROTOCOL_VERSION, WS_PATH, type ServerMessage } from '@vtt/protocol';
-import { nextLogId, type EditorBackend, type LogEntry, type Session, type SessionStatus, type UserOption } from './types';
+import { nextLogId, type EditorBackend, type PrefabSummary, type LogEntry, type Session, type SessionStatus, type UserOption } from './types';
 
 /**
  * Network session (M2, VTT-026). The client only ever holds its own projection: snapshot + deltas.
@@ -182,7 +182,24 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
     };
+    const api = async <T,>(method: string, path: string, body?: unknown): Promise<T> => {
+      if (!tokenRef.current) throw new Error('Sem sessão autenticada.');
+      const res = await fetch(path, {
+        method,
+        headers: { authorization: `Bearer ${tokenRef.current}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      const data = (await res.json().catch(() => ({}))) as T & { error?: string; issues?: Array<{ path: string; message: string }> };
+      if (!res.ok) throw new Error([data.error ?? `HTTP ${res.status}`, ...(data.issues ?? []).slice(0, 2).map((i) => `${i.path}: ${i.message}`)].join(' · '));
+      return data;
+    };
     return {
+      listPrefabs: async () => (await api<{ prefabs: PrefabSummary[] }>('GET', '/api/prefabs')).prefabs,
+      getPrefab: (id) => api<PrefabV1>('GET', `/api/prefabs/${encodeURIComponent(id)}`),
+      savePrefab: async (id, name, entities) => (await api<{ version: number }>('PUT', `/api/prefabs/${encodeURIComponent(id)}`, { name, entities })).version,
+      deletePrefab: async (id) => {
+        await api('DELETE', `/api/prefabs/${encodeURIComponent(id)}`);
+      },
       async load() {
         const res = await call('GET');
         if (!res.ok) throw new Error(`Não foi possível carregar a cena (HTTP ${res.status}).`);

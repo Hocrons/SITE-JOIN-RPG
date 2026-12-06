@@ -13,8 +13,8 @@ export function newEntityId(baseId: string): string {
   return `${baseId.split('--')[0]!.slice(0, 40)}-c${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 }
 
-export type EditorTool = 'translate' | 'rotate' | BuildTool;
-const TRANSFORM_TOOLS: EditorTool[] = ['translate', 'rotate'];
+export type EditorTool = 'translate' | 'rotate' | 'place' | BuildTool;
+const TRANSFORM_TOOLS = ['translate', 'rotate'] as const;
 const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window'];
 
 interface ToolbarProps {
@@ -198,11 +198,12 @@ function NumberField({ label, value, onCommit }: { label: string; value: number;
 
 interface InspectorProps {
   entity: Entity;
+  onSavePrefab?: (id: string) => void;
   onLog(ok: boolean, text: string): void;
   onSelect(id: string | null): void;
 }
 
-export function EntityInspector({ entity, onLog, onSelect }: InspectorProps) {
+export function EntityInspector({ entity, onLog, onSelect, onSavePrefab }: InspectorProps) {
   const apply = (patch: EntityPatch) => {
     const r = editorStore.getState().apply({ type: 'updateEntity', id: entity.id, patch });
     if (!r.ok) onLog(false, r.message);
@@ -259,6 +260,9 @@ export function EntityInspector({ entity, onLog, onSelect }: InspectorProps) {
           {t.editor.remove}
         </button>
       </div>
+      {isRoot && !entity.structure && onSavePrefab && (
+        <button onClick={() => onSavePrefab(entity.id)}>{t.editor.saveAsPrefab}</button>
+      )}
     </section>
   );
 }

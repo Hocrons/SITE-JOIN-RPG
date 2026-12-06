@@ -47,3 +47,19 @@ describe('parseSceneManifest', () => {
     expect(parseSceneManifest('not an object').ok).toBe(false);
   });
 });
+
+import { extractPrefab, type PrefabV1 } from '@vtt/world-core';
+import { parsePrefab } from './index.js';
+
+describe('parsePrefab', () => {
+  it('accepts an extracted prefab and rejects broken ones', () => {
+    const p = extractPrefab(createSampleHouse(), 'cabinet-1', { id: 'pf', name: 'Armário', version: 1 }) as PrefabV1;
+    const body = { name: p.name, entities: p.entities };
+    const ok = parsePrefab(JSON.parse(JSON.stringify(body)), 'pf', 3);
+    expect(ok.ok && ok.prefab.version).toBe(3);
+    expect(parsePrefab({ ...body, entities: [...p.entities.slice(1), p.entities[0]] }, 'pf', 1).ok).toBe(false); // root not first
+    expect(parsePrefab({ ...body, entities: p.entities.map((e, i) => (i === 1 ? { ...e, parentId: 'ghost' } : e)) }, 'pf', 1).ok).toBe(false);
+    expect(parsePrefab({ ...body, entities: p.entities.map((e, i) => (i === 0 ? { ...e, regionId: 'r-x' } : e)) }, 'pf', 1).ok).toBe(false);
+    expect(parsePrefab({ name: '', entities: p.entities }, 'pf', 1).ok).toBe(false);
+  });
+});

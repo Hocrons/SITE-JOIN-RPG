@@ -22,6 +22,7 @@ await wait(3500);
 await gm.bringToFront();
 await gm.evaluate(() => window.__vttDebug.enterEditor());
 await wait(1000);
+const bRev0 = await b.evaluate(() => Number(/revisão (\d+)/.exec(document.querySelector('.mono')?.textContent ?? '')?.[1]));
 const draft = () => gm.evaluate(() => window.__vttDebug.editor.getState().draft);
 const click = async (w) => {
   const p = await gm.evaluate((w) => window.__vttProbe.point(w), w);
@@ -64,7 +65,7 @@ await gm.screenshot({ path: `${out}/24-build-gm.png` });
 await gm.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Publicar')?.click());
 await wait(1500);
 const bInfo = await b.evaluate(() => document.querySelector('.mono')?.textContent);
-check('player B snapshot updated', bInfo?.includes('revisão 2'), bInfo);
+check('player B snapshot updated', bInfo?.includes(`revisão ${bRev0 + 1}`), bInfo);
 await b.bringToFront();
 await b.evaluate(() => window.__vttDebug.setView({ preset: 'iso' }));
 await wait(1200);

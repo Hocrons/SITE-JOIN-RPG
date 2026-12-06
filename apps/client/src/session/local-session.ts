@@ -1,6 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
 import { applyCommand, createSampleHouse, projectWorld, SAMPLE_USERS, worldToManifest, type Viewer, type WorldCommand, type WorldState } from '@vtt/world-core';
-import { parseSceneManifest } from '@vtt/protocol';
+import { parsePrefab, parseSceneManifest } from '@vtt/protocol';
+import type { PrefabV1 } from '@vtt/world-core';
+
+/** Offline demo prefab library (memory only). */
+const localPrefabs = new Map<string, PrefabV1>();
 import { nextLogId, type EditorBackend, type LogEntry, type Session, type UserOption } from './types';
 
 /**
@@ -37,6 +41,23 @@ export function useLocalSession(enabled: boolean, initialUserId: string): Sessio
   );
 
   const editor: EditorBackend = {
+    listPrefabs: async () =>
+      [...localPrefabs.values()].map((p) => ({ id: p.id, name: p.name, version: p.version, entityCount: p.entities.length })),
+    getPrefab: async (id) => {
+      const p = localPrefabs.get(id);
+      if (!p) throw new Error('Prefab não encontrado.');
+      return p;
+    },
+    savePrefab: async (id, name, entities) => {
+      const version = (localPrefabs.get(id)?.version ?? 0) + 1;
+      const parsed = parsePrefab({ name, entities }, id, version);
+      if (!parsed.ok) throw new Error(parsed.issues[0]?.message ?? 'Prefab inválido.');
+      localPrefabs.set(id, parsed.prefab);
+      return version;
+    },
+    deletePrefab: async (id) => {
+      localPrefabs.delete(id);
+    },
     load: async () => ({ manifest: worldToManifest(state), revision: state.revision }),
     publish: async (manifest, baseRevision, force) => {
       if (!force && baseRevision !== state.revision) return { ok: false, conflict: true, message: 'A cena mudou desde que o rascunho foi carregado.' };

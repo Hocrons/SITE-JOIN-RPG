@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ProjectedEntity, Vec3 } from '@vtt/world-core';
 import type { ProjectedWorld, Viewer } from '@vtt/world-core';
-import { projectWorld, SAMPLE_USERS } from '@vtt/world-core';
+import { extractPrefab, instantiatePrefab, projectWorld, regionAt, SAMPLE_USERS, type PrefabV1 } from '@vtt/world-core';
+import { PrefabPanel } from './editor/PrefabPanel';
 import { parseSceneManifest } from '@vtt/protocol';
 import { tinykeys } from 'tinykeys';
 import { editorStore, redo, undo, useEditor } from './editor/editor-store';
+import { SceneOutliner } from './editor/SceneOutliner';
 import { duplicateEntity, EditorToolbar, EntityInspector, removeEntity, type EditorTool } from './editor/EditorPanel';
-import { NEW_REGION, openingOp, roomOp, wallOp, type BuildTool } from './editor/build-tools';
+import { NEW_REGION, openingOp, randomIds, roomOp, wallOp, type BuildTool } from './editor/build-tools';
 import { ANGLE_STEP_RAD, GRID_STEP_M, normalizeAngle, snap } from './editor/snap';
 import type { GizmoSpec } from './scene/EditGizmo';
 import { nextLogId, type LogEntry } from './session/types';
@@ -53,10 +55,13 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const [wallExterior, setWallExterior] = useState(false);
   const [roomRegion, setRoomRegion] = useState(NEW_REGION);
   const [pending, setPending] = useState<Vec3 | null>(null);
-  const isBuildTool = tool === 'wall' || tool === 'room' || tool === 'door' || tool === 'window';
+  const [placing, setPlacing] = useState<PrefabV1 | null>(null);
+  const [prefabRefresh, setPrefabRefresh] = useState(0);
+  const isBuildTool = tool === 'wall' || tool === 'room' || tool === 'door' || tool === 'window' || tool === 'place';
   const chooseTool = (next: EditorTool) => {
     setTool(next);
     setPending(null);
+    if (next !== 'place') setPlacing(null);
   };
   const [uiLog, setUiLog] = useState<LogEntry[]>([]);
   const addUiLog = useCallback((ok: boolean, text: string) => setUiLog((prev) => [{ id: nextLogId(), ok, text }, ...prev].slice(0, 8)), []);
@@ -98,6 +103,11 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
     [editing, draft],
   );
   const draftSelected = editing && selectedRaw ? draft?.entities[selectedRaw] : undefined;
+  /** Moved/placed objects take the fog region of the room under them (secrecy: no stale revealed region). */
+  const regionPatch = (floorId: string, x: number, z: number): { regionId?: string } => {
+    const region = draft ? regionAt(draft, floorId, [x, z]) : undefined;
+    return region ? { regionId: region } : {};
+  };
   const gizmo = useMemo<GizmoSpec | null>(() => {
     if (!draftSelected || draftSelected.parentId !== null || draftSelected.structure || (tool !== 'translate' && tool !== 'rotate')) return null;
     const target = draftSelected;
@@ -117,13 +127,14 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
               position: [round3(position[0]), target.transform.position[1], round3(position[2])],
               rotation: [rx, normalizeAngle(rotationY), rz],
             },
+            ...regionPatch(target.floorId, position[0], position[2]),
           },
         });
         if (!r.ok) addUiLog(false, r.message);
         return r.ok;
       },
     };
-  }, [draftSelected, tool, snapOn, addUiLog]);
+  }, [draftSelected, tool, snapOn, addUiLog, draft]);
 
   const activeFloor = world.floors.find((f) => f.index === view.floorIndex) ?? world.floors[0];
   const applyBuild = (op: ReturnType<typeof wallOp>, kind: BuildTool) => {
@@ -134,6 +145,16 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const onBuildPoint = (raw: Vec3) => {
     if (!draft || !activeFloor) return;
     const p: Vec3 = snapOn ? [snap(raw[0], GRID_STEP_M), 0, snap(raw[2], GRID_STEP_M)] : [round(raw[0]), 0, round(raw[2])];
+    if (tool === 'place') {
+      if (!placing) return;
+      const rootId = randomIds('obj');
+      const region = regionAt(draft, activeFloor.id, [p[0], p[2]]);
+      const entities = instantiatePrefab(placing, { rootId, floorId: activeFloor.id, position: p, ...(region ? { regionId: region } : {}) });
+      const r = editorStore.getState().apply({ type: 'batch', ops: entities.map((entity) => ({ type: 'addEntity' as const, entity })) });
+      addUiLog(r.ok, r.ok ? t.editor.placed(placing.name) : r.message);
+      if (r.ok) setSelected(rootId);
+      return;
+    }
     if (tool !== 'wall' && tool !== 'room') return;
     if (!pending) return setPending(p);
     const a: [number, number] = [pending[0], pending[2]];
@@ -148,6 +169,21 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       applyBuild(openingOp(draft, entity.id, [point[0], point[2]], tool, snapOn ? GRID_STEP_M : null), tool);
     } else if (tool === 'wall' || tool === 'room') {
       onBuildPoint(point); // clicking a wall face while drawing still places a point
+    }
+  };
+  const savePrefab = async (rootId: string) => {
+    if (!draft) return;
+    const name = prompt(t.editor.prefabName, draft.entities[rootId]?.name ?? '')?.trim();
+    if (!name) return;
+    const id = randomIds('pf');
+    const prefab = extractPrefab(draft, rootId, { id, name, version: 1 });
+    if (typeof prefab === 'string') return addUiLog(false, prefab);
+    try {
+      const version = await session.editor.savePrefab(id, name, prefab.entities);
+      addUiLog(true, t.editor.prefabSaved(name, version));
+      setPrefabRefresh((n) => n + 1);
+    } catch (err) {
+      addUiLog(false, err instanceof Error ? err.message : String(err));
     }
   };
   const floorRegions = activeFloor && draft ? Object.values(draft.regions).filter((r) => r.floorId === activeFloor.id) : [];
@@ -182,7 +218,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
           const r = editorStore.getState().apply({
             type: 'updateEntity',
             id: target.id,
-            patch: { floorId: floor.id, transform: { ...target.transform, position } },
+            patch: { floorId: floor.id, transform: { ...target.transform, position }, ...regionPatch(floor.id, position[0], position[2]) },
           });
           if (!r.ok) addUiLog(false, r.message);
           return;
@@ -206,6 +242,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   useEffect(() => {
     const guard = (fn: () => void) => (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.target instanceof Element && e.target.closest('.outliner')) return; // the tree handles its own keys
       e.preventDefault();
       fn();
     };
@@ -218,7 +255,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       w: guard(() => setView((v) => ({ ...v, wallMode: WALL_CYCLE[(WALL_CYCLE.indexOf(v.wallMode) + 1) % WALL_CYCLE.length]! }))),
       PageUp: guard(() => setView((v) => ({ ...v, floorIndex: Math.min(v.floorIndex + 1, floors.length - 1) }))),
       PageDown: guard(() => setView((v) => ({ ...v, floorIndex: Math.max(v.floorIndex - 1, 0) }))),
-      Escape: guard(() => (pending ? setPending(null) : setSelected(null))),
+      Escape: guard(() => (pending ? setPending(null) : tool === 'place' ? chooseTool('translate') : setSelected(null))),
       f: guard(() => focusOn(selectedRaw ?? undefined)),
       g: editorOnly(() => chooseTool('translate')),
       e: editorOnly(() => chooseTool('rotate')),
@@ -297,20 +334,44 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
           </label>
           <p className="hint">{t.shortcuts}</p>
         </section>
-        {isGm &&
-          (editing ? (
-            draft ? (
-              <EditorToolbar tool={tool} onTool={chooseTool} snapOn={snapOn} onSnap={setSnapOn} wallExterior={wallExterior} onWallExterior={setWallExterior} roomRegion={roomRegion} onRoomRegion={setRoomRegion} floorRegions={floorRegions} backend={session.editor} onLog={addUiLog} onExit={() => setEditing(false)} />
-            ) : (
-              <p className="hint">{t.editor.loading}</p>
-            )
-          ) : (
-            <section>
-              <button className="primary" onClick={() => void enterEditor()}>
-                {t.editor.enter}
-              </button>
-            </section>
-          ))}
+        {isGm && !editing && (
+          <section>
+            <button className="primary" onClick={() => void enterEditor()}>
+              {t.editor.enter}
+            </button>
+          </section>
+        )}
+        {isGm && editing && !draft && <p className="hint">{t.editor.loading}</p>}
+        {isGm && editing && draft && (
+          <>
+            <EditorToolbar
+              tool={tool}
+              onTool={chooseTool}
+              snapOn={snapOn}
+              onSnap={setSnapOn}
+              wallExterior={wallExterior}
+              onWallExterior={setWallExterior}
+              roomRegion={roomRegion}
+              onRoomRegion={setRoomRegion}
+              floorRegions={floorRegions}
+              backend={session.editor}
+              onLog={addUiLog}
+              onExit={() => setEditing(false)}
+            />
+            <PrefabPanel
+              backend={session.editor}
+              refreshKey={prefabRefresh}
+              placingId={tool === 'place' ? (placing?.id ?? null) : null}
+              onPlace={(p) => {
+                setPlacing(p);
+                setTool('place');
+                setPending(null);
+              }}
+              onLog={addUiLog}
+            />
+            {tool === 'place' && placing && <p className="hint">{t.editor.placeHint(placing.name)}</p>}
+          </>
+        )}
         {isGm && !editing && (
           <section>
             <h2>{t.regions}</h2>
@@ -366,7 +427,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
         <section>
           <h2>{t.selection}</h2>
           {editing && selected && draft?.entities[selected.id] ? (
-            <EntityInspector entity={draft.entities[selected.id]!} onLog={addUiLog} onSelect={setSelected} />
+            <EntityInspector entity={draft.entities[selected.id]!} onLog={addUiLog} onSelect={setSelected} onSavePrefab={(id) => void savePrefab(id)} />
           ) : selected ? (
             <>
               <SelectionPanel entity={selected} isGm={isGm} myCharacterId={myCharacter?.id} dispatch={dispatch} />
@@ -378,6 +439,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
             <p className="hint">{t.nothingSelected}</p>
           )}
         </section>
+        {editing && draft && <SceneOutliner draft={draft} selectedId={selectedRaw} onSelect={selectEntity} onLog={addUiLog} />}
         {myCharacter && (
           <section>
             <h2>

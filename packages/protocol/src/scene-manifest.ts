@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { manifestToWorld, validateWorld, type SceneManifestV1, type WorldState } from '@vtt/world-core';
+import { manifestToWorld, MAX_PREFAB_ENTITIES, validateWorld, type PrefabV1, type SceneManifestV1, type WorldState } from '@vtt/world-core';
 
 /** `scene.v1` file/HTTP schema (docs/specs/EDITOR.md). Untrusted input: strict, bounded. */
 const id = z.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/);
@@ -42,6 +42,7 @@ const entitySchema = z.object({
   regionId: id.optional(),
   controlledBy: z.array(id).max(64).optional(),
   externalCharacterRef: z.object({ system: text(64), id: text(128) }).strict().optional(),
+  prefabRef: z.object({ id, version: z.number().int().min(1) }).strict().optional(),
   gm: z.object({ hidden: z.boolean(), notes: text(4000).optional(), revealedTo: z.array(id).max(64).optional() }).strict(),
 }).strict();
 
@@ -99,4 +100,38 @@ export function parseSceneManifest(input: unknown, revision = 0): ManifestParseR
     return { ok: false, issues: issues.slice(0, 20).map((i) => ({ path: i.entityId ?? '', message: i.message })) };
   }
   return { ok: true, manifest: m, state };
+}
+
+/** Body of `PUT /api/prefabs/:id` (VTT-033): the server assigns id and version. */
+export const prefabBodySchema = z.object({
+  name: text(200).min(1),
+  entities: z.array(entitySchema).min(1).max(MAX_PREFAB_ENTITIES),
+}).strict();
+
+export type PrefabParseResult = { ok: true; prefab: PrefabV1 } | { ok: false; issues: ManifestIssue[] };
+
+/** Validates an untrusted prefab body: shape, single root first, unique ids, internal integrity. Never throws. */
+export function parsePrefab(input: unknown, id: string, version: number): PrefabParseResult {
+  const parsed = prefabBodySchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, issues: parsed.error.issues.slice(0, 20).map((i) => ({ path: i.path.join('.'), message: `Campo inválido: ${i.message}` })) };
+  }
+  const { name, entities } = parsed.data;
+  const dup = duplicates(entities.map((e) => e.id));
+  if (dup.length) return { ok: false, issues: dup.slice(0, 20).map((d) => ({ path: d, message: `Id duplicado: ${d}` })) };
+  const roots = entities.filter((e) => e.parentId === null);
+  if (roots.length !== 1 || entities[0]!.parentId !== null) return { ok: false, issues: [{ path: 'entities', message: 'O prefab precisa de exatamente uma raiz, em primeiro lugar.' }] };
+  const floorId = entities[0]!.floorId;
+  if (entities.some((e) => e.floorId !== floorId)) return { ok: false, issues: [{ path: 'entities', message: 'Todas as entidades devem estar no mesmo andar.' }] };
+  const state: WorldState = {
+    id: 'prefab-check',
+    revision: 0,
+    settings: { structureConfidential: false },
+    floors: [{ id: floorId, name: '', index: 0, elevation: 0, height: 3 }],
+    regions: {},
+    entities: Object.fromEntries(entities.map((e) => [e.id, e])),
+  };
+  const issues = validateWorld(state);
+  if (issues.length) return { ok: false, issues: issues.slice(0, 20).map((i) => ({ path: i.entityId ?? '', message: i.message })) };
+  return { ok: true, prefab: { format: 'prefab.v1', id, name, version, entities } };
 }

@@ -1,4 +1,4 @@
-import type { Entity, FloorId, Vec3 } from './model.js';
+import type { Entity, FloorId, Vec3, WorldState } from './model.js';
 
 /**
  * Structure generators for the editor (docs/specs/EDITOR.md, VTT-032). They return plain entities with existing
@@ -116,4 +116,22 @@ export function alongWall(wall: Entity, point: Point2): number {
   const dx = point[0] - wall.transform.position[0];
   const dz = point[1] - wall.transform.position[2];
   return dx * Math.cos(ry) - dz * Math.sin(ry);
+}
+
+/**
+ * Region of the floor slab under a floor-local point (VTT-033/038). Used when placing or moving objects so they
+ * inherit the fog of the room they end up in. Undefined when no slab with a region covers the point.
+ */
+export function regionAt(state: WorldState, floorId: FloorId, point: Point2): string | undefined {
+  for (const e of Object.values(state.entities)) {
+    if (e.floorId !== floorId || e.structure?.role !== 'floor' || !e.regionId || e.visual?.kind !== 'procedural') continue;
+    const ry = e.transform.rotation[1];
+    const dx = point[0] - e.transform.position[0];
+    const dz = point[1] - e.transform.position[2];
+    const lx = dx * Math.cos(ry) - dz * Math.sin(ry);
+    const lz = dx * Math.sin(ry) + dz * Math.cos(ry);
+    const [w, , d] = e.visual.size;
+    if (Math.abs(lx) <= w / 2 && Math.abs(lz) <= d / 2) return e.regionId;
+  }
+  return undefined;
 }

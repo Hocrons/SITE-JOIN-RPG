@@ -49,3 +49,13 @@ Verified changes only, grouped by milestone/date.
   Cômodo (2, new region hidden by default), Porta (3), Janela (4), transparent build plane + grid + pending marker.
 - Tests: world-core 27, protocol 4, client 10, server 10 PASS; typecheck/build PASS; build-flow 6/6 PASS (Firefox).
 - Finding: in "Corte automático" walls facing the camera are lowered, so openings are easier with "Levantadas".
+
+## M3 slice 4 — 2026-12-06
+
+- VTT-036 (v1): scene outliner with react-arborist (+ @dnd-kit/core peer); rename/delete keys; region rename;
+  edit ops `updateRegion`, `updateFloor`.
+- VTT-033 (v1): prefabs — domain extract/instantiate, protocol `parsePrefab`, server library (SQLite schema v2,
+  `/api/prefabs`), editor save/list/place/delete; `prefabRef` hidden from players.
+- Secrecy fix: moved/placed objects take the region of the room under them (`regionAt`), avoiding stale revealed regions.
+- Tests: world-core 31, protocol 5, client 11, server 11 PASS; typecheck/build PASS (bundle 1.48 MB, VTT-039);
+  browser flows editor 8/8, gizmo 8/8, build 6/6, outliner-prefab 9/9 PASS.

@@ -101,3 +101,14 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .inspector fieldset { min-width: 0; }
 .num-row .num-field { min-width: 0; }
 .num-field input, .text-field input { width: 100%; box-sizing: border-box; }
+.outliner [role='tree'] { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; }
+.tree-row { display: flex; align-items: center; gap: 4px; font-size: 0.85rem; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.tree-row.selected { background: #3a2a12; }
+.tree-row.hidden-entity .tree-name { color: #b49ad0; }
+.tree-icon { width: 1em; text-align: center; color: var(--muted); }
+.tree-name { overflow: hidden; text-overflow: ellipsis; }
+.tree-row input, .region-edit input { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 3px; padding: 1px 4px; min-width: 0; flex: 1; }
+.region-edit { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.region-edit li { display: flex; flex-direction: column; gap: 1px; }
+.prefab-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.prefab-list li { display: flex; justify-content: space-between; align-items: center; gap: 6px; }

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MAX_MESSAGE_BYTES, MAX_SCENE_BYTES, parseClientMessage, parseSceneManifest, WS_PATH, type ServerMessage } from '@vtt/protocol';
+import { MAX_MESSAGE_BYTES, MAX_SCENE_BYTES, parseClientMessage, parsePrefab, parseSceneManifest, WS_PATH, type ServerMessage } from '@vtt/protocol';
 import { createSampleHouse, SAMPLE_USERS, worldToManifest } from '@vtt/world-core';
 import type { FastifyRequest } from 'fastify';
 import type { WorldRepository } from './repository.js';
@@ -83,6 +83,39 @@ export function createVttServer(opts: ServerOptions): VttServer {
     return userId && room && room.memberOf(userId)?.role === 'gm' ? { room, userId } : undefined;
   };
   const notFound = { error: 'Cena não encontrada.' };
+
+  // Prefab library (VTT-033): per-user, authoring rights = GM of some scene.
+  const author = (req: FastifyRequest): string | undefined => {
+    const auth = req.headers.authorization ?? '';
+    const userId = auth.startsWith('Bearer ') ? tokens.get(auth.slice(7)) : undefined;
+    return userId && repo.isGmAnywhere(userId) ? userId : undefined;
+  };
+  const prefabId = /^[A-Za-z0-9_.:-]{1,128}$/;
+  app.get('/api/prefabs', async (req, reply) => {
+    const userId = author(req);
+    if (!userId) return reply.code(403).send({ error: 'Acesso negado.' });
+    return { prefabs: repo.listPrefabs(userId) };
+  });
+  app.get<{ Params: { id: string } }>('/api/prefabs/:id', async (req, reply) => {
+    const userId = author(req);
+    if (!userId) return reply.code(403).send({ error: 'Acesso negado.' });
+    const prefab = repo.getPrefab(userId, req.params.id);
+    return prefab ?? reply.code(404).send({ error: 'Prefab não encontrado.' });
+  });
+  app.put<{ Params: { id: string } }>('/api/prefabs/:id', { bodyLimit: 512 * 1024 }, async (req, reply) => {
+    const userId = author(req);
+    if (!userId) return reply.code(403).send({ error: 'Acesso negado.' });
+    if (!prefabId.test(req.params.id)) return reply.code(400).send({ error: 'Id inválido.' });
+    const parsed = parsePrefab(req.body, req.params.id, 0);
+    if (!parsed.ok) return reply.code(422).send({ error: 'Prefab inválido.', issues: parsed.issues });
+    const { version: _v, ...rest } = parsed.prefab;
+    return { id: req.params.id, version: repo.savePrefab(userId, rest) };
+  });
+  app.delete<{ Params: { id: string } }>('/api/prefabs/:id', async (req, reply) => {
+    const userId = author(req);
+    if (!userId) return reply.code(403).send({ error: 'Acesso negado.' });
+    return repo.deletePrefab(userId, req.params.id) ? { ok: true } : reply.code(404).send({ error: 'Prefab não encontrado.' });
+  });
 
   // Editor authoring (docs/specs/EDITOR.md). Full state incl. GM data: GM only.
   app.get<{ Params: { sceneId: string } }>('/api/scenes/:sceneId/manifest', async (req, reply) => {

@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { Role, UserId, WorldState } from '@vtt/world-core';
+import type { PrefabV1, Role, UserId, WorldState } from '@vtt/world-core';
 
 export interface Member {
   userId: UserId;
@@ -11,6 +11,13 @@ export interface StoredScene {
   sceneId: string;
   state: WorldState;
   members: Member[];
+}
+
+export interface PrefabSummary {
+  id: string;
+  name: string;
+  version: number;
+  entityCount: number;
 }
 
 export interface AuditEvent {
@@ -32,10 +39,17 @@ export interface WorldRepository {
   /** Persists a new authoritative state. Must reject non-increasing revisions. */
   saveState(sceneId: string, state: WorldState): void;
   appendAudit(event: AuditEvent): void;
+  /** True if the user is GM of at least one scene (authoring rights for the prefab library). */
+  isGmAnywhere(userId: string): boolean;
+  listPrefabs(ownerId: string): PrefabSummary[];
+  getPrefab(ownerId: string, id: string): PrefabV1 | undefined;
+  /** Inserts or replaces; returns the stored version (previous + 1). */
+  savePrefab(ownerId: string, prefab: Omit<PrefabV1, 'version'>): number;
+  deletePrefab(ownerId: string, id: string): boolean;
   close(): void;
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 export class SqliteWorldRepository implements WorldRepository {
   private readonly db: DatabaseSync;
@@ -49,7 +63,7 @@ export class SqliteWorldRepository implements WorldRepository {
   private migrate(): void {
     const row = this.db.prepare('PRAGMA user_version').get() as { user_version: number };
     if (row.user_version >= SCHEMA_VERSION) return;
-    this.db.exec(`
+    if (row.user_version < 1) this.db.exec(`
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
         display_name TEXT NOT NULL
@@ -76,8 +90,22 @@ export class SqliteWorldRepository implements WorldRepository {
         revision INTEGER NOT NULL,
         at TEXT NOT NULL
       );
-      PRAGMA user_version = ${SCHEMA_VERSION};
+      PRAGMA user_version = 1;
     `);
+    if (row.user_version < 2) {
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS prefabs (
+          owner_id TEXT NOT NULL,
+          id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          version INTEGER NOT NULL,
+          data TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (owner_id, id)
+        );
+        PRAGMA user_version = 2;
+      `);
+    }
   }
 
   getUser(userId: string) {
@@ -142,6 +170,41 @@ export class SqliteWorldRepository implements WorldRepository {
     this.db
       .prepare('INSERT INTO audit_events (scene_id, user_id, command_type, ok, code, revision, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(e.sceneId, e.userId, e.commandType, e.ok ? 1 : 0, e.code ?? null, e.revision, new Date().toISOString());
+  }
+
+  isGmAnywhere(userId: string): boolean {
+    return !!this.db.prepare("SELECT 1 FROM scene_members WHERE user_id = ? AND role = 'gm' LIMIT 1").get(userId);
+  }
+
+  listPrefabs(ownerId: string): PrefabSummary[] {
+    const rows = this.db.prepare('SELECT id, name, version, data FROM prefabs WHERE owner_id = ? ORDER BY name').all(ownerId) as Array<{
+      id: string;
+      name: string;
+      version: number;
+      data: string;
+    }>;
+    return rows.map((r) => ({ id: r.id, name: r.name, version: r.version, entityCount: (JSON.parse(r.data) as PrefabV1).entities.length }));
+  }
+
+  getPrefab(ownerId: string, id: string): PrefabV1 | undefined {
+    const row = this.db.prepare('SELECT data FROM prefabs WHERE owner_id = ? AND id = ?').get(ownerId, id) as { data: string } | undefined;
+    return row ? (JSON.parse(row.data) as PrefabV1) : undefined;
+  }
+
+  savePrefab(ownerId: string, prefab: Omit<PrefabV1, 'version'>): number {
+    const prev = this.db.prepare('SELECT version FROM prefabs WHERE owner_id = ? AND id = ?').get(ownerId, prefab.id) as { version: number } | undefined;
+    const version = (prev?.version ?? 0) + 1;
+    const data = JSON.stringify({ ...prefab, version });
+    this.db
+      .prepare(
+        'INSERT INTO prefabs (owner_id, id, name, version, data, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(owner_id, id) DO UPDATE SET name = excluded.name, version = excluded.version, data = excluded.data, updated_at = excluded.updated_at',
+      )
+      .run(ownerId, prefab.id, prefab.name, version, data, new Date().toISOString());
+    return version;
+  }
+
+  deletePrefab(ownerId: string, id: string): boolean {
+    return this.db.prepare('DELETE FROM prefabs WHERE owner_id = ? AND id = ?').run(ownerId, id).changes > 0;
   }
 
   close(): void {

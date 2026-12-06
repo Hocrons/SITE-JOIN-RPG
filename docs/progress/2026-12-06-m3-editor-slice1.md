@@ -16,3 +16,8 @@
 ## Slice 3 (same day): structure builder
 - VTT-032 v1: walls, rooms (+hidden region), doors, windows; build-flow 6/6 PASS.
   Screenshots: assets/2026-12-06-build-gm.png, assets/2026-12-06-build-playerB.png (player sees layout, room fogged).
+
+## Slice 4 (same day): outliner + prefabs
+- VTT-036 v1 (react-arborist) and VTT-033 v1 (server prefab library). outliner-prefab-flow 9/9 PASS.
+  Screenshot: assets/2026-12-06-outliner-prefab-gm.png. Secrecy fix: region follows the room under moved/placed objects.
+- Found while testing: react-arborist v5 uses Enter/Backspace (added F2/Del); first-focus scroll jump (documented).

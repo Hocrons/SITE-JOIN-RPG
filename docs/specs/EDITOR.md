@@ -65,6 +65,21 @@ projection, fog and cutaway keep working unchanged. Each tool action becomes one
 - Input: a transparent build plane at the active floor elevation receives clicks; a marker shows the pending point.
 - Not in v1: stairs authoring, wall joins/corners mitering, editing an existing opening, curved walls.
 
+## Outliner (VTT-036 v1)
+
+react-arborist tree: floors → root objects (sorted by name) → parts/contents; walls/slabs grouped in "Estrutura (N)".
+Selection syncs with the viewport. Rename: F2/Enter (entities and floors, `updateFloor`); delete: Del/Backspace (one
+`batch`). Region list below renames regions (`updateRegion`). No drag reparenting in v1.
+
+## Prefabs (VTT-033 v1)
+
+- `prefab.v1` = `{ id, name, version, entities }`, root first at origin; region/control/character links stripped;
+  external `keyItemId` dropped. Stored per user on the server (`prefabs` table), GM-only routes, version +1 per save.
+- Placing (tool "Colocar"): copies with ids `obj-…` / `obj-…--<localId>`; root gets `prefabRef {id, version}`
+  (stripped from player projections). Instances are stamps: later prefab versions do not change them (VTT-033b).
+- Secrecy rule (also for gizmo moves and floor-click placement): a moved/placed root takes the region of the floor
+  slab under it (`regionAt`), so objects never keep a stale revealed region inside a hidden room.
+
 ## Later (not v1)
 
 VTT-031 gizmos (drei TransformControls) + grid snap; VTT-032 structure builder; VTT-033 prefabs; VTT-035 autosave of

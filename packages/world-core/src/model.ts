@@ -105,6 +105,11 @@ export interface ExternalCharacterRef {
   id: string;
 }
 
+export interface PrefabRef {
+  id: string;
+  version: number;
+}
+
 export interface Entity {
   id: EntityId;
   kind: EntityKind;
@@ -120,6 +125,8 @@ export interface Entity {
   regionId?: RegionId;
   controlledBy?: UserId[];
   externalCharacterRef?: ExternalCharacterRef;
+  /** Authoring link to the prefab this root was placed from (VTT-033). Stripped for players. */
+  prefabRef?: PrefabRef;
   gm: GmData;
 }
 

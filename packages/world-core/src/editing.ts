@@ -1,4 +1,4 @@
-import type { Entity, EntityId, Region, WorldState } from './model.js';
+import type { Entity, EntityId, Floor, Region, WorldState } from './model.js';
 import { validateWorld, type ValidationIssue } from './validate.js';
 
 /** Authoring operations applied to a GM draft (docs/specs/EDITOR.md). Never sent over the realtime socket. */
@@ -13,6 +13,8 @@ export type EditOp =
   | { type: 'duplicateEntity'; id: EntityId; newId: EntityId }
   | { type: 'replaceWorld'; state: WorldState }
   | { type: 'addRegion'; region: Region }
+  | { type: 'updateRegion'; id: string; patch: Partial<Pick<Region, 'name' | 'revealedTo'>> }
+  | { type: 'updateFloor'; id: string; patch: Partial<Pick<Floor, 'name'>> }
   | { type: 'batch'; ops: EditOp[] };
 
 export type EditResult =
@@ -44,6 +46,15 @@ function apply(state: WorldState, op: EditOp): WorldState | string {
       if (state.regions[op.region.id]) return `Já existe uma região com id ${op.region.id}.`;
       if (!state.floors.some((f) => f.id === op.region.floorId)) return 'Andar inexistente.';
       return { ...state, regions: { ...state.regions, [op.region.id]: clone(op.region) } };
+    }
+    case 'updateRegion': {
+      const r = state.regions[op.id];
+      if (!r) return 'Região não encontrada.';
+      return { ...state, regions: { ...state.regions, [op.id]: { ...r, ...clone(op.patch) } } };
+    }
+    case 'updateFloor': {
+      if (!state.floors.some((f) => f.id === op.id)) return 'Andar não encontrado.';
+      return { ...state, floors: state.floors.map((f) => (f.id === op.id ? { ...f, ...clone(op.patch) } : f)) };
     }
     case 'batch': {
       let cur = state;
