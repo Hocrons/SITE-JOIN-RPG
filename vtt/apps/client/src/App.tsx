@@ -16,7 +16,7 @@ import { viewportCapture } from './scene/capture';
 
 // The outliner pulls react-arborist (~100 kB): loaded only when a GM opens the editor (VTT-039).
 const SceneOutliner = lazy(() => import('./editor/SceneOutliner').then((m) => ({ default: m.SceneOutliner })));
-import { addFloorOp, lampOp, NEW_REGION, openingOp, randomIds, roomOp, stairsOp, wallOp, type BuildTool } from './editor/build-tools';
+import { addFloorOp, lampOp, mapPieceOp, NEW_REGION, openingOp, randomIds, roomOp, stairsOp, wallOp, type BuildTool } from './editor/build-tools';
 import { ANGLE_STEP_RAD, GRID_STEP_M, normalizeAngle, snap } from './editor/snap';
 import type { GizmoSpec } from './scene/EditGizmo';
 import { nextLogId, type LogEntry } from './session/types';
@@ -26,6 +26,8 @@ import type { Session } from './session/types';
 import { WorldViewport, type FocusRequest, type FrameStats } from './scene/WorldViewport';
 import { approxWorldPosition, type CameraPreset, type ViewSettings, type WallMode } from './scene/view-settings';
 import { t } from './ui/strings';
+import { MapRulesPanel, type RulerState } from './ui/MapRulesPanel';
+import type { RulesOverlay } from './rules/overlay';
 
 const WALL_CYCLE: WallMode[] = ['cutaway', 'down', 'up'];
 
@@ -72,7 +74,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const [pending, setPending] = useState<Vec3 | null>(null);
   const [placing, setPlacing] = useState<PrefabV1 | null>(null);
   const [prefabRefresh, setPrefabRefresh] = useState(0);
-  const isBuildTool = tool === 'wall' || tool === 'room' || tool === 'door' || tool === 'window' || tool === 'stairs' || tool === 'light' || tool === 'place';
+  const isBuildTool = tool === 'wall' || tool === 'room' || tool === 'door' || tool === 'window' || tool === 'stairs' || tool === 'light' || tool === 'character' || tool === 'creature' || tool === 'terrain' || tool === 'place';
   const chooseTool = (next: EditorTool) => {
     setTool(next);
     setPending(null);
@@ -119,6 +121,8 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   }));
   const [selectedRaw, setSelected] = useState<string | null>(null);
   const [stats, setStats] = useState<FrameStats | null>(null);
+  const [rulesOverlay, setRulesOverlay] = useState<RulesOverlay | null>(null);
+  const [ruler, setRuler] = useState<RulerState>({ active: false });
   const [focus, setFocus] = useState<FocusRequest | null>(null);
 
   const selected = selectedRaw ? world.entities[selectedRaw] : undefined;
@@ -188,6 +192,13 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       const r = editorStore.getState().apply({ type: 'batch', ops: entities.map((entity) => ({ type: 'addEntity' as const, entity })) });
       addUiLog(r.ok, r.ok ? t.editor.placed(placing.name) : r.message);
       if (r.ok) setSelected(rootId);
+      return;
+    }
+    if (tool === 'character' || tool === 'creature' || tool === 'terrain') {
+      const { op, id } = mapPieceOp(draft, activeFloor.id, [p[0], p[2]], tool);
+      const r = editorStore.getState().apply(op);
+      addUiLog(r.ok, r.ok ? t.editor.built[tool] : r.message);
+      if (r.ok) setSelected(id);
       return;
     }
     if (tool === 'light') {
@@ -293,6 +304,11 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
         setSelected(null);
         return;
       }
+      if (ruler.active) {
+        const p: [number, number] = [point[0], point[2]];
+        setRuler((r) => (!r.from || r.to || r.floorId !== floorEntity.floorId ? { active: true, from: p, floorId: floorEntity.floorId } : { ...r, to: p }));
+        return;
+      }
       if (selected?.kind === 'character' && (isGm || selected.controlledBy?.includes(viewer.userId))) {
         const floor = world.floors.find((f) => f.id === selected.floorId);
         const pos: Vec3 = [round(point[0]), 0, round(point[2])];
@@ -303,7 +319,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       }
       setSelected(null);
     },
-    [selected, isGm, viewer.userId, world.floors, dispatch, editing, draft, addUiLog, snapOn],
+    [selected, isGm, viewer.userId, world.floors, dispatch, editing, draft, addUiLog, snapOn, ruler.active],
   );
 
   useEffect(() => {
@@ -332,6 +348,9 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       '4': editorOnly(() => chooseTool('window')),
       '5': editorOnly(() => chooseTool('stairs')),
       '6': editorOnly(() => chooseTool('light')),
+      '7': editorOnly(() => chooseTool('character')),
+      '8': editorOnly(() => chooseTool('creature')),
+      '9': editorOnly(() => chooseTool('terrain')),
       '$mod+KeyZ': editorOnly(undo),
       '$mod+Shift+KeyZ': editorOnly(redo),
       '$mod+KeyY': editorOnly(redo),
@@ -585,6 +604,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
           onStructureClick={editing ? (isBuildTool ? onStructureClick : (entity) => selectEntity(entity.id)) : onPlayStructureClick}
           buildPlane={editing && draft && isBuildTool ? { onClick: onBuildPoint } : null}
           markers={pending ? [pending] : []}
+          rulesOverlay={editing ? null : rulesOverlay}
           onStats={setStats}
           focus={focus}
         />
@@ -594,6 +614,16 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       </main>
 
       <aside className="panel right">
+        {!editing && (
+          <MapRulesPanel
+            world={world}
+            viewer={viewer}
+            character={selected?.kind === 'character' && (isGm || selected.controlledBy?.includes(viewer.userId)) ? selected : myCharacter}
+            ruler={ruler}
+            onRuler={setRuler}
+            onOverlay={setRulesOverlay}
+          />
+        )}
         <section>
           <h2>{t.selection}</h2>
           {editing && extraRoots.length > 0 && <p className="hint" role="status">{t.editor.multi(extraRoots.length)}</p>}

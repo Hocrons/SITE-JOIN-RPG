@@ -1,3 +1,4 @@
+import { MapRuleFields } from './MapRuleFields';
 import { useEffect, useRef, useState } from 'react';
 import { assignRoomRegionOps, closeOpeningOps, worldToManifest, type EditOp, type Entity, type EntityPatch, type LightingPreset, type LightSource, type Vec3 } from '@vtt/world-core';
 import { parseSceneManifest } from '@vtt/protocol';
@@ -13,7 +14,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 
 const TRANSFORM_TOOLS = ['translate', 'rotate'] as const;
-const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window', 'stairs', 'light'];
+const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window', 'stairs', 'light', 'character', 'creature', 'terrain'];
 
 interface ToolbarProps {
   tool: EditorTool;
@@ -276,6 +277,7 @@ export function EntityInspector({ entity, onLog, onSelect, onSavePrefab }: Inspe
           {t.editor.closeOpening}
         </button>
       )}
+      <MapRuleFields entity={entity} apply={apply} />
       {entity.components.light && <LightFields light={entity.components.light} switchable={entity.components.switchable} apply={apply} components={entity.components} />}
       {isRoot && !entity.structure && !entity.components.light && (
         <button onClick={() => apply({ components: { ...entity.components, light: { color: '#ffb36b', intensity: 4, range: 5, height: 1 }, switchable: { on: true } } })}>

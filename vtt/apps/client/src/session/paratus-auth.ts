@@ -4,6 +4,8 @@
  * Messages are accepted only from the origins configured at build time (VITE_PARATUS_ORIGINS, comma-separated).
  * The access token stays in memory (never in storage or the URL).
  */
+import { parseSheets, setSheets } from './paratus-sheets';
+
 export const PARATUS_MODE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('paratus');
 
 export interface ParatusLogin {
@@ -45,6 +47,11 @@ export function parseHandoff(data: unknown): Handoff | null {
 if (PARATUS_MODE && typeof window !== 'undefined') {
   window.addEventListener('message', (e: MessageEvent) => {
     if (!isAllowedOrigin(e.origin)) return;
+    const sheets = parseSheets(e.data);
+    if (sheets) {
+      setSheets(sheets);
+      return;
+    }
     const h = parseHandoff(e.data);
     if (!h) return;
     handoff = h;

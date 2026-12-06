@@ -1,7 +1,7 @@
 import type { Entity, FloorId, Viewer, WorldState } from './model.js';
 import { isLightOn } from './model.js';
 import { standError, walkError } from './movement.js';
-import { isVisibleTo } from './projection.js';
+import { computeVisibleIds, isVisibleTo } from './projection.js';
 import {
   cellCenter,
   cellKey,
@@ -49,14 +49,27 @@ export function footprintOf(state: WorldState, e: Entity): Footprint {
 /** Player characters are one side; everything controlled only by the GM is the other. */
 export const sideOf = (e: Entity): 'players' | 'gm' => ((e.controlledBy?.length ?? 0) > 0 ? 'players' : 'gm');
 
-export function gridRulesFor(state: WorldState, viewer: Viewer, floorId: FloorId, mover?: Entity): GridRules {
-  const visible = Object.values(state.entities).filter((e) => e.floorId === floorId && isVisibleTo(state, e.id, viewer));
+/** The world restricted to what the viewer can see (GM: everything). */
+export function knownWorld(state: WorldState, viewer: Viewer): WorldState {
+  if (viewer.role === 'gm') return state;
+  const ids = computeVisibleIds(state, viewer);
+  return { ...state, entities: Object.fromEntries(Object.entries(state.entities).filter(([id]) => ids.has(id))) };
+}
+
+/**
+ * Book grid rules for one floor as the viewer knows it. `projected: true` when `state` is already the viewer's
+ * projection (client side): nothing else is filtered.
+ */
+export function gridRulesFor(state: WorldState, viewer: Viewer, floorId: FloorId, mover?: Entity, opts: { projected?: boolean } = {}): GridRules {
+  const known = opts.projected ? state : knownWorld(state, viewer);
+  const asGm: Viewer = { userId: viewer.userId, role: 'gm' };
+  const visible = Object.values(known.entities).filter((e) => e.floorId === floorId);
   const terrain = visible.filter((e) => e.components.terrain?.difficult);
   const characters = visible.filter((e) => e.kind === 'character' && !e.parentId && e.id !== mover?.id);
   const stand = new Map<string, boolean>();
   const occupants: Occupant[] = characters.map((e) => ({
     id: e.id,
-    footprint: footprintOf(state, e),
+    footprint: footprintOf(known, e),
     ally: mover ? sideOf(e) === sideOf(mover) : false,
     size: sizeOf(e),
   }));
@@ -65,12 +78,12 @@ export function gridRulesFor(state: WorldState, viewer: Viewer, floorId: FloorId
       const k = cellKey(c);
       let v = stand.get(k);
       if (v === undefined) {
-        v = !standError(state, viewer, floorId, cellCenter(c));
+        v = !standError(known, asGm, floorId, cellCenter(c));
         stand.set(k, v);
       }
       return v;
     },
-    open: (a, b) => !walkError(state, viewer, floorId, cellCenter(a), cellCenter(b)),
+    open: (a, b) => !walkError(known, asGm, floorId, cellCenter(a), cellCenter(b)),
     difficult: (c) => {
       const [x, z] = cellCenter(c);
       return terrain.some((t) => inBox(t, x, z));
@@ -80,10 +93,10 @@ export function gridRulesFor(state: WorldState, viewer: Viewer, floorId: FloorId
 }
 
 /** Light level at a character's square (scene preset + lamps that are on and visible to the viewer). */
-export function lightAt(state: WorldState, viewer: Viewer, e: Entity): LightLevel {
+export function lightAt(state: WorldState, viewer: Viewer, e: Entity, opts: { projected?: boolean } = {}): LightLevel {
   const floor = state.floors.find((f) => f.id === e.floorId);
   const lights = Object.values(state.entities)
-    .filter((l) => l.components.light && isLightOn(l) && l.floorId === e.floorId && isVisibleTo(state, l.id, viewer))
+    .filter((l) => l.components.light && isLightOn(l) && l.floorId === e.floorId && (opts.projected || isVisibleTo(state, l.id, viewer)))
     .map((l) => ({
       position: [l.transform.position[0], (floor?.elevation ?? 0) + l.transform.position[1] + l.components.light!.height, l.transform.position[2]] as const,
       range: l.components.light!.range,

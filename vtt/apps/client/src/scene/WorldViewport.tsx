@@ -8,6 +8,8 @@ import { captureObject, viewportCapture } from './capture';
 import { EntityNode, type SceneContext } from './EntityNode';
 import { EditGizmo, GIZMO_SIZE, type GizmoSpec } from './EditGizmo';
 import { DevProbe } from './DevProbe';
+import { RulesOverlayMesh } from './RulesOverlayMesh';
+import type { RulesOverlay } from '../rules/overlay';
 import type { CameraPreset, ViewSettings } from './view-settings';
 
 export interface FrameStats {
@@ -30,6 +32,8 @@ export interface WorldViewportProps {
   /** Editor build mode: transparent click plane at the active floor (floor-local point) and pending-point markers. */
   buildPlane?: { onClick: (point: Vec3) => void } | null;
   markers?: Vec3[];
+  /** Book map rules overlay (movement, range, ruler) on its floor. */
+  rulesOverlay?: RulesOverlay | null;
 }
 
 const PRESETS: Record<CameraPreset, { pos: Vec3 }> = {
@@ -97,7 +101,7 @@ function RoomMaskUpdater() {
   return null;
 }
 
-export function WorldViewport({ world, view, selectedId, extraSelected, onSelect, onFloorClick, onStats, focus = null, gizmo = null, onStructureClick, buildPlane = null, markers = [] }: WorldViewportProps) {
+export function WorldViewport({ world, view, selectedId, extraSelected, onSelect, onFloorClick, onStats, focus = null, gizmo = null, onStructureClick, buildPlane = null, markers = [], rulesOverlay = null }: WorldViewportProps) {
   const childrenOf = useMemo(() => {
     const map = new Map<string, ProjectedEntity[]>();
     for (const e of Object.values(world.entities)) {
@@ -150,6 +154,7 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
         return (
           <group key={floor.id} position={[0, floor.elevation, 0]} visible={visible}>
             {visible && roots.map((e) => <EntityNode key={e.id} entity={e} ctx={ctx} />)}
+            {visible && rulesOverlay?.floorId === floor.id && <RulesOverlayMesh overlay={rulesOverlay} />}
           </group>
         );
       })}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import type { FichaMapa } from "@/lib/mapa3dFichas";
 
 /** Endereço fixo opcional (servidor na nuvem). Sem ele, vale o endereço que o programa do mestre grava na mesa. */
 export const URL_VTT_PADRAO = process.env.NEXT_PUBLIC_VTT_URL?.replace(/\/+$/, "") ?? "";
@@ -16,10 +17,11 @@ type Estado = "verificando" | "ligado" | "desligado";
  * Supabase (token de acesso) e a mesa só para a origem do VTT. O servidor do VTT confere tudo no Supabase:
  * papel (mestre/jogador) e personagem vêm do banco, nunca do navegador.
  */
-export function Mapa3D({ mesaId, url, altura = "calc(100dvh - 4rem)" }: { mesaId: string; url: string; altura?: string }) {
+export function Mapa3D({ mesaId, url, fichas, altura = "calc(100dvh - 4rem)" }: { mesaId: string; url: string; fichas?: Record<string, FichaMapa>; altura?: string }) {
   const quadro = useRef<HTMLIFrameElement>(null);
   const [estado, setEstado] = useState<Estado>("verificando");
   const [tentativa, setTentativa] = useState(0);
+  const [pronto, setPronto] = useState(false);
   const origem = url ? new URL(url).origin : "";
 
   useEffect(() => {
@@ -44,7 +46,10 @@ export function Mapa3D({ mesaId, url, altura = "calc(100dvh - 4rem)" }: { mesaId
       if (token) quadro.current?.contentWindow?.postMessage({ type: "paratus-vtt-auth", accessToken: token, mesaId }, origem);
     };
     const aoMensagem = (e: MessageEvent) => {
-      if (e.origin === origem && e.source === quadro.current?.contentWindow && e.data?.type === "paratus-vtt-ready") void enviar();
+      if (e.origin === origem && e.source === quadro.current?.contentWindow && e.data?.type === "paratus-vtt-ready") {
+        void enviar();
+        setPronto(true);
+      }
     };
     window.addEventListener("message", aoMensagem);
     const { data: inscricao } = sb.auth.onAuthStateChange((evento) => {
@@ -55,6 +60,12 @@ export function Mapa3D({ mesaId, url, altura = "calc(100dvh - 4rem)" }: { mesaId
       inscricao.subscription.unsubscribe();
     };
   }, [origem, mesaId, estado]);
+
+  // Deslocamento e ataques das fichas (o mesmo cálculo da Mesa 2D), sempre que mudarem.
+  useEffect(() => {
+    if (!pronto || !origem || !fichas) return;
+    quadro.current?.contentWindow?.postMessage({ type: "paratus-vtt-sheets", fichas }, origem);
+  }, [pronto, origem, fichas]);
 
   const aviso = (texto: string) => (
     <div className="grid place-items-center gap-3 rounded border border-white/20 p-10 text-center text-white/90" style={{ minHeight: "40vh" }}>

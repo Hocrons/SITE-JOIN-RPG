@@ -12,13 +12,14 @@ import {
   type Entity,
   type OpeningKind,
   type Point2,
+  type Vec3,
   type WorldState,
 } from '@vtt/world-core';
 
 export const WALL_END_SNAP_M = 0.2;
 
 /** Structure builder tools (VTT-032, docs/specs/EDITOR.md). Each returns one edit op (one undo step) or an error. */
-export type BuildTool = 'wall' | 'room' | 'door' | 'window' | 'stairs' | 'light';
+export type BuildTool = 'wall' | 'room' | 'door' | 'window' | 'stairs' | 'light' | 'character' | 'creature' | 'terrain';
 export const NEW_REGION = '__new__';
 
 export type IdFactory = (prefix: string) => string;
@@ -87,6 +88,20 @@ export function addFloorOp(draft: WorldState, ids: IdFactory = randomIds): { op:
 }
 
 /** A switchable floor lamp at the clicked point, in the room under it (VTT-037). */
+/** Book map pieces placed by a click: a player-character token, a hidden creature, or a difficult-terrain area (3×3 m). */
+export function mapPieceOp(draft: WorldState, floorId: string, p: Point2, kind: 'character' | 'creature' | 'terrain', ids: IdFactory = randomIds): { op: EditOp; id: string } {
+  const id = ids(kind === 'terrain' ? 'terreno' : kind === 'creature' ? 'criatura' : 'personagem');
+  const regionId = regionAt(draft, floorId, p);
+  const base = { id, floorId, parentId: null, transform: { position: [p[0], 0, p[1]] as Vec3, rotation: [0, 0, 0] as Vec3, scale: [1, 1, 1] as Vec3 }, ...(regionId ? { regionId } : {}) };
+  const entity: Entity =
+    kind === 'terrain'
+      ? { ...base, kind: 'prop', name: 'Terreno difícil', visual: { kind: 'procedural', shape: 'box', size: [3, 0.02, 3], color: '#5a3d22' }, components: { terrain: { difficult: true } }, gm: { hidden: false } }
+      : kind === 'creature'
+        ? { ...base, kind: 'character', name: 'Criatura', visual: { kind: 'procedural', shape: 'creature', size: [0.7, 2.1, 0.7], color: '#120d12' }, components: { creature: { size: 'medio' }, movable: {} }, gm: { hidden: true } }
+        : { ...base, kind: 'character', name: 'Agente', visual: { kind: 'procedural', shape: 'miniature', size: [0.5, 1.7, 0.5], color: '#3f6e8c' }, components: { container: { slots: ['inventory'], private: true }, movable: {}, creature: { size: 'medio' } }, gm: { hidden: false } };
+  return { op: { type: 'addEntity', entity }, id };
+}
+
 export function lampOp(draft: WorldState, floorId: string, p: Point2, ids: IdFactory = randomIds): { op: EditOp; id: string } {
   const id = ids('lamp');
   const regionId = regionAt(draft, floorId, p);

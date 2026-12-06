@@ -37,11 +37,20 @@ range text, conditions and turn order come from the sheet/combat tables (Supabas
 Secrecy: `gridRulesFor(state, viewer, …)` only uses what the viewer can see — hidden creatures do not occupy
 squares and hidden walls do not block for players (same rule as `movement.ts`), so overlays never leak.
 
+## MAP-2 — on screen (done 2026-12-06)
+
+- Site → map: `/mapa3d` posts `paratus-vtt-sheets` (deslocamento with conditions, attacks with range text/meters,
+  conditions) computed by the site exactly like the 2D board (`src/lib/mapa3dFichas.ts`); the client sanitizes it
+  (`session/paratus-sheets.ts`). Display only.
+- Panel "Regras do mapa" (`ui/MapRulesPanel.tsx`): movement squares (green = 1 move action, amber = 2, brown =
+  difficult), attack/range rings (solid = range, dashed = double at −5), target report (distance, range, cover,
+  flanking, elevation, darkness/camouflage, shooting into melee, prone/helpless from the sheet), ruler.
+- Editor: tools Personagem (7), Criatura (8, hidden), Terreno difícil (9); inspector "Regras do mapa": sheet link
+  (player characters get control: `controlledBy = paratus-pc:<id>`), size, darkness senses, difficult terrain.
+- Tests: `rules/overlay.test.ts`, e2e `map-rules.spec.ts`.
+
 ## Next (MAP-2..MAP-5, docs/BACKLOG.md)
 
-- MAP-2 client overlays: reachable squares for the selected character (deslocamento from the site), path preview,
-  ruler in squares/m, range rings per weapon (list from the sheet), cover/flank/elevation/camouflage badges on
-  hover over a target. Inspector fields for `terrain` and `creature`.
 - MAP-3 combat link: active turn from `combates/participantes` (Supabase); players move only on their turn, at
   most deslocamento per move action (server-validated with `reachable`), GM free; investida/corrida actions.
 - MAP-4 blocked squares and token sync with the 2D board (`cenas.bloqueios`, `tokens`) where a scene has both.

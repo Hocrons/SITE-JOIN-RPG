@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { enderecoMapa, Mapa3D } from "@/components/Mapa3D";
 import { useSessao } from "@/lib/sessao";
+import { useMesa } from "@/lib/useMesa";
+import { useFichasMapa } from "@/lib/mapa3dFichas";
 import { useAplicarServidorPendente } from "@/lib/mapa3d";
 
 /**
@@ -15,6 +17,8 @@ export default function PaginaMapa3D() {
   const router = useRouter();
   const { carregando, membro, mesa, eMestre } = useSessao();
   const aviso = useAplicarServidorPendente(mesa, eMestre);
+  const dados = useMesa(mesa?.id, eMestre);
+  const fichas = useFichasMapa(mesa?.id, dados);
 
   useEffect(() => {
     if (!carregando && !membro) router.replace("/");
@@ -30,7 +34,7 @@ export default function PaginaMapa3D() {
         {aviso && <span className="text-amber-200">{aviso}</span>}
         <span>{mesa.nome} · Mapa 3D</span>
       </div>
-      <Mapa3D mesaId={mesa.id} url={enderecoMapa(mesa)} />
+      <Mapa3D mesaId={mesa.id} url={enderecoMapa(mesa)} fichas={fichas} />
     </main>
   );
 }

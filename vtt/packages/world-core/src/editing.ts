@@ -4,7 +4,7 @@ import { validateWorld, type ValidationIssue } from './validate.js';
 
 /** Authoring operations applied to a GM draft (docs/specs/EDITOR.md). Never sent over the realtime socket. */
 export type EntityPatch = Partial<
-  Pick<Entity, 'name' | 'kind' | 'floorId' | 'transform' | 'visual' | 'prefabRef' | 'structure' | 'components' | 'gm' | 'regionId'>
+  Pick<Entity, 'name' | 'kind' | 'floorId' | 'transform' | 'visual' | 'prefabRef' | 'structure' | 'components' | 'gm' | 'regionId' | 'controlledBy' | 'externalCharacterRef'>
 >;
 
 export type EditOp =
@@ -115,6 +115,8 @@ function apply(state: WorldState, op: EditOp): WorldState | string {
       if (!e) return 'Entidade não encontrada.';
       const next: Entity = { ...e, ...clone(op.patch) };
       if (op.patch.regionId === undefined && 'regionId' in op.patch) delete next.regionId;
+      if (op.patch.externalCharacterRef === undefined && 'externalCharacterRef' in op.patch) delete next.externalCharacterRef;
+      if (op.patch.controlledBy === undefined && 'controlledBy' in op.patch) delete next.controlledBy;
       // Wall end points follow the wall when only its transform changes (VTT-032c).
       if (op.patch.transform && !op.patch.structure && e.structure?.ends) next.structure = { ...e.structure, ends: moveEnds(e, next) };
       return { ...state, entities: { ...state.entities, [op.id]: next } };
