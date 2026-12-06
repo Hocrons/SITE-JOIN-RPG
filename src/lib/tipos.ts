@@ -31,6 +31,9 @@ export interface Personagem {
   trilha: string | null;
   origem: string | null;
   foto_caminho: string | null;
+  /** Modo Cinema: tema escolhido pelo jogador e retrato grande (PNG com fundo transparente). */
+  tema_ficha?: string | null;
+  retrato_caminho?: string | null;
   ordem: number;
   tem_marca: boolean;
   ancora_ativa: boolean;

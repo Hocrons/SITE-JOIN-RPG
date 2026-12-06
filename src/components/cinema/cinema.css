@@ -1,0 +1,463 @@
+/* Modo Cinema da ficha. Cores e fontes vêm das variáveis do tema (lib/temasFicha.ts). */
+
+.cinema-raiz {
+  --moldura: 16px;
+  --chanfro: 10px;
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  background: var(--c-fundo);
+  color: var(--c-texto-fundo);
+  font-family: var(--f-corpo);
+  font-size: 16px;
+}
+.cinema-raiz button:focus-visible,
+.cinema-raiz select:focus-visible {
+  outline: 2px solid var(--c-destaque);
+  outline-offset: 2px;
+}
+.cinema-num {
+  font-family: var(--f-numeros);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 700;
+}
+
+/* a rolagem fica dentro da moldura: nada passa por cima das linhas douradas */
+.cinema-rolagem {
+  position: fixed;
+  inset: calc(var(--moldura) + 10px);
+  z-index: 2;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(216, 180, 90, 0.5) transparent;
+}
+
+/* ---------------------------------------------------------------- fundo */
+.cinema-fundo { position: fixed; inset: 0; z-index: 0; }
+.cinema-fundo-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cinema-granulado {
+  position: absolute;
+  inset: 0;
+  background: repeating-radial-gradient(circle at 17% 23%, rgba(216, 180, 90, 0.03) 0 1px, transparent 1px 4px);
+  mix-blend-mode: screen;
+}
+.cinema-particula {
+  position: absolute;
+  border-radius: 50%;
+  animation-name: cinema-poeira;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes cinema-poeira {
+  from { transform: translate(0, 40vh); }
+  to { transform: translate(var(--deriva), -70vh); }
+}
+
+/* ---------------------------------------------------------------- moldura */
+.cinema-moldura { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.cinema-moldura-externa { position: absolute; inset: var(--moldura); border: 2px solid var(--c-destaque); }
+.cinema-moldura-interna { position: absolute; inset: calc(var(--moldura) + 8px); border: 1px solid var(--c-destaque); }
+.cinema-moldura-faixa {
+  position: absolute;
+  left: calc(var(--moldura) + 2px);
+  right: calc(var(--moldura) + 2px);
+  height: 6px;
+  background: var(--meandro-h) repeat-x;
+  background-size: 24px 6px;
+}
+.cinema-moldura-faixa-cima { top: calc(var(--moldura) + 2px); }
+.cinema-moldura-faixa-baixo { bottom: calc(var(--moldura) + 2px); }
+.cinema-moldura-faixa-v {
+  position: absolute;
+  top: calc(var(--moldura) + 2px);
+  bottom: calc(var(--moldura) + 2px);
+  width: 6px;
+  background: var(--meandro-v) repeat-y;
+  background-size: 6px 24px;
+}
+.cinema-moldura-faixa-esq { left: calc(var(--moldura) + 2px); }
+.cinema-moldura-faixa-dir { right: calc(var(--moldura) + 2px); }
+.cinema-moldura-aguia {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 12px;
+  background: var(--c-fundo);
+  line-height: 0;
+}
+.cinema-moldura-aguia-cima { top: calc(var(--moldura) - 18px); }
+.cinema-moldura-aguia-baixo { bottom: calc(var(--moldura) - 14px); }
+
+/* ---------------------------------------------------------------- controles do topo */
+.cinema-barra-topo {
+  position: sticky;
+  z-index: 20;
+  top: 6px;
+  padding: 0 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.cinema-controle,
+.cinema-controle select {
+  border: 1px solid rgba(216, 180, 90, 0.55);
+  background: rgba(14, 26, 46, 0.85);
+  color: var(--c-texto-fundo);
+  font: 600 12px var(--f-secao);
+  letter-spacing: 0.06em;
+  padding: 5px 10px;
+  border-radius: 2px;
+}
+.cinema-controle:has(select) { padding: 0; border: 0; background: none; }
+.cinema-controle:hover:not(:has(select)) { background: rgba(216, 180, 90, 0.18); }
+.cinema-controle-sair { border-color: var(--c-destaque); }
+
+/* ---------------------------------------------------------------- grade */
+.cinema-grade {
+  position: relative;
+  z-index: 2;
+  max-width: 1640px;
+  margin: 0 auto;
+  margin-top: -30px;
+  padding: 24px 22px 48px;
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(340px, 440px);
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas:
+    "esq centro ident"
+    "esq centro recursos"
+    "esq centro secoes";
+  align-items: start;
+}
+.cinema-identidade { grid-area: ident; }
+.cinema-centro { grid-area: centro; }
+.cinema-esquerda { grid-area: esq; }
+.cinema-recursos { grid-area: recursos; }
+.cinema-secoes { grid-area: secoes; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.cinema-grade > * { min-width: 0; }
+
+.cinema-centro {
+  position: sticky;
+  top: 40px;
+  height: calc(100dvh - 2 * var(--moldura) - 100px);
+  min-height: 420px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (max-width: 1023px) {
+  .cinema-raiz { --moldura: 8px; }
+  .cinema-grade {
+    margin-top: 0;
+    padding: 18px 8px 48px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: "ident" "centro" "recursos" "esq" "secoes";
+  }
+  .cinema-centro { position: relative; top: 0; height: 42dvh; min-height: 240px; }
+  .cinema-token { width: min(56%, 240px); }
+  .cinema-token span { font-size: 56px; }
+  .cinema-barra-topo { position: relative; top: 0; padding: 22px 4px 0; }
+  .cinema-rotulo-dentro { font-size: 16px; padding: 6px 18px; letter-spacing: 0.06em; }
+  .cinema-moldura-aguia-cima { transform: translateX(-50%) scale(0.75); }
+}
+
+/* ---------------------------------------------------------------- identidade (sobre o fundo escuro) */
+.cinema-identidade { position: relative; padding-top: 8px; }
+.cinema-coroa-nome { display: block; margin: 0 0 2px 6px; }
+.cinema-nome {
+  font: 700 clamp(36px, 4.2vw, 62px) / 1.04 var(--f-nome);
+  text-transform: uppercase;
+  color: var(--c-destaque);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+  overflow-wrap: anywhere;
+}
+.cinema-linha-classe {
+  margin-top: 8px;
+  font: 600 14px var(--f-secao);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-texto-fundo-suave);
+}
+.cinema-meandro-classe { max-width: 220px; margin-top: 6px; }
+.cinema-insignias { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 12px; }
+.cinema-nex { display: inline-flex; align-items: baseline; gap: 6px; color: var(--c-destaque); }
+.cinema-nex .cinema-num { font-size: 30px; line-height: 1; }
+.cinema-rot { font: 600 12px var(--f-secao); letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-texto-fundo-suave); }
+.cinema-patente { font: 600 15px var(--f-corpo); color: var(--c-texto-fundo); }
+
+/* ---------------------------------------------------------------- painéis de pergaminho */
+.cinema-painel {
+  position: relative;
+  background: var(--c-sup);
+  color: var(--c-texto);
+  padding: 18px 18px 24px;
+  clip-path: polygon(
+    var(--chanfro) 0, calc(100% - var(--chanfro)) 0, 100% var(--chanfro), 100% calc(100% - var(--chanfro)),
+    calc(100% - var(--chanfro)) 100%, var(--chanfro) 100%, 0 calc(100% - var(--chanfro)), 0 var(--chanfro)
+  );
+}
+/* linha dourada que acompanha o chanfro por dentro */
+.cinema-painel::before,
+.cinema-painel::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.cinema-painel::before { inset: 4px; background: var(--c-borda); }
+.cinema-painel::after {
+  inset: 5px;
+  background: var(--meandro-painel) repeat-x left calc(100% - 4px) / 24px 6px, var(--c-sup);
+}
+.cinema-painel > * { position: relative; z-index: 1; }
+.cinema-secao { padding: 12px 16px 20px; }
+
+/* ---------------------------------------------------------------- atributos e perícias */
+.cinema-atributos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; gap: 2px; }
+.cinema-atributos > span { width: 100%; display: flex; justify-content: center; }
+.cinema-atributos svg { max-width: 100%; height: auto; }
+.cinema-selo-botao { min-width: 0; max-width: 100%; display: inline-flex; flex-direction: column; align-items: center; gap: 0; cursor: pointer; }
+.cinema-selo { transition: transform 150ms ease-out; filter: drop-shadow(0 1px 1px rgba(27, 35, 56, 0.35)); }
+.cinema-selo-pressionado { transform: translateY(2px); }
+.cinema-sigla { margin-top: -2px; font: 600 12px var(--f-secao); letter-spacing: 0.08em; color: var(--c-texto); }
+
+.cinema-pericias { margin-top: 10px; }
+.cinema-pericia {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr) 2.6rem 2.6rem;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  text-align: left;
+  transition: transform 150ms ease-out, background-color 150ms;
+}
+.cinema-pericias li:nth-child(even) .cinema-pericia { background: var(--c-sup2); }
+.cinema-pericia:hover { background: rgba(176, 138, 62, 0.22) !important; }
+.cinema-pressionado { transform: translateY(2px); }
+.cinema-pericia-dados {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--c-destaque2);
+  color: var(--c-texto-fundo);
+  box-shadow: 0 0 0 1.5px var(--c-borda), inset 0 0 0 1px rgba(216, 180, 90, 0.5);
+  font-size: 14px;
+}
+.cinema-pericia-nome { font: 500 16px var(--f-corpo); color: var(--c-texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cinema-pericia-attr { font: 600 11px var(--f-secao); letter-spacing: 0.06em; color: var(--c-texto-suave); text-align: center; }
+.cinema-pericia-bonus { font-size: 20px; color: var(--c-texto); text-align: right; }
+.cinema-vazio { font-style: italic; color: var(--c-texto-suave); padding: 4px 2px; }
+
+/* onda dourada ao rolar */
+.cinema-onda {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--c-destaque);
+  pointer-events: none;
+  animation: cinema-onda 300ms ease-out forwards;
+}
+.cinema-pericia .cinema-onda { left: 23px; }
+@keyframes cinema-onda {
+  from { transform: scale(0.3); opacity: 0.9; }
+  to { transform: scale(2.4); opacity: 0; }
+}
+
+/* ---------------------------------------------------------------- rótulo de seção (cauda de andorinha) */
+.cinema-rotulo {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 1px;
+  margin-left: -6px;
+  background: var(--c-borda);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%, 8px 50%);
+}
+.cinema-rotulo-dentro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 24px;
+  background: var(--c-sup2);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%, 8px 50%);
+  font: 600 18px var(--f-secao);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-texto);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cinema-rotulo-dentro > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.cinema-rotulo-extra { font: 600 13px var(--f-corpo); letter-spacing: 0; text-transform: none; color: var(--c-texto-suave); }
+.cinema-seta { color: var(--c-borda); font-size: 22px; line-height: 1; transition: transform 200ms; }
+.cinema-seta-aberta { transform: rotate(90deg); }
+
+/* ---------------------------------------------------------------- divisor */
+.cinema-divisor { display: flex; align-items: center; gap: 6px; }
+.cinema-divisor span { flex: 1; height: 1px; }
+.cinema-divisor span:first-child { background: linear-gradient(to left, var(--c-borda), transparent); }
+.cinema-divisor span:last-child { background: linear-gradient(to right, var(--c-borda), transparent); }
+
+/* ---------------------------------------------------------------- recursos */
+.cinema-recurso-rot { font: 600 15px var(--f-secao); letter-spacing: 0.08em; color: var(--c-texto); }
+.cinema-recurso-valor { font-size: 24px; line-height: 1; color: var(--c-texto); }
+.cinema-recurso-max { font-size: 16px; color: var(--c-texto-suave); }
+.cinema-blocos { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 6px; }
+.cinema-bloco {
+  width: 14px;
+  height: 10px;
+  background: var(--c-sup2);
+  box-shadow: inset 0 0 0 1px var(--cor);
+  clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% 100%, 0 100%, 0 3px);
+}
+.cinema-bloco-cheio { background: var(--cor); box-shadow: none; }
+.cinema-textura-san { background: linear-gradient(to bottom, transparent 4px, rgba(255, 255, 255, 0.5) 4px, rgba(255, 255, 255, 0.5) 5px, transparent 5px), var(--cor); }
+.cinema-textura-pe { background: radial-gradient(circle at 50% 60%, rgba(27, 35, 56, 0.85) 0 1px, transparent 1.4px), var(--cor); }
+.cinema-textura-pd { background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(255, 255, 255, 0.45) 3px 4px), var(--cor); }
+.cinema-bloco-perde { animation: cinema-bloco-perde 400ms ease-in backwards; }
+.cinema-bloco-ganha { animation: cinema-bloco-ganha 500ms ease-out backwards; }
+@keyframes cinema-bloco-perde {
+  0% { background: var(--cor); filter: none; }
+  60% { background: var(--cor); filter: brightness(0.35); }
+  100% { filter: none; }
+}
+@keyframes cinema-bloco-ganha {
+  0% { background: var(--c-sup2); filter: none; }
+  55% { filter: brightness(1.7); }
+  100% { filter: none; }
+}
+.cinema-tremer { animation: cinema-tremer 400ms ease-in-out 1; }
+@keyframes cinema-tremer {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+
+.cinema-combate { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; text-align: center; }
+.cinema-combate dt { font: 600 12px var(--f-secao); letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-texto-suave); }
+.cinema-combate dd { font-size: 30px; line-height: 1.1; color: var(--c-texto); }
+
+.cinema-botao-mini {
+  border: 1px solid var(--c-borda);
+  background: var(--c-sup2);
+  color: var(--c-texto);
+  padding: 1px 7px;
+  font-size: 14px;
+  line-height: 1.4;
+  border-radius: 2px;
+}
+.cinema-botao-mini:hover { background: var(--c-destaque2); color: var(--c-texto-fundo); }
+
+/* ---------------------------------------------------------------- seções */
+.cinema-lista { display: grid; }
+.cinema-lista-compacta { gap: 4px; }
+.cinema-habilidade + .cinema-habilidade { border-top: 1px solid rgba(176, 138, 62, 0.4); margin-top: 10px; padding-top: 10px; }
+.cinema-item-nome { font: 600 16px var(--f-corpo); color: var(--c-texto); }
+.cinema-custo { font: 600 13px var(--f-corpo); color: var(--c-texto-suave); border: 1px solid rgba(176, 138, 62, 0.7); padding: 0 6px; white-space: nowrap; }
+.cinema-texto { margin-top: 3px; font-size: 15px; line-height: 1.45; color: var(--c-texto-suave); }
+.cinema-item-rolavel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  text-align: left;
+  transition: transform 150ms ease-out, background-color 150ms;
+}
+.cinema-item-rolavel:hover { background: var(--c-sup2); }
+.cinema-item-info { grid-column: 1 / -1; font-size: 14px; color: var(--c-texto-suave); }
+.cinema-item-acao { align-self: center; font: 600 12px var(--f-secao); letter-spacing: 0.06em; }
+.cinema-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.cinema-tags li { border: 1px solid var(--c-perigo); color: var(--c-perigo); padding: 1px 8px; font-weight: 600; }
+
+/* ---------------------------------------------------------------- retrato */
+.cinema-retrato {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+  animation: cinema-halo 6s ease-in-out infinite;
+}
+@keyframes cinema-halo {
+  0%, 100% { filter: drop-shadow(0 0 18px rgba(216, 180, 90, 0.15)); }
+  50% { filter: drop-shadow(0 0 18px rgba(216, 180, 90, 0.3)); }
+}
+.cinema-token {
+  align-self: center;
+  width: min(62%, 320px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--c-destaque);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--c-destaque2);
+  animation: cinema-halo-caixa 6s ease-in-out infinite;
+}
+.cinema-token img { width: 100%; height: 100%; object-fit: cover; }
+.cinema-token span { font: 700 72px var(--f-nome); color: var(--c-destaque); }
+@keyframes cinema-halo-caixa {
+  0%, 100% { box-shadow: 0 0 18px rgba(216, 180, 90, 0.15); }
+  50% { box-shadow: 0 0 18px rgba(216, 180, 90, 0.3); }
+}
+
+/* ---------------------------------------------------------------- cartão de rolagem */
+.cinema-cartao {
+  position: fixed;
+  z-index: 30;
+  right: calc(var(--moldura) + 28px);
+  bottom: calc(var(--moldura) + 28px);
+  width: min(360px, calc(100vw - 2 * var(--moldura) - 32px));
+  padding: 16px 18px 10px;
+  background: var(--c-sup);
+  color: var(--c-texto);
+  box-shadow: inset 0 0 0 1px var(--c-borda), inset 0 0 0 4px var(--c-sup), inset 0 0 0 5px var(--c-borda);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  animation: cinema-cartao-entra 250ms ease-out;
+}
+@keyframes cinema-cartao-entra { from { transform: translateY(8px); opacity: 0; } }
+.cinema-cartao-critico { box-shadow: inset 0 0 0 2px var(--c-critico), inset 0 0 0 4px var(--c-sup), inset 0 0 0 5px var(--c-critico); }
+.cinema-cartao-fechar { position: absolute; top: 6px; right: 10px; font-size: 20px; color: var(--c-texto-suave); }
+.cinema-coroa-critico {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  margin-left: -28px;
+  animation: cinema-coroa 800ms ease-out forwards;
+}
+@keyframes cinema-coroa {
+  0% { transform: scale(0.8); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.cinema-cartao-linha + .cinema-cartao-linha { border-top: 1px solid rgba(176, 138, 62, 0.4); margin-top: 8px; padding-top: 8px; }
+.cinema-cartao-titulo { font: 600 15px var(--f-corpo); padding-right: 18px; }
+.cinema-cartao-dados { display: flex; flex-wrap: wrap; gap: 3px; flex: 1; }
+.cinema-dado { min-width: 22px; padding: 0 3px; border: 1px solid rgba(176, 138, 62, 0.8); text-align: center; font-size: 15px; }
+.cinema-cartao-total { font-size: 42px; line-height: 1; color: var(--c-texto); }
+.cinema-cartao-critico-txt { font: 600 13px var(--f-secao); letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-perigo); }
+.cinema-cartao-erro { color: var(--c-perigo); padding-right: 18px; }
+.cinema-cartao-rodape { display: flex; justify-content: center; margin-top: 8px; opacity: 0.9; }
+.cinema-cartao-rodape svg path { stroke: var(--c-borda); }
+
+/* sem movimento: efeitos que só existem enquanto animam não aparecem parados */
+@media (prefers-reduced-motion: reduce) {
+  .cinema-onda,
+  .cinema-coroa-critico { display: none; }
+}

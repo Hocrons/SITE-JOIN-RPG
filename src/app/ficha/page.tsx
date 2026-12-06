@@ -11,6 +11,7 @@ import { Quadro } from "@/components/quadro/Quadro";
 import { MesaJogador } from "@/components/tabuleiro/MesaJogador";
 import { LinhaDoTempo } from "@/components/linha/LinhaDoTempo";
 import { FichaCompleta } from "@/components/FichaCompleta";
+import { FichaCinema, useModoCinema } from "@/components/cinema/FichaCinema";
 import { CartaoApp } from "@/components/CartaoApp";
 import { FaixaInstalar } from "@/components/FaixaInstalar";
 import { Inventario } from "@/components/Inventario";
@@ -48,6 +49,7 @@ export default function PaginaFicha() {
   const [notasModo, setNotasModo] = useState<"lore" | "bloco">("lore");
   const dados = useMesa(mesa?.id, false);
   const { ativo: combateAtivo } = useCombateAtivo(mesa?.id);
+  const [cinema, setCinema] = useModoCinema(membro?.personagem_id);
 
   useEffect(() => {
     if (carregando) return;
@@ -103,6 +105,14 @@ export default function PaginaFicha() {
         {aba === "ficha" &&
           (eu ? (
             <>
+              <button
+                onClick={() => setCinema(true)}
+                className="mb-3 flex w-full items-center justify-center gap-2 rounded-sm border border-ouro-escuro/60 bg-marinho px-3 py-2.5 text-pergaminho shadow"
+              >
+                <span className="titulo">Abrir modo Cinema</span>
+                <span className="text-sm text-pergaminho/70">ficha em tela cheia, com tema</span>
+              </button>
+              {cinema && <FichaCinema personagem={eu} dados={dados} onSair={() => setCinema(false)} />}
               <FichaCompleta personagem={eu} dados={dados} eMestre={false} />
               <div id="no-celular" className="mt-7">
                 <CartaoApp mesaId={mesa.id} personagemId={membro.personagem_id} />
