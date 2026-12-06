@@ -21,3 +21,7 @@
 - VTT-036 v1 (react-arborist) and VTT-033 v1 (server prefab library). outliner-prefab-flow 9/9 PASS.
   Screenshot: assets/2026-12-06-outliner-prefab-gm.png. Secrecy fix: region follows the room under moved/placed objects.
 - Found while testing: react-arborist v5 uses Enter/Backspace (added F2/Del); first-focus scroll jump (documented).
+
+## Slice 5 (same day): lazy outliner + autosave
+- VTT-039 and VTT-035 done; all 5 browser flows PASS on a fresh DB. Lesson: lazy-loading the small inspector caused
+  a ~1 s first-selection delay in headless; only the heavy outliner is lazy now.

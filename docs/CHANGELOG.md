@@ -59,3 +59,10 @@ Verified changes only, grouped by milestone/date.
 - Secrecy fix: moved/placed objects take the region of the room under them (`regionAt`), avoiding stale revealed regions.
 - Tests: world-core 31, protocol 5, client 11, server 11 PASS; typecheck/build PASS (bundle 1.48 MB, VTT-039);
   browser flows editor 8/8, gizmo 8/8, build 6/6, outliner-prefab 9/9 PASS.
+
+## M3 slice 5 — 2026-12-06
+
+- VTT-039: outliner chunk lazy-loaded (main bundle back to 1.38 MB); editor helpers moved to `editor/actions.ts`.
+- VTT-035: draft autosave to browser storage + recovery prompt; cleared on publish/discard.
+- Tests: world-core 31, protocol 5, client 13, server 11 PASS; typecheck/build PASS; browser flows outliner-prefab 9/9,
+  gizmo 8/8, editor 8/8, build 6/6, autosave 5/5 PASS (fresh DB, one run each).

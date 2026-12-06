@@ -1,7 +1,7 @@
 # Project status
 
 Updated: 2026-12-06 (-03), session 2
-Current milestone: M3 — Core authoring (slices 1–4 done); M2 core done; M1 spike gate VTT-012 still awaiting owner's manual run
+Current milestone: M3 — Core authoring (slices 1–5 done); M2 core done; M1 spike gate VTT-012 still awaiting owner's manual run
 Repository state: local Git `main`, no remote. Last commit: see `git log -1` ("Add networked client session…"). Working tree clean after commit.
 
 ## Current product state
@@ -16,7 +16,7 @@ Works today:
 
 - Scene editor v1 (GM): "Editar cena" loads a draft (`scene.v1`), inspector (name/position/rotation Y/hidden),
   move/rotate gizmos with grid snap (G/E), structure builder (walls, rooms + regions, doors, windows; keys 1–4), scene outliner (react-arborist) with region rename, prefab library (save/place/delete,
-  server-stored per GM; placed/moved objects take the room's region), snapped floor-click placement, duplicate/delete, undo/redo (zustand + zundo), export/import JSON, publish (GM-only HTTP,
+  server-stored per GM; placed/moved objects take the room's region), snapped floor-click placement, duplicate/delete, undo/redo (zustand + zundo), export/import JSON, draft autosave + recovery, publish (GM-only HTTP,
   409 on conflict with confirm-to-force). Players receive projected snapshots after publish.
 
 Missing / prototype only:
@@ -27,16 +27,16 @@ Missing / prototype only:
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
-- Task: M3. VTT-030 v1, VTT-034 v1 DONE; VTT-031 partial (gizmos + snap; multi-select/group pending); VTT-032/033/036 v1 done. Next: VTT-039 lazy editor, VTT-035 autosave, VTT-032b stairs/floors.
+- Task: M3. VTT-030 v1, VTT-034 v1 DONE; VTT-031 partial (gizmos + snap; multi-select/group pending); VTT-032/033/035/036/039 v1 done. Next: VTT-032b stairs/floors.
 - Relevant files: packages/world-core/src/{editing,manifest}.ts, packages/protocol/src/scene-manifest.ts,
   apps/server/src/{server,room}.ts (manifest routes, publishState), apps/client/src/editor/*, docs/specs/EDITOR.md
 
 ## Recent verified changes
-- See docs/CHANGELOG.md "M3 slice 1/2/3/4" (2026-12-06).
+- See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
 ## Validation (2026-12-06, session 2)
-- PASS: `pnpm test` → world-core 31, protocol 5, client 11, server 11. `pnpm typecheck`, `pnpm build` (bundle 1.48 MB, R-11 → VTT-039).
-- PASS: `tools/visual-check/outliner-prefab-flow.mjs` 9/9; editor/gizmo/build flows re-run without failures.
+- PASS: `pnpm test` → world-core 31, protocol 5, client 13, server 11. `pnpm typecheck`, `pnpm build` (main 1.38 MB + outliner chunk 106 kB, R-11).
+- PASS: browser flows (fresh DB, one run each): outliner-prefab 9/9, gizmo 8/8, editor 8/8, build 6/6, autosave 5/5.
 - PASS: `tools/visual-check/build-flow.mjs` 6/6 (room + exterior wall + door, publish → player).
 - PASS: `tools/visual-check/gizmo-flow.mjs` 8/8 (real drags of translate arrow and rotate ring).
 - PASS: `tools/visual-check/editor-flow.mjs` 8/8 (Firefox headless): edit X, Ctrl+Z/Ctrl+Shift+Z, Ctrl+D, publish,
@@ -57,7 +57,8 @@ Missing / prototype only:
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. Next: VTT-039 (lazy-load editor), VTT-035 (draft autosave/recovery in browser storage), VTT-032b (stairs, add floor).
+2. Next: VTT-032b (stairs + add/remove floor), then M3 gate review (scenario 5) and VTT-031b multi-select.
+   Consider VTT-029 (Playwright suite) soon: 6 ad-hoc puppeteer flows now exist.
 3. Checks: `pnpm test && pnpm typecheck && pnpm build`; `pnpm dev` + `tools/visual-check/*-flow.mjs` (fresh VTT_DB).
 
 ## Deferred work

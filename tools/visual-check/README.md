@@ -33,6 +33,11 @@ Require `pnpm dev` running (server + client). `VTT_DB` should point to a throwaw
 - `outliner-prefab-flow.mjs <outdir>` — outliner select/F2 rename/Del, region rename, save prefab, place it in the
   hidden kitchen, publish; player B must lose only the deleted table (copy stays secret).
 
+- `autosave-flow.mjs` — outliner chunk not loaded before the editor opens; draft survives reload (recover prompt);
+  storage cleared after publish.
+
+Run each script once per fresh `VTT_DB` (several of them publish and change the scene).
+
 To stop `pnpm dev` started by an agent as a background task, use the task-stop tool, not a `ps`/kill filter.
 
 Caution: the reconnect scripts find the server via `ps` (args containing `tsx` and `src/main.ts`). Run them from a

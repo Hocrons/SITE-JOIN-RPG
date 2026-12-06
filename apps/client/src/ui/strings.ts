@@ -89,6 +89,9 @@ export const t = {
     prefabName: 'Nome do prefab:',
     prefabSaved: (name: string, v: number) => `Prefab salvo: ${name} (v${v}).`,
     prefabDeleteConfirm: (name: string) => `Excluir o prefab "${name}"? Objetos já colocados não mudam.`,
+    recover: (when: string, base: number, current: number) =>
+      `Há um rascunho não publicado salvo neste navegador (${when}, baseado na revisão ${base}; a cena está na revisão ${current}). Recuperar? Cancelar descarta o rascunho.`,
+    recovered: 'Rascunho recuperado.',
     inspector: 'Propriedades',
     name: 'Nome',
     position: 'Posição (m)',

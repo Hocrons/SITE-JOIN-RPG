@@ -24,6 +24,7 @@ const gm = await open('gm-1');
 const b = await open('player-b');
 await wait(3500);
 const bBefore = await b.evaluate(() => document.querySelector('.mono')?.textContent);
+await gm.bringToFront(); // lazy editor chunks resolve only in the active tab (headless)
 
 await clickText(gm, 'Editar cena');
 await wait(1000);

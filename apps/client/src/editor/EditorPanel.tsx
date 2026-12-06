@@ -4,16 +4,14 @@ import { parseSceneManifest } from '@vtt/protocol';
 import type { EditorBackend } from '../session/types';
 import { t } from '../ui/strings';
 import { NEW_REGION, type BuildTool } from './build-tools';
+import type { EditorTool } from './actions';
 import { editorStore, redo, undo, useEditor, useEditorHistory } from './editor-store';
+import { duplicateEntity, removeEntity } from './actions';
 
 const RAD = Math.PI / 180;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function newEntityId(baseId: string): string {
-  return `${baseId.split('--')[0]!.slice(0, 40)}-c${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
-}
 
-export type EditorTool = 'translate' | 'rotate' | 'place' | BuildTool;
 const TRANSFORM_TOOLS = ['translate', 'rotate'] as const;
 const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window'];
 
@@ -265,17 +263,4 @@ export function EntityInspector({ entity, onLog, onSelect, onSavePrefab }: Inspe
       )}
     </section>
   );
-}
-
-export function duplicateEntity(id: string, onLog: InspectorProps['onLog'], onSelect: InspectorProps['onSelect']): void {
-  const newId = newEntityId(id);
-  const r = editorStore.getState().apply({ type: 'duplicateEntity', id, newId });
-  if (r.ok) onSelect(newId);
-  else onLog(false, r.message);
-}
-
-export function removeEntity(id: string, onLog: InspectorProps['onLog'], onSelect: InspectorProps['onSelect']): void {
-  const r = editorStore.getState().apply({ type: 'removeEntity', id });
-  if (r.ok) onSelect(null);
-  else onLog(false, r.message);
 }

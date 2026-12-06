@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ProjectedEntity, Vec3 } from '@vtt/world-core';
 import type { ProjectedWorld, Viewer } from '@vtt/world-core';
 import { extractPrefab, instantiatePrefab, projectWorld, regionAt, SAMPLE_USERS, type PrefabV1 } from '@vtt/world-core';
-import { PrefabPanel } from './editor/PrefabPanel';
 import { parseSceneManifest } from '@vtt/protocol';
 import { tinykeys } from 'tinykeys';
 import { editorStore, redo, undo, useEditor } from './editor/editor-store';
-import { SceneOutliner } from './editor/SceneOutliner';
-import { duplicateEntity, EditorToolbar, EntityInspector, removeEntity, type EditorTool } from './editor/EditorPanel';
+import { duplicateEntity, removeEntity, type EditorTool } from './editor/actions';
+import { clearDraft, draftKey, loadDraft, startAutosave } from './editor/autosave';
+
+import { EditorToolbar, EntityInspector } from './editor/EditorPanel';
+import { PrefabPanel } from './editor/PrefabPanel';
+
+// The outliner pulls react-arborist (~100 kB): loaded only when a GM opens the editor (VTT-039).
+const SceneOutliner = lazy(() => import('./editor/SceneOutliner').then((m) => ({ default: m.SceneOutliner })));
 import { NEW_REGION, openingOp, randomIds, roomOp, wallOp, type BuildTool } from './editor/build-tools';
 import { ANGLE_STEP_RAD, GRID_STEP_M, normalizeAngle, snap } from './editor/snap';
 import type { GizmoSpec } from './scene/EditGizmo';
@@ -73,13 +78,27 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       const { manifest, revision } = await session.editor.load();
       const parsed = parseSceneManifest(manifest, revision);
       if (!parsed.ok) throw new Error(parsed.issues[0]?.message ?? 'Manifesto inválido.');
-      editorStore.getState().begin(parsed.state, revision);
+      const key = draftKey(parsed.state.id, viewer.userId);
+      const saved = loadDraft(localStorage, key);
+      if (saved && confirm(t.editor.recover(new Date(saved.savedAt).toLocaleString('pt-BR'), saved.baseRevision, revision))) {
+        editorStore.getState().begin(saved.draft, saved.baseRevision);
+        editorStore.setState({ dirty: true });
+        addUiLog(true, t.editor.recovered);
+      } else {
+        clearDraft(localStorage, key);
+        editorStore.getState().begin(parsed.state, revision);
+      }
     } catch (err) {
       setEditing(false);
       addUiLog(false, err instanceof Error ? err.message : String(err));
     }
   };
   useEffect(() => () => editorStore.getState().end(), []);
+  const draftSceneId = editing ? draft?.id : undefined;
+  useEffect(() => {
+    if (!draftSceneId) return;
+    return startAutosave(editorStore, draftKey(draftSceneId, viewer.userId), localStorage, (m) => addUiLog(false, m));
+  }, [draftSceneId, viewer.userId, addUiLog]);
 
   const [view, setView] = useState<ViewSettings>(() => ({
     floorIndex: 0,
@@ -356,7 +375,10 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
               floorRegions={floorRegions}
               backend={session.editor}
               onLog={addUiLog}
-              onExit={() => setEditing(false)}
+              onExit={() => {
+                if (draft) clearDraft(localStorage, draftKey(draft.id, viewer.userId));
+                setEditing(false);
+              }}
             />
             <PrefabPanel
               backend={session.editor}
@@ -439,7 +461,11 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
             <p className="hint">{t.nothingSelected}</p>
           )}
         </section>
-        {editing && draft && <SceneOutliner draft={draft} selectedId={selectedRaw} onSelect={selectEntity} onLog={addUiLog} />}
+        {editing && draft && (
+          <Suspense fallback={null}>
+            <SceneOutliner draft={draft} selectedId={selectedRaw} onSelect={selectEntity} onLog={addUiLog} />
+          </Suspense>
+        )}
         {myCharacter && (
           <section>
             <h2>

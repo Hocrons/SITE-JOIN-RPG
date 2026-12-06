@@ -15,6 +15,8 @@ Status: **v1 specified 2026-12-06** — slice 1 (VTT-030 + VTT-034) implemented;
   validates, replaces the state with `revision = current + 1`, persists, audits `publishScene`, and sends every
   connected viewer a fresh **projected** snapshot (ADR-0002). If `baseRevision` ≠ current revision (e.g. players
   opened a drawer meanwhile) → `409 CONFLICT` unless `force: true` (GM confirms overwrite).
+- **Autosave (VTT-035)**: unpublished drafts are written to the GM's browser storage (`vtt.draft.v1.<scene>.<user>`,
+  debounced); opening the editor offers recovery; publish or discard clears it. Contains GM secrets: GM device only.
 - **Export/Import**: the draft can be downloaded/uploaded as a `scene.v1` JSON file. Import replaces the draft (undoable).
   Exported files contain GM secrets: UI warns before download.
 
