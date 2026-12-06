@@ -50,6 +50,7 @@ Missing / prototype only:
 - Role always from server-side membership; hidden/missing targets → identical `NOT_FOUND`.
 
 ## Blockers / open questions
+- Owner: choose identity for VTT-050 (A own accounts — recommended / B invite links only / C wait for tabletop app); see docs/progress/m5-plan.md.
 - Owner: run VTT-012 checklist (docs/TESTING.md) and report FPS/issues; confirm A-02 (group size) and A-03 (map layout non-confidential by default).
 - Owner: tabletop React repository access when available (VTT-090).
 
