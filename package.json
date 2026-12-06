@@ -2,11 +2,15 @@
   "name": "ordem-vtt",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "dev": "pnpm --filter @vtt/client dev",
+    "dev": "pnpm --parallel --filter @vtt/server --filter @vtt/client dev",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
-    "build": "pnpm -r --if-present build"
+    "build": "pnpm -r --if-present build",
+    "dev:client": "pnpm --filter @vtt/client dev",
+    "dev:server": "pnpm --filter @vtt/server dev"
   }
 }

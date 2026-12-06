@@ -16,25 +16,28 @@ pnpm build       # vite production build of the client
 |---|---|---|---|
 | Domain unit | vitest | commands, projection/secrecy, containment invariants (`packages/world-core/src/*.test.ts`) | Active |
 | Client pure logic | vitest | cutaway decisions, positions (`apps/client/src/**/*.test.ts`) | Active |
-| Secrecy payload checks | vitest | serialize projection, assert secret strings/IDs absent | Active (local); WS-level in VTT-027 |
-| Protocol/contract | vitest + zod | message schemas, TabletopPort mock contracts | Planned (VTT-021, VTT-055) |
-| Multiplayer integration | vitest + ws clients | join/move/open/reveal/reconnect, payload inspection | Planned (VTT-027) |
-| Browser E2E / visual | puppeteer-core (Firefox) now; Playwright later | spike flows + screenshots | Ad hoc script `tools/visual-check/` |
+| Secrecy payload checks | vitest | serialize projection, assert secret strings/IDs absent | Active (domain + WS level) |
+| Protocol/contract | vitest + zod | message schemas (`packages/protocol`) active; TabletopPort mock contracts planned (VTT-055) |  |
+| Multiplayer integration | vitest + real ws clients + temp SQLite | scenarios 1/2/3/6, reconnect, restart persistence, authz, idempotency, rate limit (`apps/server/src/server.test.ts`) | Active |
+| Browser E2E / visual | puppeteer-core (Firefox) | spike flow, multi-tab reveal, server restart, late server | Ad hoc scripts `tools/visual-check/` (suite: VTT-029) |
 | Performance | in-app FPS probe; benchmark scene | VTT-061 | Not started |
 
 ## Manual checklist — spike gate VTT-012 (run on owner hardware)
 
-Run `pnpm dev`, open http://localhost:5173 in Chrome/Firefox desktop.
+Run `pnpm dev`, open http://localhost:5173/?user=gm-1 and a second window http://localhost:5173/?user=player-b
+(and optionally ?user=player-a). Offline single-window variant: http://localhost:5173/?local=1.
 
 1. Orbit (drag), pan (right drag), zoom (wheel); presets T / I / P transition smoothly.
 2. Corte automático: front exterior and interior walls drop to stubs as you orbit; "Levantadas"/"Baixadas" work.
 3. Andar superior: ground floor remains, upper floor shows; roof only with "Mostrar telhado" on top floor.
 4. As Jogador A: click the cabinet door → Abrir; click the key → Pegar; click the drawer → Abrir (unlocks with key);
    the letter is visible inside the drawer and moves with it when closing/opening.
-5. Switch to Jogador B: key not visible (A's private inventory); kitchen floor dark; counter/photo/creature absent.
-6. As Mestre: "Cozinha → Todos" then switch to Jogador B → kitchen props appear; "Ocultar" removes them again.
+5. In the Jogador B window: key not visible (A's private inventory); kitchen floor dark; counter/photo/creature absent.
+6. In the Mestre window: "Cozinha → Todos" → kitchen props appear live in Jogador B's window; "Ocultar" removes them.
 7. Select your character as a player and click the floor → it moves; you cannot move the other player's character.
 8. Note the FPS overlay in the iso view on both GPUs if possible (dGPU and iGPU). Record results in PROJECT_STATUS.
+9. Stop the server (Ctrl+C in `pnpm dev`, then `pnpm dev` again): windows show Offline, then Online with the same state.
+   Note: `pnpm dev` restarts the client too; a page reload may be needed in that case.
 
 ## Last results
 

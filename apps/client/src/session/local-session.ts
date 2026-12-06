@@ -1,63 +1,57 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  applyCommand,
-  createSampleHouse,
-  projectWorld,
-  SAMPLE_USERS,
-  type ProjectedWorld,
-  type Viewer,
-  type WorldCommand,
-  type WorldState,
-} from '@vtt/world-core';
+import { applyCommand, createSampleHouse, projectWorld, SAMPLE_USERS, type Viewer, type WorldCommand, type WorldState } from '@vtt/world-core';
+import { nextLogId, type LogEntry, type Session, type UserOption } from './types';
 
 /**
- * Spike-only simulated authority (M1). Runs world-core in the browser so the UI consumes exactly what a
- * server would send: `projectWorld(state, viewer)`. Replaced by the WebSocket client store in M2 (VTT-026).
- * The full state here is NOT a security boundary — it exists only because there is no server yet.
+ * Offline demo mode (`?local=1`): runs world-core in the browser as a simulated authority.
+ * The full state lives in client memory — NOT a security boundary. Network mode is the default (VTT-026).
  */
+const LOCAL_VIEWERS: Record<string, Viewer> = {
+  [SAMPLE_USERS.gm]: { userId: SAMPLE_USERS.gm, role: 'gm' },
+  [SAMPLE_USERS.playerA]: { userId: SAMPLE_USERS.playerA, role: 'player' },
+  [SAMPLE_USERS.playerB]: { userId: SAMPLE_USERS.playerB, role: 'player' },
+};
 
-export interface ViewerOption {
-  viewer: Viewer;
-  label: string;
-}
-
-export const VIEWER_OPTIONS: ViewerOption[] = [
-  { viewer: { userId: SAMPLE_USERS.gm, role: 'gm' }, label: 'Mestre' },
-  { viewer: { userId: SAMPLE_USERS.playerA, role: 'player' }, label: 'Jogador A (Ana)' },
-  { viewer: { userId: SAMPLE_USERS.playerB, role: 'player' }, label: 'Jogador B (Bruno)' },
+const LOCAL_OPTIONS: UserOption[] = [
+  { userId: SAMPLE_USERS.gm, label: 'Mestre' },
+  { userId: SAMPLE_USERS.playerA, label: 'Jogadora A (Ana)' },
+  { userId: SAMPLE_USERS.playerB, label: 'Jogador B (Bruno)' },
 ];
 
-export interface LogEntry {
-  id: number;
-  ok: boolean;
-  text: string;
-}
-
-let logSeq = 0;
-
-export function useLocalSession() {
+export function useLocalSession(enabled: boolean, initialUserId: string): Session {
   const [state, setState] = useState<WorldState>(() => createSampleHouse());
-  const [viewer, setViewer] = useState<Viewer>(VIEWER_OPTIONS[0]!.viewer);
+  const [viewer, setViewer] = useState<Viewer>(LOCAL_VIEWERS[initialUserId] ?? LOCAL_VIEWERS[SAMPLE_USERS.gm]!);
   const [log, setLog] = useState<LogEntry[]>([]);
 
-  const projected: ProjectedWorld = useMemo(() => projectWorld(state, viewer), [state, viewer]);
-  const payloadBytes = useMemo(() => new TextEncoder().encode(JSON.stringify(projected)).length, [projected]);
+  const projected = useMemo(() => (enabled ? projectWorld(state, viewer) : null), [enabled, state, viewer]);
+  const payloadBytes = useMemo(() => (projected ? new TextEncoder().encode(JSON.stringify(projected)).length : 0), [projected]);
 
   const dispatch = useCallback(
-    (cmd: WorldCommand, successText: string): boolean => {
+    (cmd: WorldCommand, successText: string) => {
       const result = applyCommand(state, viewer, cmd);
-      const entry: LogEntry = { id: ++logSeq, ok: result.ok, text: result.ok ? successText : result.message };
-      setLog((prev) => [entry, ...prev].slice(0, 8));
+      setLog((prev) => [{ id: nextLogId(), ok: result.ok, text: result.ok ? successText : result.message }, ...prev].slice(0, 8));
       if (result.ok) setState(result.state);
-      return result.ok;
     },
     [state, viewer],
   );
 
-  const reset = useCallback(() => {
-    setState(createSampleHouse());
-    setLog([]);
-  }, []);
-
-  return { projected, viewer, setViewer, dispatch, log, reset, payloadBytes };
+  return {
+    mode: 'local',
+    status: 'online',
+    projected,
+    viewer,
+    userOptions: LOCAL_OPTIONS,
+    presence: [],
+    selectUser: (userId) => {
+      const v = LOCAL_VIEWERS[userId];
+      if (v) setViewer(v);
+    },
+    dispatch,
+    log,
+    payloadBytes,
+    reset: () => {
+      setState(createSampleHouse());
+      setLog([]);
+    },
+  };
 }

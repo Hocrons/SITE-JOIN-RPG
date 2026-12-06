@@ -9,4 +9,4 @@ Append new ADRs; supersede rather than silently rewrite. Format: context, option
 | [0003](0003-repo-layout-modular-monolith.md) | pnpm monorepo, modular monolith | Accepted |
 | [0004](0004-tabletop-integration-boundary.md) | Tabletop integration boundary (ports/adapters) | Accepted (topology pending) |
 | [0005](0005-asset-format-gltf.md) | glTF 2.0 / GLB canonical asset format | Accepted (provisional) |
-| [0006](0006-server-runtime-and-persistence.md) | Server runtime and persistence | Proposed |
+| [0006](0006-server-runtime-and-persistence.md) | Server runtime and persistence | Accepted |

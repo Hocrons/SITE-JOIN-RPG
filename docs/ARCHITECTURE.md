@@ -56,11 +56,11 @@ flowchart TB
     PRJ[projectWorld state, viewer]
     SC[Scene manifest + validation]
   end
-  subgraph server[apps/server - planned M2]
+  subgraph server[apps/server]
     WS[WebSocket gateway]
     SES[Session rooms: authoritative state per scene]
-    REPO[WorldRepository port -> Postgres]
-    TP[TabletopPort -> mock adapter]
+    REPO[WorldRepository port -> SQLite now, Postgres later]
+    TP[TabletopPort -> mock adapter - planned M5]
   end
   UI --> LS --> VP
   LS --> CMD
@@ -71,8 +71,8 @@ flowchart TB
 ```
 
 Dependency direction: apps → packages. `world-core` has no DOM/three/IO dependencies.
-In the spike (M1) the client runs `world-core` locally as a *simulated server* so projection and commands are
-exercised exactly as the server will use them.
+Default client mode is networked (`network-session.ts`). `?local=1` keeps the M1 in-browser simulated authority for
+offline demos (not secure). `?user=<id>` picks the dev user per tab.
 
 ## 4. World model (implemented in `packages/world-core/src/model.ts`)
 
@@ -101,11 +101,11 @@ Player projection removes: GM-hidden entities, entities in unrevealed regions, c
 descendants of removed entities, and the `gm` field; `structure` entities in unrevealed regions are kept only
 if `settings.structureConfidential === false`. Camera cutaways are purely visual and run on projected data.
 
-## 6. Realtime protocol *(planned M2, spec `docs/specs/MULTIPLAYER.md`)*
+## 6. Realtime protocol *(implemented M2, spec `docs/specs/MULTIPLAYER.md`)*
 
-Client → server: `command { v:1, requestId, type, payload, baseRevision }`.
-Server → client: `ack { requestId, revision }` | `error { requestId, code }` | `snapshot { revision, world }` |
-`delta { fromRevision, toRevision, upserts[], removes[] }` per viewer. Reconnect = fresh projected snapshot.
+Client → server: `hello`, `command { requestId, command }`, `ping`. Server → client: `welcome`, `snapshot`,
+per-viewer `delta`, `ack`, `error`, `presence`. Reconnect = fresh projected snapshot. Write-through SQLite persistence
+per command (ADR-0006).
 
 ## 7. Client rendering *(M1 spike)*
 

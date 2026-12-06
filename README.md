@@ -5,8 +5,9 @@ O mestre controla a narrativa; os jogadores exploram um mundo 3D compartilhado c
 "The Sims", interiores com cortes de parede, objetos interativos (gavetas, armários, portas) e névoa de guerra
 **aplicada no servidor** — o que está oculto não é enviado ao jogador.
 
-> Estado atual: **spike técnico (M1)**. Funciona localmente em um navegador, com a autoridade do servidor
-> simulada. Ainda não há multijogador, persistência ou login. Veja `docs/PROJECT_STATUS.md`.
+> Estado atual: **multijogador básico (M2)**. Servidor autoritativo com WebSocket e persistência em SQLite,
+> mestre e jogadores em janelas separadas. O login ainda é de desenvolvimento (escolha de usuário, sem senha) e
+> **não deve ser exposto à internet**. Veja `docs/PROJECT_STATUS.md`.
 
 ## Requisitos
 
@@ -17,18 +18,21 @@ O mestre controla a narrativa; os jogadores exploram um mundo 3D compartilhado c
 
 ```bash
 pnpm install
-pnpm dev          # abre em http://localhost:5173
+pnpm dev          # servidor (porta 8787) + cliente em http://localhost:5173
 pnpm test         # testes automatizados
 pnpm typecheck    # checagem de tipos
 pnpm build        # build de produção do cliente
 ```
 
-## O que testar no spike
+O estado da cena fica em `apps/server/data/vtt.sqlite` (apague o arquivo para recomeçar do zero).
 
-1. Troque a **Visão de** (Mestre / Jogador A / Jogador B) no topo — cada visão recebe só o que pode saber.
+## O que testar
+
+1. Abra duas janelas: `http://localhost:5173/?user=gm-1` (mestre) e `http://localhost:5173/?user=player-b`.
+   Cada janela recebe do servidor só o que aquele usuário pode saber. Modo offline de uma janela: `?local=1`.
 2. Gire a câmera (arrastar), mova (botão direito), zoom (roda); atalhos T/I/P, PgUp/PgDn, W, R, F.
 3. Como Jogador A: abra a porta do armário no escritório, pegue a chave, abra a gaveta e veja a carta.
-4. Como Mestre: revele/oculte regiões (painel esquerdo) e veja o efeito na visão dos jogadores.
+4. Como Mestre: revele/oculte regiões (painel esquerdo) e veja o efeito, ao vivo, na janela do jogador.
 
 Roteiro completo: `docs/TESTING.md` (checklist VTT-012).
 

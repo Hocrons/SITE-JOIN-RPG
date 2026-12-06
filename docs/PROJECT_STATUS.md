@@ -1,53 +1,56 @@
 # Project status
 
-Updated: 2026-12-06 03:20 (-03)
-Current milestone: M1 — Risk spike (M0 Bootstrap done)
-Repository state: local Git `main`, no remote. Last commit: see `git log -1` ("Add R3F spike client…"). Working tree clean after commit.
+Updated: 2026-12-06 (-03), end of session 1 (second increment)
+Current milestone: M2 — Multiplayer slice (core done); M1 spike gate VTT-012 still awaiting owner's manual run
+Repository state: local Git `main`, no remote. Last commit: see `git log -1` ("Add networked client session…"). Working tree clean after commit.
 
 ## Current product state
 
-Works today (local, single browser, no server):
-- `packages/world-core`: world model, 7 validated commands, per-viewer `projectWorld` (secrecy choke point), integrity validation, sample two-floor house.
-- `apps/client` spike: Sims-like camera (orbit/pan/zoom, presets Topo/Isométrica/Perspectiva, focus F), floor selector,
-  roof toggle, automatic wall cutaway, articulated cabinet (hinged door + lockable sliding drawer with a separate letter),
-  key/lock flow, collect into private inventory, GM region reveal/hide and entity hide, viewer switch Mestre/Jogador A/Jogador B.
+Works today:
+- `packages/world-core`: model, 7 validated commands, per-viewer `projectWorld`, `diffProjections`/`applyDelta`, integrity validation, sample house.
+- `packages/protocol`: wire protocol v1 with strict zod validation of client messages.
+- `apps/server`: Fastify + ws; dev login; `SceneRoom` per scene (serialized commands, per-viewer deltas, presence,
+  idempotent request IDs, rate limit); SQLite persistence (write-through + audit) with restart recovery.
+- `apps/client`: networked by default (`?user=<id>` per tab), auto-reconnect + re-login, status/presence in header;
+  `?local=1` offline demo. 3D spike features from M1 (camera, cutaway, floors, articulated cabinet, focus).
 
 Missing / prototype only:
-- No server, network, persistence, auth. Authority is simulated in the browser (full state in client memory — not secure; spike only).
-- Event log is shared across viewer switch (spike artefact).
-- Mouse picking/orbit not verified by automation (only via dev hook); manual check pending (VTT-012).
-- No editor, asset import, GLB loading, fog brush, characters beyond placeholder miniatures.
+- Auth is a dev stub (pick a user, no password) — never expose publicly. No campaigns/invites/lobby (VTT-050).
+- No optimistic preview (VTT-026b deferred). Event log shows only your own command results.
+- Movement has no bounds/collision/floor change (VTT-028). No editor, asset import, fog brush yet.
+- Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
-- Task: VTT-011 (spike client) → VTT-012 (spike gate)
-- Status: VTT-011 IN_PROGRESS (implementation complete; manual verification pending)
-- Completed in this task: see CHANGELOG M0/M1.
-- Remaining: owner runs manual checklist in docs/TESTING.md on real hardware (FPS on RTX 3060 and Iris Xe), then confirm ADR-0001.
-- Relevant files: apps/client/src/{App.tsx,scene/*,session/local-session.ts}, packages/world-core/src/*
+- Task: M2 wrap-up. VTT-020..027 DONE. Open in M2: VTT-028 (movement rules), VTT-029 (E2E suite), VTT-02A (server hardening).
+- Relevant files: apps/server/src/*, apps/client/src/session/*, packages/protocol/src/index.ts, packages/world-core/src/delta.ts
 
 ## Recent verified changes
-- VTT-001/002 DONE; VTT-010 DONE (16 tests); VTT-011 implemented with screenshots in docs/progress/assets/.
+- See docs/CHANGELOG.md "M2 — 2026-12-06".
 
-## Validation
-- PASS: `pnpm test` → world-core 16/16, client 4/4 (2026-12-06).
-- PASS: `pnpm typecheck` (tsc 7.0.2, all packages). PASS: `pnpm build` (bundle 1.21 MB / 331 KB gzip — size warning, see RISKS).
-- PASS (visual, headless Firefox 161 via puppeteer-core): GM iso with cutaway; player A key→drawer flow (LOCKED then unlocked);
-  player B sees letter but not key/diary/kitchen props (44 vs GM 50 entities).
-- NOT RUN: manual mouse interaction, real-GPU FPS, Chromium, iGPU. Headless "60 FPS" is vsync-capped and not a benchmark.
+## Validation (2026-12-06)
+- PASS: `pnpm test` → world-core 18, protocol 2, client 4, server 8 (server suite repeated 3× without flakes).
+- PASS: `pnpm typecheck` (all 4 packages); `pnpm build` (client; bundle size warning, RISKS R-11).
+- PASS (headless Firefox via `tools/visual-check/mp-*.mjs`): GM reveal reaches player B tab live (43→45 entities);
+  player's GM command rejected; server killed+restarted → client Offline→Online, revision preserved, re-login;
+  page opened with server down recovers once server starts (bug found and fixed this session).
+- NOT RUN: manual checklist VTT-012 on owner hardware; Chromium; real-network latency; load with 6 players.
 - BLOCKED: none.
 
 ## Important decisions and constraints
-- ADR-0001 three.js + R3F (provisional until VTT-012); ADR-0002 server projection; ADR-0003 monorepo; ADR-0004 tabletop port; ADR-0005 GLB; ADR-0006 proposed (Fastify+ws+Postgres).
-- Procedural visuals are bottom-anchored; root transforms relative to floor elevation; units meters, Y-up.
+- ADR-0002 projection is the only path for world data to clients (snapshots and deltas).
+- ADR-0006 Accepted: Fastify + ws, SQLite via node:sqlite behind `WorldRepository`, dev auth only with `VTT_DEV_AUTH=1`.
+- Role always from server-side membership; hidden/missing targets → identical `NOT_FOUND`.
 
 ## Blockers / open questions
-- Owner: confirm target group size (A-02) and whether map structure may be non-confidential by default (A-03).
-- Owner: access to the existing React tabletop repository when available (VTT-090).
+- Owner: run VTT-012 checklist (docs/TESTING.md) and report FPS/issues; confirm A-02 (group size) and A-03 (map layout non-confidential by default).
+- Owner: tabletop React repository access when available (VTT-090).
 
 ## Next session
-1. If owner reported VTT-012 results: record them, set ADR-0001 Accepted/superseded. Otherwise proceed anyway with M2.
-2. VTT-020: finalize ADR-0006 → then VTT-021 `packages/protocol` (zod v1 schemas + tests). Read docs/specs/MULTIPLAYER.md, ADR-0006.
-3. Then VTT-022/023: `apps/server` (Fastify + ws) using world-core; per-viewer deltas by projection diff. Run `pnpm test && pnpm typecheck`.
+1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
+2. Recommended next: start M3 core authoring with VTT-030 (editor command stack, undo/redo) + VTT-034 (scene manifest
+   `scene.v1` schema/export/import). Write docs/specs/EDITOR.md first (currently a placeholder).
+   Alternative quick wins before M3: VTT-028 (movement bounds/floor change) and VTT-02A (Origin allow-list, token expiry).
+3. Checks: `pnpm test && pnpm typecheck && pnpm build`; multi-tab check via `pnpm dev` + tools/visual-check.
 
 ## Deferred work
-See docs/BACKLOG.md sections M7 / Rejected (VTT-080..092, VTT-R01..R03).
+docs/BACKLOG.md: VTT-025b, VTT-026b, M7 section (VTT-080..092), Rejected (VTT-R01..R03).

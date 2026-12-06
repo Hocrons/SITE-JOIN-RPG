@@ -79,3 +79,10 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
   * { transition: none !important; animation: none !important; }
 }
 .focus-btn { margin-top: 0.5rem; }
+
+.loading { display: grid; place-content: center; gap: 0.5rem; height: 100vh; text-align: center; }
+.conn { font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); }
+.conn-online { color: var(--ok); border-color: var(--ok); }
+.conn-offline { color: var(--danger); border-color: var(--danger); }
+.conn-connecting { color: var(--muted); }
+.presence { font-size: 0.8rem; color: var(--muted); }

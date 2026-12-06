@@ -25,13 +25,14 @@ Ordem VTT: original 3D virtual tabletop (horror/investigation, Ordem Paranormal-
 - pnpm workspaces monorepo, TypeScript strict, ESM. Node >= 22.
 - `packages/world-core`: pure TS domain (scene model, components, commands, visibility projection). No DOM, no Three.js, no I/O.
 - `apps/client`: Vite + React + React Three Fiber (three.js). Rendering consumes *projected* state only.
-- Server (`apps/server`, milestone M2): Node, server-authoritative WebSocket; persistence behind a port.
+- `packages/protocol`: wire schemas (zod), protocol v1. `apps/server`: Fastify + ws, `SceneRoom`, SQLite (`node:sqlite`) via `WorldRepository` (ADR-0006).
 
 ## Commands
 
 ```bash
 pnpm install          # install workspace deps
-pnpm dev              # client dev server (http://localhost:5173)
+pnpm dev              # server (:8787, dev auth) + client (http://localhost:5173, proxies /api and /ws)
+pnpm dev:server       # server only; env: PORT, VTT_DB (default apps/server/data/vtt.sqlite), VTT_DEV_AUTH=1
 pnpm test             # all unit tests (vitest)
 pnpm typecheck        # tsc --noEmit on every package
 pnpm build            # production build of all packages/apps

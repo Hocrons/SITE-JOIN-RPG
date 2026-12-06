@@ -1,15 +1,39 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ProjectedEntity, Vec3 } from '@vtt/world-core';
-import { useLocalSession, VIEWER_OPTIONS } from './session/local-session';
+import type { ProjectedWorld, Viewer } from '@vtt/world-core';
+import { SAMPLE_USERS } from '@vtt/world-core';
+import { useLocalSession } from './session/local-session';
+import { useNetworkSession } from './session/network-session';
+import type { Session } from './session/types';
 import { WorldViewport, type FocusRequest, type FrameStats } from './scene/WorldViewport';
 import { approxWorldPosition, type CameraPreset, type ViewSettings, type WallMode } from './scene/view-settings';
 import { t } from './ui/strings';
 
 const WALL_CYCLE: WallMode[] = ['cutaway', 'down', 'up'];
 
+const params = new URLSearchParams(location.search);
+const LOCAL_MODE = params.get('local') === '1';
+const INITIAL_USER = params.get('user') ?? SAMPLE_USERS.gm;
+
 export function App() {
-  const session = useLocalSession();
-  const { projected: world, viewer, dispatch } = session;
+  const local = useLocalSession(LOCAL_MODE, INITIAL_USER);
+  const network = useNetworkSession(!LOCAL_MODE, INITIAL_USER);
+  const session = LOCAL_MODE ? local : network;
+
+  if (!session.projected || !session.viewer) {
+    return (
+      <div className="loading" role="status">
+        <strong>{t.appTitle}</strong>
+        <p>{session.status === 'offline' ? t.offline : t.connecting}</p>
+        {session.statusDetail && <p className="hint">{session.statusDetail}</p>}
+      </div>
+    );
+  }
+  return <TableView key={session.viewer.userId} session={session} world={session.projected} viewer={session.viewer} />;
+}
+
+function TableView({ session, world, viewer }: { session: Session; world: ProjectedWorld; viewer: Viewer }) {
+  const { dispatch } = session;
   const isGm = viewer.role === 'gm';
 
   const [view, setView] = useState<ViewSettings>(() => ({
@@ -81,24 +105,26 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <strong>{t.appTitle}</strong>
-        <span className="badge">{t.spikeBadge}</span>
+        <span className="badge">{session.mode === 'local' ? t.localBadge : t.networkBadge}</span>
+        <span className={`conn conn-${session.status}`} role="status" title={session.statusDetail}>
+          {t.status[session.status]}
+        </span>
+        {session.presence.length > 0 && (
+          <span className="presence" aria-label={t.online}>
+            {t.online}: {session.presence.map((p) => p.name).join(', ')}
+          </span>
+        )}
         <label className="viewer-select">
           {t.viewer}{' '}
-          <select
-            value={viewer.userId}
-            onChange={(e) => {
-              const opt = VIEWER_OPTIONS.find((o) => o.viewer.userId === e.target.value);
-              if (opt) session.setViewer(opt.viewer);
-            }}
-          >
-            {VIEWER_OPTIONS.map((o) => (
-              <option key={o.viewer.userId} value={o.viewer.userId}>
+          <select value={viewer.userId} onChange={(e) => session.selectUser(e.target.value)}>
+            {session.userOptions.map((o) => (
+              <option key={o.userId} value={o.userId}>
                 {o.label}
               </option>
             ))}
           </select>
         </label>
-        <button onClick={session.reset}>{t.reset}</button>
+        {session.reset && <button onClick={session.reset}>{t.reset}</button>}
       </header>
 
       <aside className="panel left">
@@ -249,7 +275,7 @@ interface SelectionPanelProps {
   entity: ProjectedEntity;
   isGm: boolean;
   myCharacterId: string | undefined;
-  dispatch: ReturnType<typeof useLocalSession>['dispatch'];
+  dispatch: Session['dispatch'];
 }
 
 function SelectionPanel({ entity, isGm, myCharacterId, dispatch }: SelectionPanelProps) {

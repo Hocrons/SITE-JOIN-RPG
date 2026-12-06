@@ -30,15 +30,19 @@ Tasks listed without an explicit status are **TODO**.
 
 ## M2 — Multiplayer slice
 
-- **VTT-020** Finalize ADR-0006 (server runtime/persistence) — M2 · P0
-- **VTT-021** `packages/protocol` zod schemas v1 (command/ack/error/snapshot/delta) + tests — M2 · P0
-- **VTT-022** Server: WS gateway, session rooms, per-scene command serialization — M2 · P0
-- **VTT-023** Per-viewer delta computation (diff of projections) + tests incl. re-hide removal — M2 · P0
-- **VTT-024** Dev auth stub (named test users, roles) and membership checks — M2 · P0
-- **VTT-025** Persistence (WorldRepository + Postgres via Docker; node:sqlite for tests) and restart recovery — M2 · P0
-- **VTT-026** Client network store: optimistic preview, ack/reject reconcile, reconnect resync — M2 · P0
-- **VTT-027** Automated multiplayer tests: scenarios 1, 2, 6 on WS level (payload inspection) — M2 · P0
-- **VTT-028** Basic character tokens: GM/owner move with validation — M2 · P1
+- **VTT-020** Finalize ADR-0006 (server runtime/persistence) — DONE · P0. Evidence: ADR-0006 Accepted 2026-12-06.
+- **VTT-021** `packages/protocol` zod schemas v1 + tests — DONE · P0. Evidence: `packages/protocol/src/protocol.test.ts` 2 PASS (malformed/unknown/non-finite/extra-key rejection).
+- **VTT-022** Server: Fastify + ws gateway, `SceneRoom`, per-scene serialized commands — DONE · P0. Files: `apps/server/src/{server,room}.ts`.
+- **VTT-023** Per-viewer deltas (diff of projections) — DONE · P0. Evidence: `packages/world-core/src/delta.test.ts` (reveal + re-hide removal).
+- **VTT-024** Dev auth stub + server-side membership roles — DONE · P0 (dev only; `VTT_DEV_AUTH=1`). Real auth → VTT-050.
+- **VTT-025** Persistence: `WorldRepository` + SQLite (`node:sqlite`), write-through, audit log, restart recovery — DONE · P0. Evidence: server test "restart preserves state"; manual E2E restart.
+- **VTT-025b** PostgreSQL adapter — DEFERRED: only when hosted multi-campaign deployment needs it (ADR-0006).
+- **VTT-026** Client network session: snapshot/deltas, ack/error log, auto-reconnect + re-login, presence — DONE · P0. Evidence: `tools/visual-check/mp-*.mjs` runs 2026-12-06.
+- **VTT-026b** Optimistic local preview with reconcile — DEFERRED: discrete commands ack in ms locally; revisit if remote latency hurts UX (VTT-061).
+- **VTT-027** Automated multiplayer tests at WS level: scenarios 1, 2, 3, 6, reconnect, persistence, authz, idempotency, rate limit — DONE · P0. Evidence: `apps/server/src/server.test.ts` 8 PASS ×3 runs.
+- **VTT-028** Character movement rules: floor bounds/collision-free placement, floor change via stairs — P1 (basic owner/GM move exists).
+- **VTT-029** Browser E2E suite runnable by one command (Playwright or puppeteer-core), incl. multi-tab flows — P1.
+- **VTT-02A** Server hardening for M2 code: WS Origin allow-list, dev-token expiry, idle room unloading, audit retention — P1 (feeds VTT-060).
 
 ## M3 — Core authoring (R6)
 

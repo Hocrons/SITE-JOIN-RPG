@@ -1,7 +1,12 @@
 /** Centralized pt-BR UI strings (cheap i18n preparation, VTT-085). */
 export const t = {
   appTitle: 'Ordem VTT',
-  spikeBadge: 'Spike M1 — autoridade simulada localmente',
+  localBadge: 'Modo local (demo offline, sem servidor)',
+  networkBadge: 'Multijogador (M2) — login de desenvolvimento',
+  connecting: 'Conectando ao servidor…',
+  offline: 'Sem conexão com o servidor.',
+  status: { connecting: 'Conectando…', online: 'Online', offline: 'Offline' },
+  online: 'Na mesa',
   viewer: 'Visão de',
   floors: 'Andares',
   camera: 'Câmera',
@@ -33,6 +38,7 @@ export const t = {
   regionHidden: 'oculta',
   regionPartial: 'parcial',
   debug: 'Dados recebidos por esta visão',
+  bytesLabel: 'recebidos',
   log: 'Eventos',
   reset: 'Reiniciar cena',
   focus: 'Focar câmera (F)',

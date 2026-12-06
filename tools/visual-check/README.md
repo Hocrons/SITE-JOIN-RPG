@@ -11,4 +11,15 @@ mkdir -p /tmp/vtt-shot && cd /tmp/vtt-shot && npm init -y && npm i puppeteer-cor
 cp <repo>/tools/visual-check/spike-flow.mjs . && node spike-flow.mjs /tmp/vtt-shot
 ```
 
-Requires a system Firefox at `/usr/bin/firefox`. Will be replaced by a proper Playwright E2E suite (VTT-027).
+Requires a system Firefox at `/usr/bin/firefox`. Will be replaced by a proper browser E2E suite (VTT-029).
+
+## Multiplayer scripts (M2)
+
+Require `pnpm dev` running (server + client). `VTT_DB` should point to a throwaway database.
+
+- `mp-reveal.mjs <outdir>` — GM and player B tabs; GM reveals the kitchen; checks B's entity count and a forbidden GM command.
+- `mp-reconnect.mjs <dbdir>` — kills the server process, restarts it with `<dbdir>/e2e.sqlite`, checks Offline → Online and preserved revision.
+- `mp-late-server.mjs <dbdir>` — opens the page with the server down, then starts it; checks the client recovers.
+
+Caution: the reconnect scripts find the server via `ps` (args containing `tsx` and `src/main.ts`). Run them from a
+separate command, never from a shell whose own command line contains those words, or it will kill that shell.
