@@ -44,3 +44,19 @@ describe('asset CLI checks (VTT-044)', () => {
     expect(dry).toMatchObject({ ok: true, dryRun: true });
   });
 });
+
+describe('reference assets (VTT-045)', () => {
+  it('every package in assets/reference is valid, warning-free and CC0 with provenance', async () => {
+    const { readdirSync } = await import('node:fs');
+    const root = fileURLToPath(new URL('../../../assets/reference/', import.meta.url));
+    const dirs = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+    expect(dirs.length).toBeGreaterThanOrEqual(5);
+    for (const d of dirs) {
+      const r = await validateAssetDir(join(root, d));
+      if (!r.ok) throw new Error(`${d}: ${r.errors.join('; ')}`);
+      expect(r.report.warnings, d).toEqual([]);
+      expect(r.manifest.license, d).toMatchObject({ id: 'CC0-1.0', generator: expect.any(String) });
+      expect(r.report.materials, d).toBeLessThanOrEqual(2);
+    }
+  });
+});

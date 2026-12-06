@@ -1,6 +1,6 @@
 // Builds the reference GLB assets (VTT-045) procedurally: own work, CC0. Deterministic output.
 // Run: pnpm --filter @vtt/server assets:reference
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { Document, NodeIO, type Material, type Node } from '@gltf-transform/core';
 
 type V3 = [number, number, number];
@@ -92,6 +92,106 @@ async function gaveteiro(out: string): Promise<void> {
   writeFileSync(out, await new NodeIO().writeBinary(doc));
 }
 
-const dir = new URL('../../../assets/reference/gaveteiro-antigo/', import.meta.url);
-await gaveteiro(new URL('model.glb', dir).pathname);
-console.log('assets/reference/gaveteiro-antigo/model.glb');
+function newDoc(): { doc: Document; wood: Material; brass: Material } {
+  const doc = new Document();
+  doc.createBuffer();
+  doc.getRoot().getAsset().generator = 'Ordem VTT reference builder (VTT-045)';
+  const wood = doc.createMaterial('Madeira').setBaseColorFactor([0.24, 0.13, 0.07, 1]).setRoughnessFactor(0.85);
+  const brass = doc.createMaterial('Latão').setBaseColorFactor([0.62, 0.48, 0.2, 1]).setMetallicFactor(0.8).setRoughnessFactor(0.4);
+  return { doc, wood, brass };
+}
+
+async function save(doc: Document, root: Node, out: string): Promise<void> {
+  doc.createScene('Scene').addChild(root);
+  // Shared helper materials a model does not use would show up in the report.
+  for (const m of doc.getRoot().listMaterials()) if (m.listParents().every((p) => p === doc.getRoot())) m.dispose();
+  writeFileSync(out, await new NodeIO().writeBinary(doc));
+}
+
+/** Chest 0.9 × 0.55 × 0.5 m: open box body + lid hinged on the back top edge (axis X, opens upwards). */
+async function bau(out: string): Promise<void> {
+  const { doc, wood, brass } = newDoc();
+  const W = 0.9, H = 0.45, D = 0.5, T = 0.03, LH = 0.1;
+  const x0 = -W / 2, z0 = -D / 2;
+  const body = meshNode(doc, 'Body', [0, 0, 0], [
+    {
+      mat: wood,
+      boxes: [
+        [[x0, 0, z0], [W, T, D]],
+        [[x0, 0, z0], [T, H, D]],
+        [[W / 2 - T, 0, z0], [T, H, D]],
+        [[x0, 0, z0], [W, H, T]],
+        [[x0, 0, D / 2 - T], [W, H, T]],
+      ],
+    },
+    { mat: brass, boxes: [[[-0.04, H - 0.08, D / 2], [0.08, 0.06, 0.015]]] },
+  ]);
+  // Lid: pivot on the back top edge; geometry extends towards +Z (front).
+  const lid = meshNode(doc, 'Lid', [0, H, z0], [
+    { mat: wood, boxes: [[[x0, 0, 0], [W, LH, D]]] },
+    { mat: brass, boxes: [[[x0 + 0.04, 0.02, -0.01], [W - 0.08, 0.03, 0.01]]] },
+  ]);
+  await save(doc, doc.createNode('Bau').addChild(body).addChild(lid), out);
+}
+
+/** Dining table 1.4 × 0.76 × 0.8 m, static (no parts). */
+async function mesa(out: string): Promise<void> {
+  const { doc, wood } = newDoc();
+  const W = 1.4, H = 0.76, D = 0.8, L = 0.06, TOP = 0.04;
+  const legs: [V3, V3][] = [
+    [[-W / 2 + 0.05, 0, -D / 2 + 0.05], [L, H - TOP, L]],
+    [[W / 2 - 0.05 - L, 0, -D / 2 + 0.05], [L, H - TOP, L]],
+    [[-W / 2 + 0.05, 0, D / 2 - 0.05 - L], [L, H - TOP, L]],
+    [[W / 2 - 0.05 - L, 0, D / 2 - 0.05 - L], [L, H - TOP, L]],
+  ];
+  const table = meshNode(doc, 'Mesa', [0, 0, 0], [{ mat: wood, boxes: [[[-W / 2, H - TOP, -D / 2], [W, TOP, D]], ...legs] }]);
+  await save(doc, table, out);
+}
+
+/** Interior door with frame, 1.0 × 2.1 × 0.12 m; the leaf hinges on the left and swings towards +Z. */
+async function porta(out: string): Promise<void> {
+  const { doc, wood, brass } = newDoc();
+  const FW = 1.0, FH = 2.1, FD = 0.12, F = 0.06, LT = 0.04;
+  const frame = meshNode(doc, 'Frame', [0, 0, 0], [
+    {
+      mat: wood,
+      boxes: [
+        [[-FW / 2, 0, -FD / 2], [F, FH, FD]],
+        [[FW / 2 - F, 0, -FD / 2], [F, FH, FD]],
+        [[-FW / 2, FH - F, -FD / 2], [FW, F, FD]],
+      ],
+    },
+  ]);
+  const lw = FW - 2 * F - 0.01, lh = FH - F - 0.01;
+  const leaf = meshNode(doc, 'Door', [-FW / 2 + F + 0.005, 0, -LT / 2], [
+    { mat: wood, boxes: [[[0, 0, 0], [lw, lh, LT]]] },
+    { mat: brass, boxes: [[[lw - 0.1, 1.0, LT], [0.07, 0.03, 0.04]]] },
+  ]);
+  await save(doc, doc.createNode('Porta').addChild(frame).addChild(leaf), out);
+}
+
+/** Small notebook (collectible item), 0.15 × 0.025 × 0.21 m. */
+async function caderno(out: string): Promise<void> {
+  const { doc } = newDoc();
+  const cover = doc.createMaterial('Capa').setBaseColorFactor([0.35, 0.08, 0.07, 1]).setRoughnessFactor(0.9);
+  const paper = doc.createMaterial('Papel').setBaseColorFactor([0.85, 0.8, 0.66, 1]).setRoughnessFactor(0.95);
+  const book = meshNode(doc, 'Caderno', [0, 0, 0], [
+    { mat: cover, boxes: [[[-0.075, 0, -0.105], [0.15, 0.004, 0.21]], [[-0.075, 0.021, -0.105], [0.15, 0.004, 0.21]], [[-0.075, 0, -0.105], [0.006, 0.025, 0.21]]] },
+    { mat: paper, boxes: [[[-0.069, 0.004, -0.1], [0.14, 0.017, 0.2]]] },
+  ]);
+  await save(doc, book, out);
+}
+
+const builders: Record<string, (out: string) => Promise<void>> = {
+  'gaveteiro-antigo': gaveteiro,
+  'bau-antigo': bau,
+  'mesa-de-jantar': mesa,
+  'porta-de-madeira': porta,
+  'caderno-de-notas': caderno,
+};
+for (const [id, build] of Object.entries(builders)) {
+  const dir = new URL(`../../../assets/reference/${id}/`, import.meta.url);
+  mkdirSync(dir, { recursive: true });
+  await build(new URL('model.glb', dir).pathname);
+  console.log(`assets/reference/${id}/model.glb`);
+}

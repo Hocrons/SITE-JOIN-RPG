@@ -120,3 +120,8 @@ Verified changes only, grouped by milestone/date.
 - VTT-044: `pnpm asset validate|optimize` CLI (server rules, non-destructive), Blender conversion script (not run).
 - VTT-046/070: docs/specs/AI_ASSET_GUIDE.md — style guide, budgets, copy-ready prompts, generator survey.
 
+## M4 closeout — 2026-12-06
+
+- VTT-045: four more procedural CC0 reference assets (chest with locked lid, door with frame, dining table,
+  notebook item) + README; test validates every reference package.
+

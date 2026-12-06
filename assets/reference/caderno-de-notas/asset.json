@@ -1,0 +1,10 @@
+{
+  "format": "asset.v1",
+  "id": "caderno-de-notas",
+  "name": "Caderno de notas",
+  "category": "item",
+  "file": "model.glb",
+  "dimensions": [0.15, 0.025, 0.21],
+  "license": { "id": "CC0-1.0", "author": "Ordem VTT", "generator": "apps/server/scripts/build-reference-assets.ts" },
+  "root": { "inspectable": { "title": "Caderno de notas", "description": "Capa vermelha gasta. Várias páginas arrancadas." } }
+}
