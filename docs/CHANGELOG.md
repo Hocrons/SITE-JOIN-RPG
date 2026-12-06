@@ -41,3 +41,11 @@ Verified changes only, grouped by milestone/date.
 - VTT-038 (partial): duplicates placed beside the original; clicking a part selects its root object in the editor.
 - Dev-only hooks `__vttProbe` (world→screen) and `__vttGizmo` (hovered axis) for browser checks; absent from build.
 - Tests: world-core 23, protocol 4, client 8, server 10 PASS; typecheck/build PASS; gizmo-flow 8/8, editor-flow 8/8 PASS.
+
+## M3 slice 3 — 2026-12-06
+
+- VTT-032 (v1): `world-core/src/builders.ts` (buildWall any angle, buildFloorSlab, cutOpening door/window,
+  outwardNormal, alongWall); edit ops `addRegion` and `batch` (one undo step, all-or-nothing). Editor tools Parede (1),
+  Cômodo (2, new region hidden by default), Porta (3), Janela (4), transparent build plane + grid + pending marker.
+- Tests: world-core 27, protocol 4, client 10, server 10 PASS; typecheck/build PASS; build-flow 6/6 PASS (Firefox).
+- Finding: in "Corte automático" walls facing the camera are lowered, so openings are easier with "Levantadas".

@@ -22,6 +22,10 @@ export interface WorldViewportProps {
   focus?: FocusRequest | null;
   /** Editor transform gizmo for the selected root entity (GM editor only). */
   gizmo?: GizmoSpec | null;
+  onStructureClick?: SceneContext['onStructureClick'];
+  /** Editor build mode: transparent click plane at the active floor (floor-local point) and pending-point markers. */
+  buildPlane?: { onClick: (point: Vec3) => void } | null;
+  markers?: Vec3[];
 }
 
 const PRESETS: Record<CameraPreset, { pos: Vec3 }> = {
@@ -68,7 +72,7 @@ function StatsProbe({ onStats }: { onStats: (s: FrameStats) => void }) {
  * Embeddable 3D viewport (R11): depends only on projected state, local view settings and callbacks.
  * Candidate for extraction into `packages/viewport` (VTT-058).
  */
-export function WorldViewport({ world, view, selectedId, onSelect, onFloorClick, onStats, focus = null, gizmo = null }: WorldViewportProps) {
+export function WorldViewport({ world, view, selectedId, onSelect, onFloorClick, onStats, focus = null, gizmo = null, onStructureClick, buildPlane = null, markers = [] }: WorldViewportProps) {
   const childrenOf = useMemo(() => {
     const map = new Map<string, ProjectedEntity[]>();
     for (const e of Object.values(world.entities)) {
@@ -84,7 +88,8 @@ export function WorldViewport({ world, view, selectedId, onSelect, onFloorClick,
   const topIndex = floors[floors.length - 1]?.index ?? 0;
   const activeFloor = floors.find((f) => f.index === view.floorIndex) ?? floors[0];
 
-  const ctx: SceneContext = { world, childrenOf, selectedId, view, onSelect, onFloorClick };
+  const ctx: SceneContext = { world, childrenOf, selectedId, view, onSelect, onFloorClick, onStructureClick };
+  const elevation = activeFloor?.elevation ?? 0;
 
   return (
     <Canvas shadows dpr={[1, 2]} camera={{ position: [11, 12, 11], fov: 45 }} onPointerMissed={() => onSelect(null)}>
@@ -121,6 +126,27 @@ export function WorldViewport({ world, view, selectedId, onSelect, onFloorClick,
         );
       })}
 
+      {buildPlane && (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, elevation + 0.002, 0]}
+          onClick={(e) => {
+            if (e.delta > 5) return;
+            e.stopPropagation();
+            buildPlane.onClick([e.point.x, 0, e.point.z]);
+          }}
+        >
+          <planeGeometry args={[80, 80]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+      {buildPlane && <gridHelper args={[40, 160, '#5a4a30', '#2a2620']} position={[0, elevation + 0.003, 0]} />}
+      {markers.map((m, i) => (
+        <mesh key={i} position={[m[0], elevation + 0.05, m[2]]}>
+          <sphereGeometry args={[0.08, 12, 8]} />
+          <meshBasicMaterial color="#ffd27a" />
+        </mesh>
+      ))}
       {import.meta.env.DEV && <DevProbe gizmoSize={GIZMO_SIZE} />}
       {gizmo && <EditGizmo key={gizmo.entityId} spec={gizmo} />}
       <CameraRig view={view} elevation={activeFloor?.elevation ?? 0} focus={focus} />

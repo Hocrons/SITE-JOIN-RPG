@@ -1,4 +1,4 @@
-import type { Entity, EntityId, WorldState } from './model.js';
+import type { Entity, EntityId, Region, WorldState } from './model.js';
 import { validateWorld, type ValidationIssue } from './validate.js';
 
 /** Authoring operations applied to a GM draft (docs/specs/EDITOR.md). Never sent over the realtime socket. */
@@ -11,7 +11,9 @@ export type EditOp =
   | { type: 'updateEntity'; id: EntityId; patch: EntityPatch }
   | { type: 'removeEntity'; id: EntityId }
   | { type: 'duplicateEntity'; id: EntityId; newId: EntityId }
-  | { type: 'replaceWorld'; state: WorldState };
+  | { type: 'replaceWorld'; state: WorldState }
+  | { type: 'addRegion'; region: Region }
+  | { type: 'batch'; ops: EditOp[] };
 
 export type EditResult =
   | { ok: true; state: WorldState }
@@ -38,6 +40,20 @@ function apply(state: WorldState, op: EditOp): WorldState | string {
   switch (op.type) {
     case 'replaceWorld':
       return clone(op.state);
+    case 'addRegion': {
+      if (state.regions[op.region.id]) return `Já existe uma região com id ${op.region.id}.`;
+      if (!state.floors.some((f) => f.id === op.region.floorId)) return 'Andar inexistente.';
+      return { ...state, regions: { ...state.regions, [op.region.id]: clone(op.region) } };
+    }
+    case 'batch': {
+      let cur = state;
+      for (const inner of op.ops) {
+        const next = apply(cur, inner);
+        if (typeof next === 'string') return next;
+        cur = next;
+      }
+      return cur;
+    }
     case 'addEntity': {
       if (state.entities[op.entity.id]) return `Já existe uma entidade com id ${op.entity.id}.`;
       return { ...state, entities: { ...state.entities, [op.entity.id]: clone(op.entity) } };

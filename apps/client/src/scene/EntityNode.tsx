@@ -12,6 +12,8 @@ export interface SceneContext {
   view: ViewSettings;
   onSelect: (id: string | null) => void;
   onFloorClick: (entity: ProjectedEntity, point: Vec3) => void;
+  /** Clicks on non-floor structure (walls), used by editor build tools. Point is floor-local. */
+  onStructureClick?: ((entity: ProjectedEntity, point: Vec3) => void) | undefined;
 }
 
 const CLICK_DRAG_TOLERANCE_PX = 5;
@@ -82,6 +84,9 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
       ctx.onFloorClick(entity, [e.point.x, e.point.y, e.point.z]);
     } else if (!entity.structure) {
       ctx.onSelect(entity.id);
+    } else if (ctx.onStructureClick) {
+      const elevation = ctx.world.floors.find((f) => f.id === entity.floorId)?.elevation ?? 0;
+      ctx.onStructureClick(entity, [e.point.x, e.point.y - elevation, e.point.z]);
     }
   };
 

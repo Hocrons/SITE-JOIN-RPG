@@ -10,6 +10,12 @@ export function DevProbe({ gizmoSize }: { gizmoSize: number }) {
   const { scene, camera, gl } = useThree();
   useEffect(() => {
     const probe = {
+      /** Page coords of a world point. */
+      point(world: [number, number, number]) {
+        const p = new Vector3(...world).project(camera);
+        const rect = gl.domElement.getBoundingClientRect();
+        return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
+      },
       camera: () => camera.position.toArray().map((n) => Math.round(n * 100) / 100),
       /** Page coords of entity origin + `local` (in gizmo handle units, world axes). */
       handle(entityId: string, local: [number, number, number]) {

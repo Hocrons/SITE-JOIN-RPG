@@ -6,6 +6,7 @@ import { parseSceneManifest } from '@vtt/protocol';
 import { tinykeys } from 'tinykeys';
 import { editorStore, redo, undo, useEditor } from './editor/editor-store';
 import { duplicateEntity, EditorToolbar, EntityInspector, removeEntity, type EditorTool } from './editor/EditorPanel';
+import { NEW_REGION, openingOp, roomOp, wallOp, type BuildTool } from './editor/build-tools';
 import { ANGLE_STEP_RAD, GRID_STEP_M, normalizeAngle, snap } from './editor/snap';
 import type { GizmoSpec } from './scene/EditGizmo';
 import { nextLogId, type LogEntry } from './session/types';
@@ -49,6 +50,14 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const world = useMemo(() => (editing && draft ? projectWorld(draft, viewer) : liveWorld), [editing, draft, viewer, liveWorld]);
   const [tool, setTool] = useState<EditorTool>('translate');
   const [snapOn, setSnapOn] = useState(true);
+  const [wallExterior, setWallExterior] = useState(false);
+  const [roomRegion, setRoomRegion] = useState(NEW_REGION);
+  const [pending, setPending] = useState<Vec3 | null>(null);
+  const isBuildTool = tool === 'wall' || tool === 'room' || tool === 'door' || tool === 'window';
+  const chooseTool = (next: EditorTool) => {
+    setTool(next);
+    setPending(null);
+  };
   const [uiLog, setUiLog] = useState<LogEntry[]>([]);
   const addUiLog = useCallback((ok: boolean, text: string) => setUiLog((prev) => [{ id: nextLogId(), ok, text }, ...prev].slice(0, 8)), []);
   const log = useMemo(() => [...uiLog, ...session.log].sort((a, b) => b.id - a.id).slice(0, 8), [uiLog, session.log]);
@@ -90,7 +99,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   );
   const draftSelected = editing && selectedRaw ? draft?.entities[selectedRaw] : undefined;
   const gizmo = useMemo<GizmoSpec | null>(() => {
-    if (!draftSelected || draftSelected.parentId !== null || draftSelected.structure) return null;
+    if (!draftSelected || draftSelected.parentId !== null || draftSelected.structure || (tool !== 'translate' && tool !== 'rotate')) return null;
     const target = draftSelected;
     return {
       entityId: target.id,
@@ -115,6 +124,33 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       },
     };
   }, [draftSelected, tool, snapOn, addUiLog]);
+
+  const activeFloor = world.floors.find((f) => f.index === view.floorIndex) ?? world.floors[0];
+  const applyBuild = (op: ReturnType<typeof wallOp>, kind: BuildTool) => {
+    if (typeof op === 'string') return addUiLog(false, op);
+    const r = editorStore.getState().apply(op);
+    addUiLog(r.ok, r.ok ? t.editor.built[kind] : r.message);
+  };
+  const onBuildPoint = (raw: Vec3) => {
+    if (!draft || !activeFloor) return;
+    const p: Vec3 = snapOn ? [snap(raw[0], GRID_STEP_M), 0, snap(raw[2], GRID_STEP_M)] : [round(raw[0]), 0, round(raw[2])];
+    if (tool !== 'wall' && tool !== 'room') return;
+    if (!pending) return setPending(p);
+    const a: [number, number] = [pending[0], pending[2]];
+    const b: [number, number] = [p[0], p[2]];
+    setPending(null);
+    if (tool === 'wall') applyBuild(wallOp(draft, activeFloor.id, a, b, wallExterior), 'wall');
+    else applyBuild(roomOp(draft, activeFloor.id, a, b, roomRegion), 'room');
+  };
+  const onStructureClick = (entity: ProjectedEntity, point: Vec3) => {
+    if (!draft) return;
+    if (tool === 'door' || tool === 'window') {
+      applyBuild(openingOp(draft, entity.id, [point[0], point[2]], tool, snapOn ? GRID_STEP_M : null), tool);
+    } else if (tool === 'wall' || tool === 'room') {
+      onBuildPoint(point); // clicking a wall face while drawing still places a point
+    }
+  };
+  const floorRegions = activeFloor && draft ? Object.values(draft.regions).filter((r) => r.floorId === activeFloor.id) : [];
   const floors = useMemo(() => [...world.floors].sort((a, b) => a.index - b.index), [world.floors]);
   const myCharacter = useMemo(
     () => Object.values(world.entities).find((e) => e.kind === 'character' && e.controlledBy?.includes(viewer.userId)),
@@ -182,10 +218,14 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       w: guard(() => setView((v) => ({ ...v, wallMode: WALL_CYCLE[(WALL_CYCLE.indexOf(v.wallMode) + 1) % WALL_CYCLE.length]! }))),
       PageUp: guard(() => setView((v) => ({ ...v, floorIndex: Math.min(v.floorIndex + 1, floors.length - 1) }))),
       PageDown: guard(() => setView((v) => ({ ...v, floorIndex: Math.max(v.floorIndex - 1, 0) }))),
-      Escape: guard(() => setSelected(null)),
+      Escape: guard(() => (pending ? setPending(null) : setSelected(null))),
       f: guard(() => focusOn(selectedRaw ?? undefined)),
-      g: editorOnly(() => setTool('translate')),
-      e: editorOnly(() => setTool('rotate')),
+      g: editorOnly(() => chooseTool('translate')),
+      e: editorOnly(() => chooseTool('rotate')),
+      '1': editorOnly(() => chooseTool('wall')),
+      '2': editorOnly(() => chooseTool('room')),
+      '3': editorOnly(() => chooseTool('door')),
+      '4': editorOnly(() => chooseTool('window')),
       '$mod+KeyZ': editorOnly(undo),
       '$mod+Shift+KeyZ': editorOnly(redo),
       '$mod+KeyY': editorOnly(redo),
@@ -260,7 +300,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
         {isGm &&
           (editing ? (
             draft ? (
-              <EditorToolbar tool={tool} onTool={setTool} snapOn={snapOn} onSnap={setSnapOn} backend={session.editor} onLog={addUiLog} onExit={() => setEditing(false)} />
+              <EditorToolbar tool={tool} onTool={chooseTool} snapOn={snapOn} onSnap={setSnapOn} wallExterior={wallExterior} onWallExterior={setWallExterior} roomRegion={roomRegion} onRoomRegion={setRoomRegion} floorRegions={floorRegions} backend={session.editor} onLog={addUiLog} onExit={() => setEditing(false)} />
             ) : (
               <p className="hint">{t.editor.loading}</p>
             )
@@ -311,6 +351,9 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
           onSelect={selectEntity}
           onFloorClick={onFloorClick}
           gizmo={gizmo}
+          onStructureClick={editing && isBuildTool ? onStructureClick : undefined}
+          buildPlane={editing && draft && isBuildTool ? { onClick: onBuildPoint } : null}
+          markers={pending ? [pending] : []}
           onStats={setStats}
           focus={focus}
         />

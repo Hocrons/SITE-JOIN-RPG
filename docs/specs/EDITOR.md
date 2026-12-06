@@ -40,12 +40,30 @@ Status: **v1 specified 2026-12-06** — slice 1 (VTT-030 + VTT-034) implemented;
 | `removeEntity { id }` | Removes entity + descendants; drops dangling `coveredBy` / `keyItemId` references |
 | `duplicateEntity { id, newId }` | Copies entity subtree with ids `newId` / `newId--<childId>`, offset +0.5 m X (roots only) |
 | `replaceWorld { state }` | Whole draft replacement (import) |
+| `addRegion { region }` | New fog region on an existing floor; id must be new |
+| `batch { ops }` | Applies ops in order as **one** undo step; all-or-nothing |
 
 ## UI (v1, pt-BR)
 
 GM-only "Editor" toggle. Editor panel: Publicar, Desfazer (Ctrl+Z), Refazer (Ctrl+Shift+Z / Ctrl+Y), Exportar,
 Importar, Sair. Inspector for selected entity: name, position X/Y/Z, rotation Y (degrees), hidden; Duplicar,
 Excluir (Delete). Viewport shows the draft (GM projection). Status line shows draft vs published revision.
+
+## Structure builder (VTT-032 v1)
+
+Pure generators in `world-core/src/builders.ts` produce ordinary entities with existing `structure` roles, so
+projection, fog and cutaway keep working unchanged. Each tool action becomes one `batch` (one undo step).
+
+- **Parede**: click A then B on the active floor (grid snap). One `box` segment of length |AB|, thickness 0.15 m,
+  height = floor height, `rotationY = -atan2(dz, dx)` (any angle). "Externa" sets `exteriorNormal` pointing away
+  from the centroid of the floor's slabs (cutaway uses it); otherwise interior (two-sided cutaway).
+- **Cômodo**: click two corners → floor slab (top at floor elevation) + region assignment: a chosen existing region
+  of that floor or a new region **hidden from players** by default (secrecy-safe default; GM reveals in play).
+- **Porta / Janela**: click a full-height wall segment → replaced by side pieces + lintel (door 0.9 × 2.1 m) or
+  sill + lintel (window 1.0 m, 0.9–2.1 m), centered on the click (snapped). Rejected if it does not fit (0.1 m margins)
+  or the segment is already a lintel/sill.
+- Input: a transparent build plane at the active floor elevation receives clicks; a marker shows the pending point.
+- Not in v1: stairs authoring, wall joins/corners mitering, editing an existing opening, curved walls.
 
 ## Later (not v1)
 

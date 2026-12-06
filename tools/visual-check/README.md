@@ -27,6 +27,9 @@ Require `pnpm dev` running (server + client). `VTT_DB` should point to a throwaw
 - `gizmo-flow.mjs <outdir>` — drags the real translate arrow and rotate ring (found by hover via the dev-only
   `window.__vttGizmo`/`__vttProbe` hooks) and checks snap, axis locks and one undo step per drag.
 
+- `build-flow.mjs <outdir>` — GM builds a room (new hidden region), an exterior wall and a door by clicking in the
+  view, publishes; checks undo steps and that player B receives the update.
+
 To stop `pnpm dev` started by an agent as a background task, use the task-stop tool, not a `ps`/kill filter.
 
 Caution: the reconnect scripts find the server via `ps` (args containing `tsx` and `src/main.ts`). Run them from a

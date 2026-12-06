@@ -1,7 +1,7 @@
 # Project status
 
 Updated: 2026-12-06 (-03), session 2
-Current milestone: M3 — Core authoring (slices 1–2 done); M2 core done; M1 spike gate VTT-012 still awaiting owner's manual run
+Current milestone: M3 — Core authoring (slices 1–3 done); M2 core done; M1 spike gate VTT-012 still awaiting owner's manual run
 Repository state: local Git `main`, no remote. Last commit: see `git log -1` ("Add networked client session…"). Working tree clean after commit.
 
 ## Current product state
@@ -15,26 +15,27 @@ Works today:
   `?local=1` offline demo. 3D spike features from M1 (camera, cutaway, floors, articulated cabinet, focus).
 
 - Scene editor v1 (GM): "Editar cena" loads a draft (`scene.v1`), inspector (name/position/rotation Y/hidden),
-  move/rotate gizmos with grid snap (G/E), snapped floor-click placement, duplicate/delete, undo/redo (zustand + zundo), export/import JSON, publish (GM-only HTTP,
+  move/rotate gizmos with grid snap (G/E), structure builder (walls, rooms + regions, doors, windows; keys 1–4), snapped floor-click placement, duplicate/delete, undo/redo (zustand + zundo), export/import JSON, publish (GM-only HTTP,
   409 on conflict with confirm-to-force). Players receive projected snapshots after publish.
 
 Missing / prototype only:
 - Auth is a dev stub (pick a user, no password) — never expose publicly. No campaigns/invites/lobby (VTT-050).
-- Editor has no multi-select/grouping, structure builder, prefabs, hierarchy tree or floor/region editing yet (VTT-031..036).
+- Editor has no multi-select/grouping, stairs/new-floor authoring, wall joins, prefabs, hierarchy tree or floor/region editing yet (VTT-031..036).
 - No optimistic preview (VTT-026b deferred). Event log shows only your own command results.
 - Movement has no bounds/collision/floor change (VTT-028). No editor, asset import, fog brush yet.
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
-- Task: M3. VTT-030 v1, VTT-034 v1 DONE; VTT-031 partial (gizmos + snap done; multi-select/group pending). Next: VTT-032.
+- Task: M3. VTT-030 v1, VTT-034 v1 DONE; VTT-031 partial (gizmos + snap; multi-select/group pending); VTT-032 v1 done (stairs/floors → VTT-032b). Next: VTT-033 prefabs or VTT-036 hierarchy.
 - Relevant files: packages/world-core/src/{editing,manifest}.ts, packages/protocol/src/scene-manifest.ts,
   apps/server/src/{server,room}.ts (manifest routes, publishState), apps/client/src/editor/*, docs/specs/EDITOR.md
 
 ## Recent verified changes
-- See docs/CHANGELOG.md "M3 slice 1" and "M3 slice 2" (2026-12-06).
+- See docs/CHANGELOG.md "M3 slice 1/2/3" (2026-12-06).
 
 ## Validation (2026-12-06, session 2)
-- PASS: `pnpm test` → world-core 23, protocol 4, client 8, server 10. `pnpm typecheck`, `pnpm build` (bundle 1.36 MB, R-11).
+- PASS: `pnpm test` → world-core 27, protocol 4, client 10, server 10. `pnpm typecheck`, `pnpm build` (bundle 1.37 MB, R-11).
+- PASS: `tools/visual-check/build-flow.mjs` 6/6 (room + exterior wall + door, publish → player).
 - PASS: `tools/visual-check/gizmo-flow.mjs` 8/8 (real drags of translate arrow and rotate ring).
 - PASS: `tools/visual-check/editor-flow.mjs` 8/8 (Firefox headless): edit X, Ctrl+Z/Ctrl+Shift+Z, Ctrl+D, publish,
   player B gets new snapshot without secrets (secrecy of publish also asserted in server tests).
@@ -54,10 +55,10 @@ Missing / prototype only:
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. Next: VTT-032 structure builder — write a short design note in EDITOR.md first (wall segments drawn on the grid,
-   door/window openings, floor slabs per room/region, stairs), generating entities with existing `structure` roles so
-   cutaway/projection keep working. Then VTT-036 (react-arborist hierarchy) and VTT-031b (multi-select/group).
-3. Checks: `pnpm test && pnpm typecheck && pnpm build`; `pnpm dev` + `tools/visual-check/{editor,gizmo}-flow.mjs`.
+2. Next (pick one bounded slice): VTT-036 hierarchy/outliner with react-arborist (select/rename/delete, region list
+   with rename) — or VTT-033 prefabs (save selected root subtree as reusable prefab, place instances).
+   Then VTT-032b (stairs, add floor), VTT-035 autosave of drafts.
+3. Checks: `pnpm test && pnpm typecheck && pnpm build`; `pnpm dev` + `tools/visual-check/{editor,gizmo,build}-flow.mjs`.
 
 ## Deferred work
 docs/BACKLOG.md: VTT-025b, VTT-026b, M7 section (VTT-080..092), Rejected (VTT-R01..R03).

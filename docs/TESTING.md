@@ -19,7 +19,7 @@ pnpm build       # vite production build of the client
 | Secrecy payload checks | vitest | serialize projection, assert secret strings/IDs absent | Active (domain + WS level) |
 | Protocol/contract | vitest + zod | message schemas (`packages/protocol`) active; TabletopPort mock contracts planned (VTT-055) |  |
 | Multiplayer integration | vitest + real ws clients + temp SQLite | scenarios 1/2/3/6, reconnect, restart persistence, authz, idempotency, rate limit (`apps/server/src/server.test.ts`) | Active |
-| Browser E2E / visual | puppeteer-core (Firefox) | spike flow, multi-tab reveal, server restart, late server, editor flow (edit/undo/redo/duplicate/publish → player), gizmo drags (translate/rotate/snap/undo) | Ad hoc scripts `tools/visual-check/` (suite: VTT-029) |
+| Browser E2E / visual | puppeteer-core (Firefox) | spike flow, multi-tab reveal, server restart, late server, editor flow (edit/undo/redo/duplicate/publish → player), gizmo drags (translate/rotate/snap/undo), structure builder (room/wall/door → player) | Ad hoc scripts `tools/visual-check/` (suite: VTT-029) |
 | Performance | in-app FPS probe; benchmark scene | VTT-061 | Not started |
 
 ## Manual checklist — spike gate VTT-012 (run on owner hardware)

@@ -1,0 +1,63 @@
+import {
+  alongWall,
+  buildFloorSlab,
+  buildWall,
+  cutOpening,
+  outwardNormal,
+  type EditOp,
+  type OpeningKind,
+  type Point2,
+  type WorldState,
+} from '@vtt/world-core';
+
+/** Structure builder tools (VTT-032, docs/specs/EDITOR.md). Each returns one edit op (one undo step) or an error. */
+export type BuildTool = 'wall' | 'room' | 'door' | 'window';
+export const NEW_REGION = '__new__';
+
+export type IdFactory = (prefix: string) => string;
+
+export const randomIds: IdFactory = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
+
+function slabCentroid(draft: WorldState, floorId: string): Point2 {
+  const slabs = Object.values(draft.entities).filter((e) => e.floorId === floorId && e.structure?.role === 'floor');
+  if (slabs.length === 0) return [0, 0];
+  const sx = slabs.reduce((s, e) => s + e.transform.position[0], 0);
+  const sz = slabs.reduce((s, e) => s + e.transform.position[2], 0);
+  return [sx / slabs.length, sz / slabs.length];
+}
+
+export function wallOp(draft: WorldState, floorId: string, a: Point2, b: Point2, exterior: boolean, ids: IdFactory = randomIds): EditOp | string {
+  const floor = draft.floors.find((f) => f.id === floorId);
+  if (!floor) return 'Andar inexistente.';
+  const wall = buildWall(ids('wall'), floorId, a, b, {
+    height: floor.height,
+    ...(exterior ? { exteriorNormal: outwardNormal(a, b, slabCentroid(draft, floorId)) } : {}),
+  });
+  return typeof wall === 'string' ? wall : { type: 'addEntity', entity: wall };
+}
+
+export function roomOp(draft: WorldState, floorId: string, c0: Point2, c1: Point2, regionChoice: string, ids: IdFactory = randomIds): EditOp | string {
+  const ops: EditOp[] = [];
+  let regionId = regionChoice;
+  if (regionChoice === NEW_REGION) {
+    regionId = ids('r');
+    const count = Object.values(draft.regions).filter((r) => r.floorId === floorId).length;
+    // Secrecy-safe default: new rooms start hidden from players.
+    ops.push({ type: 'addRegion', region: { id: regionId, floorId, name: `Cômodo ${count + 1}`, revealedTo: [] } });
+  }
+  const slab = buildFloorSlab(ids('slab'), floorId, c0, c1, regionId || undefined);
+  if (typeof slab === 'string') return slab;
+  ops.push({ type: 'addEntity', entity: slab });
+  return { type: 'batch', ops };
+}
+
+export function openingOp(draft: WorldState, wallId: string, point: Point2, kind: OpeningKind, snapStep: number | null, ids: IdFactory = randomIds): EditOp | string {
+  const wall = draft.entities[wallId];
+  if (!wall) return 'Parede não encontrada.';
+  let along = alongWall(wall, point);
+  if (snapStep) along = Math.round(along / snapStep) * snapStep;
+  const prefix = ids(kind === 'door' ? 'door' : 'win');
+  const pieces = cutOpening(wall, along, kind, (i) => `${prefix}-${i}`);
+  if (typeof pieces === 'string') return pieces;
+  return { type: 'batch', ops: [{ type: 'removeEntity', id: wallId }, ...pieces.map((entity) => ({ type: 'addEntity' as const, entity }))] };
+}

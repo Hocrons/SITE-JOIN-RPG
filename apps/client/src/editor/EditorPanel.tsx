@@ -3,6 +3,7 @@ import { worldToManifest, type Entity, type EntityPatch, type Vec3 } from '@vtt/
 import { parseSceneManifest } from '@vtt/protocol';
 import type { EditorBackend } from '../session/types';
 import { t } from '../ui/strings';
+import { NEW_REGION, type BuildTool } from './build-tools';
 import { editorStore, redo, undo, useEditor, useEditorHistory } from './editor-store';
 
 const RAD = Math.PI / 180;
@@ -12,20 +13,29 @@ export function newEntityId(baseId: string): string {
   return `${baseId.split('--')[0]!.slice(0, 40)}-c${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 }
 
-export type EditorTool = 'translate' | 'rotate';
+export type EditorTool = 'translate' | 'rotate' | BuildTool;
+const TRANSFORM_TOOLS: EditorTool[] = ['translate', 'rotate'];
+const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window'];
 
 interface ToolbarProps {
   tool: EditorTool;
   onTool(tool: EditorTool): void;
   snapOn: boolean;
   onSnap(on: boolean): void;
+  wallExterior: boolean;
+  onWallExterior(on: boolean): void;
+  roomRegion: string;
+  onRoomRegion(id: string): void;
+  /** Regions of the active floor (for room assignment). */
+  floorRegions: Array<{ id: string; name: string }>;
   backend: EditorBackend;
   onLog(ok: boolean, text: string): void;
   onExit(): void;
 }
 
 /** Draft status, history, publish/export/import (docs/specs/EDITOR.md). */
-export function EditorToolbar({ tool, onTool, snapOn, onSnap, backend, onLog, onExit }: ToolbarProps) {
+export function EditorToolbar(props: ToolbarProps) {
+  const { tool, onTool, snapOn, onSnap, backend, onLog, onExit } = props;
   const baseRevision = useEditor((s) => s.baseRevision);
   const dirty = useEditor((s) => s.dirty);
   const { canUndo, canRedo } = useEditorHistory();
@@ -106,12 +116,39 @@ export function EditorToolbar({ tool, onTool, snapOn, onSnap, backend, onLog, on
       </div>
       <h3>{t.editor.tool}</h3>
       <div className="btn-row">
-        {(Object.keys(t.editor.tools) as EditorTool[]).map((k) => (
+        {TRANSFORM_TOOLS.map((k) => (
           <button key={k} aria-pressed={tool === k} onClick={() => onTool(k)}>
             {t.editor.tools[k]}
           </button>
         ))}
       </div>
+      <h3>{t.editor.build}</h3>
+      <div className="btn-row">
+        {BUILD_TOOLS.map((k) => (
+          <button key={k} aria-pressed={tool === k} onClick={() => onTool(k)}>
+            {t.editor.tools[k]}
+          </button>
+        ))}
+      </div>
+      {tool === 'wall' && (
+        <label className="check">
+          <input type="checkbox" checked={props.wallExterior} onChange={(e) => props.onWallExterior(e.target.checked)} /> {t.editor.wallExterior}
+        </label>
+      )}
+      {tool === 'room' && (
+        <label className="text-field">
+          {t.editor.roomRegion}
+          <select value={props.roomRegion} onChange={(e) => props.onRoomRegion(e.target.value)}>
+            <option value={NEW_REGION}>{t.editor.newRegion}</option>
+            {props.floorRegions.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {(BUILD_TOOLS as EditorTool[]).includes(tool) && <p className="hint">{t.editor.buildHints[tool as BuildTool]}</p>}
       <label className="check">
         <input type="checkbox" checked={snapOn} onChange={(e) => onSnap(e.target.checked)} /> {t.editor.snap}
       </label>
