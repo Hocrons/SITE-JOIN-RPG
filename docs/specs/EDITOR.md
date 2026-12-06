@@ -98,7 +98,45 @@ Selection syncs with the viewport. Rename: F2/Enter (entities and floors, `updat
   placement stay (moved to the root spot if their holder part was removed). Removed parts disappear and references
   to them are cleared.
 
-## Later (not v1)
+## Lighting (VTT-037)
 
-VTT-031 gizmos (drei TransformControls) + grid snap; VTT-032 structure builder; VTT-033 prefabs; VTT-035 autosave of
-drafts; VTT-036 hierarchy tree (react-arborist) + dockview; floor/region editing ops.
+- Components `light { color, intensity 0–100, range ≤ 50 m, height ≤ 20 m, castShadow? }` and `switchable { on }`;
+  a light shines when it has no switchable or the switch is on. Scene preset `settings.lighting`:
+  `outdoor` (default, sun) · `indoor` (no sun) · `night` (dim moon).
+- Live command `toggle { entityId, on }`: anyone who can see the lamp. Lamps in unrevealed rooms are never projected
+  to players, so hidden rooms stay dark for them (secrecy via ADR-0002, not the renderer).
+- Shadow budget: at most `MAX_SHADOW_LIGHTS` (2) lights cast shadows, active floor first; others still light.
+  Point lights stay mounted with intensity 0 when off (no shader recompile on toggle).
+- Editor: tool **Luz (6)** places a floor lamp in the room under the click; inspector edits light fields,
+  interruptor, sombra, 'Adicionar/Remover luz'; toolbar 'Iluminação da cena'.
+
+## Floors, regions and openings (VTT-038, VTT-032c)
+
+- 'Pé-direito' of the active floor (`updateFloor { height }`, 2–20 m): every floor above shifts by the delta. Walls and
+  stairs keep their own heights.
+- Inspector 'Região': on a room floor it moves the room **and every root standing on it** to the chosen region
+  (`assignRoomRegionOps`); 'Nova região' creates one hidden from players. Unused regions can be deleted
+  (`removeRegion`, refused while anything uses them).
+- Walls store logical `ends`; new wall ends within 0.2 m of an existing end snap onto it, and walls extend half a
+  thickness past each end so corners close. `ends` follow transform edits.
+- Each door/window cut tags its pieces with `opening.cut` (earlier cuts stacked in `prev`). 'Fechar abertura' on any
+  piece merges the side pieces back, removes lintel/sill and returns the wall to its previous cut.
+- In the editor, clicking a wall or stairs (outside build tools) selects it.
+
+## Outliner drag and layers (VTT-036b)
+
+- Drag in the outliner (`reparent` op): an **item** onto a container (first slot) or a character (inventory), or
+  any non-structure object onto a floor row (loose, at its current world spot, region of the room under it).
+  Structures and characters do not move in the hierarchy. Empty containers are drop targets.
+- 'Camadas visíveis no editor': hide structure / furniture / items / characters in the editor view only.
+- Docked/floating panels (dockview) were not adopted: the fixed side panels cover v1; revisit with M5 GM tools.
+
+## JSON Schema (VTT-034)
+
+`pnpm --filter @vtt/protocol schema` writes `docs/schemas/{scene,prefab}.v1.schema.json` from the zod schemas;
+a server test fails when the committed copies drift.
+
+## Later
+
+Prefab thumbnails (with M4 asset thumbnails); prefab library shared across GMs (needs campaign ownership, VTT-050);
+stair walking animation; curved walls; per-wall height edits when a floor height changes.

@@ -22,6 +22,7 @@ pnpm dev          # servidor (porta 8787) + cliente em http://localhost:5173
 pnpm test         # testes automatizados
 pnpm typecheck    # checagem de tipos
 pnpm build        # build de produção do cliente
+pnpm e2e          # testes no navegador (Firefox + Chromium; sobe servidor e cliente próprios)
 ```
 
 O estado da cena fica em `apps/server/data/vtt.sqlite` (apague o arquivo para recomeçar do zero).

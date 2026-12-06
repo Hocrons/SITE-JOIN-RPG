@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { CameraControls } from '@react-three/drei';
 import type { ProjectedEntity, ProjectedWorld, Vec3 } from '@vtt/world-core';
+import { ENVIRONMENTS, pickShadowLights } from './lighting';
 import { EntityNode, type SceneContext } from './EntityNode';
 import { EditGizmo, GIZMO_SIZE, type GizmoSpec } from './EditGizmo';
 import { DevProbe } from './DevProbe';
@@ -89,19 +90,22 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
   const topIndex = floors[floors.length - 1]?.index ?? 0;
   const activeFloor = floors.find((f) => f.index === view.floorIndex) ?? floors[0];
 
-  const ctx: SceneContext = { world, childrenOf, selectedId, extraSelected, view, onSelect, onFloorClick, onStructureClick };
+  const shadowLights = useMemo(() => pickShadowLights(world, view.floorIndex), [world, view.floorIndex]);
+  const ctx: SceneContext = { world, childrenOf, selectedId, extraSelected, shadowLights, view, onSelect, onFloorClick, onStructureClick };
+  const env = ENVIRONMENTS[world.settings.lighting ?? 'outdoor'];
   const elevation = activeFloor?.elevation ?? 0;
 
   return (
     <Canvas shadows dpr={[1, 2]} camera={{ position: [11, 12, 11], fov: 45 }} onPointerMissed={() => onSelect(null)}>
-      <color attach="background" args={['#0b0b0e']} />
-      <fog attach="fog" args={['#0b0b0e', 22, 55]} />
-      <ambientLight intensity={0.25} />
-      <hemisphereLight args={['#8090a8', '#21180f', 0.45]} />
+      <color attach="background" args={[env.background]} />
+      <fog attach="fog" args={[env.background, 22, 55]} />
+      <ambientLight intensity={env.ambient} />
+      <hemisphereLight args={[env.sky, '#21180f', env.hemisphere]} />
       <directionalLight
         position={[8, 16, 6]}
-        intensity={1.1}
-        castShadow
+        color={env.sunColor}
+        intensity={env.sun}
+        castShadow={env.sun > 0}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-12}
         shadow-camera-right={12}
@@ -121,8 +125,6 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
         return (
           <group key={floor.id} position={[0, floor.elevation, 0]} visible={visible}>
             {visible && roots.map((e) => <EntityNode key={e.id} entity={e} ctx={ctx} />)}
-            {visible && <pointLight position={[-2.5, 2.3, 0]} color="#ffb36b" intensity={6} distance={7} decay={1.6} />}
-            {visible && <pointLight position={[2.5, 2.3, -2]} color="#ffc98a" intensity={5} distance={6} decay={1.6} />}
           </group>
         );
       })}

@@ -1,5 +1,6 @@
 import type { Entity, Floor, FloorId, Vec3, WorldState } from './model.js';
 import { floorSlabsAt } from './movement.js';
+import type { EditOp } from './editing.js';
 
 /**
  * Structure generators for the editor (docs/specs/EDITOR.md, VTT-032). They return plain entities with existing
@@ -43,21 +44,65 @@ export interface WallOptions {
   height: number;
   exteriorNormal?: Vec3;
   regionId?: string;
+  /** Extend both ends by half the thickness so walls meeting at a corner close it (default true). */
+  join?: boolean;
 }
 
 export function buildWall(id: string, floorId: FloorId, a: Point2, b: Point2, opts: WallOptions): Entity | string {
   const dx = b[0] - a[0];
   const dz = b[1] - a[1];
-  const length = Math.hypot(dx, dz);
-  if (length < 0.2) return 'Parede curta demais (mínimo 0,2 m).';
+  const logical = Math.hypot(dx, dz);
+  if (logical < 0.2) return 'Parede curta demais (mínimo 0,2 m).';
+  const length = logical + (opts.join === false ? 0 : WALL_THICKNESS);
   const e: Entity = {
     ...base(id, floorId, 'Parede'),
     transform: { position: [r3((a[0] + b[0]) / 2), 0, r3((a[1] + b[1]) / 2)], rotation: [0, r3(-Math.atan2(dz, dx)), 0], scale: [1, 1, 1] },
     visual: { kind: 'procedural', shape: 'box', size: [r3(length), opts.height, WALL_THICKNESS], color: opts.exteriorNormal ? EXTERIOR_COLOR : INTERIOR_COLOR },
-    structure: opts.exteriorNormal ? { role: 'wall', exteriorNormal: opts.exteriorNormal } : { role: 'wall' },
+    structure: {
+      role: 'wall',
+      ...(opts.exteriorNormal ? { exteriorNormal: opts.exteriorNormal } : {}),
+      ends: [
+        [r3(a[0]), r3(a[1])],
+        [r3(b[0]), r3(b[1])],
+      ],
+    },
   };
   if (opts.regionId) e.regionId = opts.regionId;
   return e;
+}
+
+/** Logical end points of the walls on a floor (stored `ends`, else the box ends of full-height pieces). */
+export function wallEnds(state: WorldState, floorId: FloorId): Point2[] {
+  const out: Point2[] = [];
+  const seen = new Set<string>();
+  const push = (p: Point2) => {
+    const k = `${p[0]},${p[1]}`;
+    if (!seen.has(k)) (seen.add(k), out.push(p));
+  };
+  for (const e of Object.values(state.entities)) {
+    if (e.floorId !== floorId || e.structure?.role !== 'wall' || e.parentId !== null) continue;
+    if (e.structure.ends) {
+      for (const p of e.structure.ends) push([p[0], p[1]]);
+    } else if (!e.structure.opening && e.transform.position[1] === 0 && e.visual?.kind === 'procedural') {
+      const half = e.visual.size[0] / 2;
+      const ry = e.transform.rotation[1];
+      const [px, , pz] = e.transform.position;
+      push([r3(px - Math.cos(ry) * half), r3(pz + Math.sin(ry) * half)]);
+      push([r3(px + Math.cos(ry) * half), r3(pz - Math.sin(ry) * half)]);
+    }
+  }
+  return out;
+}
+
+/** Snaps a point to the nearest wall end within `tolerance` meters (corner joins). */
+export function snapToWallEnd(state: WorldState, floorId: FloorId, p: Point2, tolerance = 0.35): Point2 {
+  let best: Point2 = p;
+  let bestD = tolerance;
+  for (const q of wallEnds(state, floorId)) {
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (d <= bestD) (best = q, (bestD = d));
+  }
+  return best;
 }
 
 export function buildFloorSlab(id: string, floorId: FloorId, c0: Point2, c1: Point2, regionId?: string, color = '#3b3128'): Entity | string {
@@ -105,6 +150,8 @@ export function cutOpening(wall: Entity, along: number, kind: OpeningKind, newId
     const mid = (p.from + p.to) / 2;
     const piece: Entity = JSON.parse(JSON.stringify(wall)) as Entity;
     piece.id = newId(i);
+    const prev = wall.structure!.opening ? [...(wall.structure!.opening.prev ?? []), wall.structure!.opening.cut] : undefined;
+    piece.structure = { ...piece.structure!, opening: { cut: newId(0), ...(prev ? { prev } : {}) } };
     piece.transform.position = [r3(px + Math.cos(ry) * mid), p.y, r3(pz - Math.sin(ry) * mid)];
     piece.visual = { ...v, size: [r3(p.to - p.from), r3(p.h), t] };
     return piece;
@@ -165,4 +212,65 @@ export function buildStairs(id: string, floorId: FloorId, a: Point2, b: Point2, 
     });
   }
   return [root, ...children];
+}
+
+/**
+ * Moves a room (floor slab) to another region together with every root standing on it (VTT-038), so secrecy follows
+ * the room. Walls keep their own region. Returns one batch.
+ */
+export function assignRoomRegionOps(state: WorldState, slabId: string, regionId: string): EditOp[] | string {
+  const slab = state.entities[slabId];
+  if (!slab || slab.structure?.role !== 'floor') return 'Selecione um piso de cômodo.';
+  const region = state.regions[regionId];
+  if (!region || region.floorId !== slab.floorId) return 'A região precisa ser do mesmo andar.';
+  const ops: EditOp[] = [{ type: 'updateEntity', id: slabId, patch: { regionId } }];
+  for (const e of Object.values(state.entities)) {
+    if (e.parentId !== null || e.structure || e.floorId !== slab.floorId || e.regionId === regionId) continue;
+    if (floorSlabsAt(state, slab.floorId, [e.transform.position[0], e.transform.position[2]]).some((s) => s.id === slabId)) {
+      ops.push({ type: 'updateEntity', id: e.id, patch: { regionId } });
+    }
+  }
+  return ops;
+}
+
+/**
+ * Closes the opening that `pieceId` belongs to (VTT-032c): the two full-height side pieces are merged back, lintel and
+ * sill are removed. The merged wall returns to the earlier cut it came from, if any. Returns one batch.
+ */
+export function closeOpeningOps(state: WorldState, pieceId: string): EditOp[] | string {
+  const piece = state.entities[pieceId];
+  const cut = piece?.structure?.role === 'wall' ? piece.structure.opening?.cut : undefined;
+  if (!piece || !cut) return 'Esta parede não faz parte de uma porta ou janela.';
+  const group = Object.values(state.entities).filter((e) => e.floorId === piece.floorId && e.structure?.opening?.cut === cut);
+  const fullH = Math.max(...group.map((e) => (e.visual?.kind === 'procedural' ? e.visual.size[1] : 0)));
+  const sides = group.filter((e) => e.transform.position[1] === 0 && e.visual?.kind === 'procedural' && e.visual.size[1] === fullH);
+  if (sides.length !== 2) return 'Abertura incompleta: não dá para fechar automaticamente.';
+  const ref = sides[0]!;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const s of sides) {
+    const c = alongWall(ref, [s.transform.position[0], s.transform.position[2]]);
+    const half = (s.visual as { size: Vec3 }).size[0] / 2;
+    lo = Math.min(lo, c - half);
+    hi = Math.max(hi, c + half);
+  }
+  const mid = (lo + hi) / 2;
+  const ry = ref.transform.rotation[1];
+  const [px, , pz] = ref.transform.position;
+  const v = ref.visual as Extract<Entity['visual'], { kind: 'procedural' }>;
+  const prev = ref.structure!.opening!.prev ?? [];
+  const { opening: _o, ...structure } = ref.structure!;
+  const ends = ref.structure!.ends;
+  // Last opening closed: snap back to the exact original center (pieces carry rounded positions).
+  const position: Vec3 =
+    !prev.length && ends
+      ? [r3((ends[0][0] + ends[1][0]) / 2), 0, r3((ends[0][1] + ends[1][1]) / 2)]
+      : [r3(px + Math.cos(ry) * mid), 0, r3(pz - Math.sin(ry) * mid)];
+  const merged: Entity = {
+    ...JSON.parse(JSON.stringify(ref)),
+    transform: { ...ref.transform, position },
+    visual: { ...v, size: [r3(hi - lo), v.size[1], v.size[2]] },
+    structure: prev.length ? { ...structure, opening: { cut: prev.at(-1)!, ...(prev.length > 1 ? { prev: prev.slice(0, -1) } : {}) } } : structure,
+  };
+  return [...group.filter((e) => e.id !== ref.id).map((e) => ({ type: 'removeEntity' as const, id: e.id })), { type: 'updateEntity', id: ref.id, patch: { transform: merged.transform, visual: merged.visual!, structure: merged.structure! } }];
 }

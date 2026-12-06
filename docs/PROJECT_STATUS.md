@@ -27,18 +27,17 @@ Missing / prototype only:
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
-- Task: M3 closed except VTT-037 lighting authoring (P1, not started) and P2 follow-ups (VTT-032c, VTT-036b). VTT-028 movement v1 DONE.
+- M3 DONE 2026-12-06 (all P0/P1 items; moved-out items listed in BACKLOG). Next milestone: M4 asset pipeline.
 - Relevant files: packages/world-core/src/{editing,manifest}.ts, packages/protocol/src/scene-manifest.ts,
   apps/server/src/{server,room}.ts (manifest routes, publishState), apps/client/src/editor/*, docs/specs/EDITOR.md
 
 ## Recent verified changes
 - See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
-## Validation (2026-12-06, session 3b)
-- PASS: `pnpm test` → world-core 36, protocol 5, client 16, server 13. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
-- PASS: `pnpm e2e` (Playwright, Firefox headless) 11/11, two consecutive full runs; includes scenario 3, scenario 5,
-  movement/stairs (VTT-028) and prefab version update (VTT-033b).
-- NOT RUN: manual checklist VTT-012; manual editor/movement use with real mouse; Chromium.
+## Validation (2026-12-06, M3 closeout)
+- PASS: `pnpm test` → world-core 42, protocol 5, client 19, server 14. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
+- PASS: `pnpm e2e` 30/30 (15 specs × Firefox + Chromium), incl. scenarios 1/2/3/5 and server restart/late server.
+- NOT RUN: manual checklist VTT-012; manual use with a real mouse (incl. outliner drag); performance budget (VTT-061).
 - BLOCKED: none.
 
 ## Important decisions and constraints
@@ -54,8 +53,9 @@ Missing / prototype only:
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. Next: VTT-037 lighting authoring (last M3 P1) or start M4 asset pipeline (VTT-040+) — owner call; default M4.
-3. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e uses ports 8797/5183, safe alongside `pnpm dev`).
+2. Start M4 (asset pipeline): read docs/specs/ASSET_PIPELINE.md, plan VTT-040+ slices (asset.v1 manifest, GLB loading,
+   placeholders for missing assets, thumbnails incl. prefabs).
+3. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e ports 8797/5183 + 8798/5184).
 
 ## Deferred work
 docs/BACKLOG.md: VTT-025b, VTT-026b, M7 section (VTT-080..092), Rejected (VTT-R01..R03).

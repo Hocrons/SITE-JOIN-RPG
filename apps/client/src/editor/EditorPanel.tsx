@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { worldToManifest, type Entity, type EntityPatch, type Vec3 } from '@vtt/world-core';
+import { assignRoomRegionOps, closeOpeningOps, worldToManifest, type EditOp, type Entity, type EntityPatch, type LightingPreset, type LightSource, type Vec3 } from '@vtt/world-core';
 import { parseSceneManifest } from '@vtt/protocol';
 import type { EditorBackend } from '../session/types';
 import { t } from '../ui/strings';
@@ -13,7 +13,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 
 const TRANSFORM_TOOLS = ['translate', 'rotate'] as const;
-const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window', 'stairs'];
+const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window', 'stairs', 'light'];
 
 interface ToolbarProps {
   tool: EditorTool;
@@ -35,6 +35,7 @@ interface ToolbarProps {
 export function EditorToolbar(props: ToolbarProps) {
   const { tool, onTool, snapOn, onSnap, backend, onLog, onExit } = props;
   const baseRevision = useEditor((s) => s.baseRevision);
+  const lighting = useEditor((s) => s.draft?.settings.lighting ?? 'outdoor');
   const dirty = useEditor((s) => s.dirty);
   const { canUndo, canRedo } = useEditorHistory();
   const [busy, setBusy] = useState(false);
@@ -147,6 +148,22 @@ export function EditorToolbar(props: ToolbarProps) {
         </label>
       )}
       {(BUILD_TOOLS as EditorTool[]).includes(tool) && <p className="hint">{t.editor.buildHints[tool as BuildTool]}</p>}
+      <label className="text-field">
+        {t.editor.sceneLighting}
+        <select
+          value={lighting}
+          onChange={(e) => {
+            const r = editorStore.getState().apply({ type: 'updateSettings', patch: { lighting: e.target.value as LightingPreset } });
+            if (!r.ok) onLog(false, r.message);
+          }}
+        >
+          {(['outdoor', 'indoor', 'night'] as const).map((k) => (
+            <option key={k} value={k}>
+              {t.editor.lightingPresets[k]}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="check">
         <input type="checkbox" checked={snapOn} onChange={(e) => onSnap(e.target.checked)} /> {t.editor.snap}
       </label>
@@ -171,7 +188,7 @@ export function EditorToolbar(props: ToolbarProps) {
   );
 }
 
-function NumberField({ label, value, onCommit }: { label: string; value: number; onCommit(v: number): void }) {
+export function NumberField({ label, value, onCommit }: { label: string; value: number; onCommit(v: number): void }) {
   const [text, setText] = useState(String(value));
   useEffect(() => setText(String(value)), [value]);
   const commit = () => {
@@ -244,6 +261,27 @@ export function EntityInspector({ entity, onLog, onSelect, onSavePrefab }: Inspe
         />
       </fieldset>
       {!isRoot && <p className="hint">{t.editor.rootOnly}</p>}
+      {isRoot && <RegionField entity={entity} onLog={onLog} />}
+      {entity.structure?.opening && (
+        <button
+          onClick={() => {
+            const state = editorStore.getState().draft;
+            const ops = state ? closeOpeningOps(state, entity.id) : 'Sem rascunho.';
+            if (typeof ops === 'string') return onLog(false, ops);
+            const r = editorStore.getState().apply({ type: 'batch', ops });
+            onLog(r.ok, r.ok ? t.editor.openingClosed : r.message);
+            if (r.ok && !editorStore.getState().draft?.entities[entity.id]) onSelect(null);
+          }}
+        >
+          {t.editor.closeOpening}
+        </button>
+      )}
+      {entity.components.light && <LightFields light={entity.components.light} switchable={entity.components.switchable} apply={apply} components={entity.components} />}
+      {isRoot && !entity.structure && !entity.components.light && (
+        <button onClick={() => apply({ components: { ...entity.components, light: { color: '#ffb36b', intensity: 4, range: 5, height: 1 }, switchable: { on: true } } })}>
+          {t.editor.addLight}
+        </button>
+      )}
       {!entity.structure && (
         <label className="check">
           <input type="checkbox" checked={entity.gm.hidden} onChange={(e) => apply({ gm: { ...entity.gm, hidden: e.target.checked } })} />{' '}
@@ -262,5 +300,136 @@ export function EntityInspector({ entity, onLog, onSelect, onSavePrefab }: Inspe
         <button onClick={() => onSavePrefab(entity.id)}>{t.editor.saveAsPrefab}</button>
       )}
     </section>
+  );
+}
+
+function LightFields({
+  light,
+  switchable,
+  components,
+  apply,
+}: {
+  light: LightSource;
+  switchable: { on: boolean } | undefined;
+  components: Entity['components'];
+  apply(patch: EntityPatch): void;
+}) {
+  const set = (patch: Partial<LightSource>) => apply({ components: { ...components, light: { ...light, ...patch } } });
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  return (
+    <fieldset className="light-fields">
+      <legend>{t.editor.light}</legend>
+      <label className="text-field">
+        {t.editor.lightColor}
+        <input type="color" value={light.color} onChange={(e) => set({ color: e.target.value })} />
+      </label>
+      <div className="num-row">
+        <NumberField label={t.editor.lightIntensity} value={light.intensity} onCommit={(v) => set({ intensity: clamp(v, 0, 100) })} />
+        <NumberField label={t.editor.lightRange} value={light.range} onCommit={(v) => set({ range: clamp(v, 0.5, 50) })} />
+        <NumberField label={t.editor.lightHeight} value={light.height} onCommit={(v) => set({ height: clamp(v, 0, 20) })} />
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={!!light.castShadow} onChange={(e) => set({ castShadow: e.target.checked })} /> {t.editor.lightShadow}
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={!!switchable}
+          onChange={(e) => {
+            const { switchable: _s, ...rest } = components;
+            apply({ components: e.target.checked ? { ...rest, switchable: { on: true } } : rest });
+          }}
+        />{' '}
+        {t.editor.lightSwitchable}
+      </label>
+      {switchable && (
+        <label className="check">
+          <input type="checkbox" checked={switchable.on} onChange={(e) => apply({ components: { ...components, switchable: { on: e.target.checked } } })} />{' '}
+          {t.editor.lightOn}
+        </label>
+      )}
+      <button
+        className="danger"
+        onClick={() => {
+          const { light: _l, switchable: _s, ...rest } = components;
+          apply({ components: rest });
+        }}
+      >
+        {t.editor.removeLight}
+      </button>
+    </fieldset>
+  );
+}
+
+const NEW_REGION_VALUE = '__new__';
+
+/**
+ * Region of a root (VTT-038). For a room floor, everything standing on it moves along (secrecy follows the room); for
+ * other objects only the object changes. "Nova região" creates a region hidden from players.
+ */
+function RegionField({ entity, onLog }: { entity: Entity; onLog(ok: boolean, text: string): void }) {
+  const regions = useEditor((s) => s.draft?.regions);
+  const options = Object.values(regions ?? {}).filter((r) => r.floorId === entity.floorId);
+  const isRoom = entity.structure?.role === 'floor';
+  const change = (value: string) => {
+    const state = editorStore.getState().draft;
+    if (!state) return;
+    const ops: EditOp[] = [];
+    let regionId = value;
+    if (value === NEW_REGION_VALUE) {
+      regionId = `region-${Math.random().toString(36).slice(2, 10)}`;
+      ops.push({ type: 'addRegion', region: { id: regionId, floorId: entity.floorId, name: t.editor.newRegionName(options.length + 1), revealedTo: [] } });
+    }
+    if (isRoom) {
+      const withRegion = ops.length ? { ...state, regions: { ...state.regions, [regionId]: { id: regionId, floorId: entity.floorId, name: '', revealedTo: [] } } } : state;
+      const assign = assignRoomRegionOps(withRegion, entity.id, regionId);
+      if (typeof assign === 'string') return onLog(false, assign);
+      ops.push(...assign);
+    } else {
+      ops.push({ type: 'updateEntity', id: entity.id, patch: { regionId } });
+    }
+    const r = editorStore.getState().apply({ type: 'batch', ops });
+    if (!r.ok) onLog(false, r.message);
+  };
+  return (
+    <label className="text-field">
+      {isRoom ? t.editor.roomRegionField : t.editor.objectRegionField}
+      <select value={entity.regionId ?? ''} onChange={(e) => change(e.target.value)}>
+        {!entity.regionId && <option value="">{t.editor.noRegion}</option>}
+        {options.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.name}
+          </option>
+        ))}
+        <option value={NEW_REGION_VALUE}>{t.editor.newRegion}</option>
+      </select>
+    </label>
+  );
+}
+
+export type LayerKind = 'structure' | 'prop' | 'item' | 'character';
+export const LAYER_KINDS: LayerKind[] = ['structure', 'prop', 'item', 'character'];
+
+/** Editor-only visibility layers (VTT-036b): hide categories to work around them; never affects players. */
+export function LayerToggles({ hidden, onChange }: { hidden: ReadonlySet<LayerKind>; onChange(next: Set<LayerKind>): void }) {
+  return (
+    <fieldset className="layers">
+      <legend>{t.editor.layers}</legend>
+      {LAYER_KINDS.map((k) => (
+        <label key={k} className="check">
+          <input
+            type="checkbox"
+            checked={!hidden.has(k)}
+            onChange={(e) => {
+              const next = new Set(hidden);
+              if (e.target.checked) next.delete(k);
+              else next.add(k);
+              onChange(next);
+            }}
+          />{' '}
+          {t.editor.layerNames[k]}
+        </label>
+      ))}
+    </fieldset>
   );
 }

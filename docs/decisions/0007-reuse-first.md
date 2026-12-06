@@ -22,7 +22,7 @@ Versions/licenses below were checked on npm 2026-12-06; re-check when adopting. 
 | Camera, helpers (done) | drei `CameraControls` (camera-controls) | Presets/focus glue |
 | Transform gizmos (VTT-031) | drei `TransformControls` / `PivotControls` | Snapping rules, command emission |
 | Undo/redo (VTT-030, adopted) | `zustand` + `zundo` (MIT) for editor draft | Edit ops in world-core |
-| Editor panels/layout (VTT-036) | `dockview` (MIT) docking, `react-arborist` (MIT) hierarchy tree, Radix UI primitives | Inspector forms per component |
+| Editor panels/layout (VTT-036) | `react-arborist` (MIT) hierarchy tree + drag — **adopted**; `dockview` docking — **not adopted in M3** (fixed panels suffice; revisit M5); Radix UI primitives | Inspector forms per component |
 | Quick dev/debug inspector | `leva` (MIT) — dev only | — |
 | Keyboard shortcuts (adopted M3) | `tinykeys` (MIT) | Shortcut map |
 | Picking/raycast perf (VTT-061) | `three-mesh-bvh` (MIT), drei `Bvh`, `Instances`, `Detailed` (LOD) | — |

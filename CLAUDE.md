@@ -37,6 +37,7 @@ pnpm dev:server       # server only; env: PORT, VTT_DB (default apps/server/data
 pnpm test             # all unit tests (vitest)
 pnpm typecheck        # tsc --noEmit on every package
 pnpm build            # production build of all packages/apps
+pnpm e2e              # Playwright browser suite (Firefox + Chromium), own ports/DB
 ```
 
 ## Architecture invariants

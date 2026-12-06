@@ -26,7 +26,8 @@ export type ProceduralShape =
   | 'paper'
   | 'key'
   | 'miniature'
-  | 'creature';
+  | 'creature'
+  | 'lamp'; // pole + shade, bulb glows when its light is on
 
 export interface ProceduralVisual {
   kind: 'procedural';
@@ -55,6 +56,10 @@ export interface StructureInfo {
   exteriorNormal?: Vec3;
   /** Stairs root only: climbs `rise` m over `run` m along local +X, centered on the root (VTT-028). */
   stairs?: { run: number; rise: number };
+  /** Walls: logical end points (floor-local XZ) of the whole wall, used to snap and join corners (VTT-032c). */
+  ends?: [[number, number], [number, number]];
+  /** Wall pieces made by cutting an opening: `cut` groups the pieces; `prev` stacks earlier cuts (VTT-032c). */
+  opening?: { cut: string; prev?: string[] };
 }
 
 export interface Openable {
@@ -85,6 +90,23 @@ export interface Inspectable {
   description: string;
 }
 
+/** Point light emitted at `height` m above the entity origin (VTT-037). Off when a `switchable` is off. */
+export interface LightSource {
+  color: string;
+  /** Candela-like intensity (three.js physical units are not used; 1–20 typical). */
+  intensity: number;
+  /** Distance where the light reaches zero, meters. */
+  range: number;
+  height: number;
+  /** Requests a shadow; the renderer honors at most MAX_SHADOW_LIGHTS of them. */
+  castShadow?: boolean;
+}
+
+/** Something players or the GM can turn on/off (lamps, switches). */
+export interface Switchable {
+  on: boolean;
+}
+
 export interface Components {
   openable?: Openable;
   lockable?: Lockable;
@@ -92,6 +114,8 @@ export interface Components {
   inspectable?: Inspectable;
   collectible?: Record<string, never>;
   movable?: Record<string, never>;
+  light?: LightSource;
+  switchable?: Switchable;
 }
 
 /** GM-only data. Never projected to players. */
@@ -151,6 +175,18 @@ export interface Region {
 export interface WorldSettings {
   /** When false, structure (walls/floors) in unrevealed regions is still sent (non-secret map layout). */
   structureConfidential: boolean;
+  /** Scene-wide light preset (VTT-037). Absent = 'outdoor'. */
+  lighting?: LightingPreset;
+}
+
+export type LightingPreset = 'outdoor' | 'indoor' | 'night';
+
+/** Lights that may cast shadows at the same time (point-light shadows cost 6 renders each). */
+export const MAX_SHADOW_LIGHTS = 2;
+
+/** True when an entity currently emits light. */
+export function isLightOn(e: { components: Components }): boolean {
+  return !!e.components.light && (e.components.switchable?.on ?? true);
 }
 
 export interface WorldState {

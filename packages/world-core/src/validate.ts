@@ -2,7 +2,7 @@ import type { WorldState } from './model.js';
 
 export interface ValidationIssue {
   entityId?: string;
-  code: 'MISSING_PARENT' | 'MISSING_FLOOR' | 'MISSING_REGION' | 'BAD_SLOT' | 'CYCLE' | 'ID_MISMATCH' | 'MISSING_COVER';
+  code: 'MISSING_PARENT' | 'MISSING_FLOOR' | 'MISSING_REGION' | 'BAD_LIGHT' | 'BAD_SLOT' | 'CYCLE' | 'ID_MISMATCH' | 'MISSING_COVER';
   message: string;
 }
 
@@ -14,6 +14,10 @@ export function validateWorld(state: WorldState): ValidationIssue[] {
   for (const [key, e] of Object.entries(state.entities)) {
     if (key !== e.id) issues.push({ entityId: key, code: 'ID_MISMATCH', message: `Key ${key} != id ${e.id}` });
     if (!floorIds.has(e.floorId)) issues.push({ entityId: e.id, code: 'MISSING_FLOOR', message: `Unknown floor ${e.floorId}` });
+    const light = e.components.light;
+    if (light && !(light.intensity >= 0 && light.intensity <= 100 && light.range > 0 && light.range <= 50 && light.height >= 0 && light.height <= 20 && /^#[0-9a-f]{6}$/i.test(light.color))) {
+      issues.push({ entityId: e.id, code: 'BAD_LIGHT', message: 'Light needs #rrggbb color, intensity 0–100, range 0–50 m, height 0–20 m' });
+    }
     if (e.regionId && !state.regions[e.regionId]) {
       issues.push({ entityId: e.id, code: 'MISSING_REGION', message: `Unknown region ${e.regionId}` });
     }

@@ -148,3 +148,22 @@ describe('commands', () => {
     expect(JSON.stringify(s)).toBe(before);
   });
 });
+
+describe('lights (VTT-037)', () => {
+  it('anyone who sees a lamp can toggle it; hidden lamps are not reachable or projected', () => {
+    let s = createSampleHouse();
+    s = run(s, B, { type: 'toggle', entityId: 'lamp-sala', on: false });
+    expect(s.entities['lamp-sala']!.components.switchable!.on).toBe(false);
+    expect(applyCommand(s, B, { type: 'toggle', entityId: 'lamp-sala', on: false })).toMatchObject({ ok: false, code: 'CONFLICT' });
+    expect(applyCommand(s, B, { type: 'toggle', entityId: 'lamp-cozinha', on: false })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(applyCommand(s, B, { type: 'toggle', entityId: 'table-sala', on: true })).toMatchObject({ ok: false, code: 'INVALID' });
+    expect(projectWorld(s, B).entities['lamp-cozinha']).toBeUndefined();
+    expect(projectWorld(s, GM).entities['lamp-cozinha']?.components.light).toBeDefined();
+  });
+
+  it('rejects malformed lights', () => {
+    const s = createSampleHouse();
+    s.entities['lamp-sala']!.components.light!.color = 'red';
+    expect(validateWorld(s).map((i) => i.code)).toContain('BAD_LIGHT');
+  });
+});

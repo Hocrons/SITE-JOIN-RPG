@@ -75,4 +75,24 @@ describe('scene.v1 manifest', () => {
     const back = manifestToWorld(worldToManifest(s), s.revision);
     expect(back).toEqual(s);
   });
+
+  it('reparents items into containers and objects out to the floor at their world spot (VTT-036b)', () => {
+    const s = createSampleHouse();
+    const key = s.entities['item-key']!;
+    expect(key.parentId).not.toBeNull();
+    let r = applyEdit(s, { type: 'reparent', id: 'item-key', parentId: null });
+    if (!r.ok) throw new Error(r.message);
+    const out = r.state.entities['item-key']!;
+    expect(out.parentId).toBeNull();
+    expect(out.slot).toBeUndefined();
+    expect(out.regionId).toBe('r-escritorio'); // the cabinet stands in the office
+    expect(Math.hypot(out.transform.position[0] - 3.5, out.transform.position[2] + 3.6)).toBeLessThan(1);
+    r = applyEdit(r.state, { type: 'reparent', id: 'item-key', parentId: 'pc-a' }); // into A's inventory
+    if (!r.ok) throw new Error(r.message);
+    expect(r.state.entities['item-key']).toMatchObject({ parentId: 'pc-a', slot: 'inventory', floorId: 'floor-0' });
+    expect(r.state.entities['item-key']!.regionId).toBeUndefined();
+    expect(applyEdit(s, { type: 'reparent', id: 'cabinet-1', parentId: 'pc-a' }).ok).toBe(false); // not an item
+    expect(applyEdit(s, { type: 'reparent', id: 'item-key', parentId: 'table-sala' }).ok).toBe(false); // not a container
+    expect(applyEdit(s, { type: 'reparent', id: 'slab-sala', parentId: null }).ok).toBe(false);
+  });
 });

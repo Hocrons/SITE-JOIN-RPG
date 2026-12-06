@@ -9,12 +9,12 @@ import { duplicateEntity, newEntityId, removeEntity, type EditorTool } from './e
 import { groupRemoveOp, groupTransformOp } from './editor/group';
 import { clearDraft, draftKey, loadDraft, startAutosave } from './editor/autosave';
 
-import { EditorToolbar, EntityInspector } from './editor/EditorPanel';
+import { EditorToolbar, EntityInspector, LayerToggles, NumberField, type LayerKind } from './editor/EditorPanel';
 import { PrefabPanel } from './editor/PrefabPanel';
 
 // The outliner pulls react-arborist (~100 kB): loaded only when a GM opens the editor (VTT-039).
 const SceneOutliner = lazy(() => import('./editor/SceneOutliner').then((m) => ({ default: m.SceneOutliner })));
-import { addFloorOp, NEW_REGION, openingOp, randomIds, roomOp, stairsOp, wallOp, type BuildTool } from './editor/build-tools';
+import { addFloorOp, lampOp, NEW_REGION, openingOp, randomIds, roomOp, stairsOp, wallOp, type BuildTool } from './editor/build-tools';
 import { ANGLE_STEP_RAD, GRID_STEP_M, normalizeAngle, snap } from './editor/snap';
 import type { GizmoSpec } from './scene/EditGizmo';
 import { nextLogId, type LogEntry } from './session/types';
@@ -56,6 +56,13 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const [editing, setEditing] = useState(false);
   const draft = useEditor((s) => s.draft);
   const world = useMemo(() => (editing && draft ? projectWorld(draft, viewer) : liveWorld), [editing, draft, viewer, liveWorld]);
+  // Editor layers (VTT-036b): roots of hidden categories are not rendered (their parts/contents go with them).
+  const [hiddenLayers, setHiddenLayers] = useState<Set<LayerKind>>(() => new Set());
+  const shownWorld = useMemo(() => {
+    if (!editing || hiddenLayers.size === 0) return world;
+    const entities = Object.fromEntries(Object.entries(world.entities).filter(([, e]) => e.parentId !== null || !hiddenLayers.has(e.kind)));
+    return { ...world, entities };
+  }, [editing, hiddenLayers, world]);
   const [tool, setTool] = useState<EditorTool>('translate');
   const [snapOn, setSnapOn] = useState(true);
   const [wallExterior, setWallExterior] = useState(false);
@@ -63,7 +70,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const [pending, setPending] = useState<Vec3 | null>(null);
   const [placing, setPlacing] = useState<PrefabV1 | null>(null);
   const [prefabRefresh, setPrefabRefresh] = useState(0);
-  const isBuildTool = tool === 'wall' || tool === 'room' || tool === 'door' || tool === 'window' || tool === 'stairs' || tool === 'place';
+  const isBuildTool = tool === 'wall' || tool === 'room' || tool === 'door' || tool === 'window' || tool === 'stairs' || tool === 'light' || tool === 'place';
   const chooseTool = (next: EditorTool) => {
     setTool(next);
     setPending(null);
@@ -181,6 +188,13 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       if (r.ok) setSelected(rootId);
       return;
     }
+    if (tool === 'light') {
+      const { op, id } = lampOp(draft, activeFloor.id, [p[0], p[2]]);
+      const r = editorStore.getState().apply(op);
+      addUiLog(r.ok, r.ok ? t.editor.built.light : r.message);
+      if (r.ok) setSelected(id);
+      return;
+    }
     if (tool !== 'wall' && tool !== 'room' && tool !== 'stairs') return;
     if (!pending) return setPending(p);
     const a: [number, number] = [pending[0], pending[2]];
@@ -247,7 +261,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   // Dev-only automation hook for visual/E2E checks (stripped from production builds).
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as Record<string, unknown>).__vttDebug = { select: setSelected, dispatch, setView: patchView, focus: focusOn, editor: editorStore, enterEditor };
+    (window as unknown as Record<string, unknown>).__vttDebug = { select: setSelected, dispatch, setView: patchView, focus: focusOn, editor: editorStore, enterEditor, world };
   });
 
   const patchView = (patch: Partial<ViewSettings>) => setView((v) => ({ ...v, ...patch }));
@@ -312,6 +326,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       '3': editorOnly(() => chooseTool('door')),
       '4': editorOnly(() => chooseTool('window')),
       '5': editorOnly(() => chooseTool('stairs')),
+      '6': editorOnly(() => chooseTool('light')),
       '$mod+KeyZ': editorOnly(undo),
       '$mod+Shift+KeyZ': editorOnly(redo),
       '$mod+KeyY': editorOnly(redo),
@@ -400,6 +415,17 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
               )}
             </div>
           )}
+          {editing && draft && activeFloor && (
+            <NumberField
+              key={activeFloor.id}
+              label={t.editor.floorHeight(activeFloor.name)}
+              value={activeFloor.height}
+              onCommit={(height) => {
+                const r = editorStore.getState().apply({ type: 'updateFloor', id: activeFloor.id, patch: { height } });
+                if (!r.ok) addUiLog(false, r.message);
+              }}
+            />
+          )}
         </section>
         <section>
           <h2>{t.camera}</h2>
@@ -454,6 +480,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
                 setEditing(false);
               }}
             />
+            <LayerToggles hidden={hiddenLayers} onChange={setHiddenLayers} />
             <PrefabPanel
               backend={session.editor}
               refreshKey={prefabRefresh}
@@ -511,14 +538,14 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
 
       <main className="viewport" aria-label="Visualização 3D da cena">
         <WorldViewport
-          world={world}
+          world={shownWorld}
           view={view}
           selectedId={selected?.id ?? null}
           onSelect={selectEntity}
           extraSelected={extraSet}
           onFloorClick={onFloorClick}
           gizmo={gizmo}
-          onStructureClick={editing ? (isBuildTool ? onStructureClick : undefined) : onPlayStructureClick}
+          onStructureClick={editing ? (isBuildTool ? onStructureClick : (entity) => selectEntity(entity.id)) : onPlayStructureClick}
           buildPlane={editing && draft && isBuildTool ? { onClick: onBuildPoint } : null}
           markers={pending ? [pending] : []}
           onStats={setStats}
@@ -609,7 +636,7 @@ interface SelectionPanelProps {
 }
 
 function SelectionPanel({ entity, isGm, myCharacterId, dispatch }: SelectionPanelProps) {
-  const { openable, lockable, inspectable, collectible } = entity.components;
+  const { openable, lockable, inspectable, collectible, switchable } = entity.components;
   const inInventory = entity.slot === 'inventory';
   return (
     <div className="selection">
@@ -618,6 +645,7 @@ function SelectionPanel({ entity, isGm, myCharacterId, dispatch }: SelectionPane
       <p className="tags">
         {openable && <span>{openable.isOpen ? t.stateOpen : t.stateClosed}</span>}
         {lockable?.locked && <span>{t.stateLocked}</span>}
+        {switchable && <span>{switchable.on ? t.stateOn : t.stateOff}</span>}
       </p>
       <div className="btn-row">
         {openable && !openable.isOpen && (
@@ -630,6 +658,11 @@ function SelectionPanel({ entity, isGm, myCharacterId, dispatch }: SelectionPane
             }
           >
             {t.open}
+          </button>
+        )}
+        {switchable && (
+          <button onClick={() => dispatch({ type: 'toggle', entityId: entity.id, on: !switchable.on }, `${entity.name}: ${switchable.on ? t.stateOff : t.stateOn}.`)}>
+            {switchable.on ? t.turnOff : t.turnOn}
           </button>
         )}
         {openable?.isOpen && <button onClick={() => dispatch({ type: 'close', entityId: entity.id }, `${entity.name}: fechado.`)}>{t.close}</button>}

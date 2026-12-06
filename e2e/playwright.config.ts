@@ -19,12 +19,19 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: '.tmp/results',
   use: {
-    browserName: 'firefox',
     baseURL: `http://127.0.0.1:${CLIENT_PORT}`,
     viewport: { width: 1600, height: 1000 },
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
+  projects: [
+    { name: 'firefox', use: { browserName: 'firefox' } },
+    {
+      name: 'chromium',
+      // Use the real GPU through ANGLE/GL; the default headless SwiftShader is too slow for the 3D view.
+      use: { browserName: 'chromium', launchOptions: { args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] } },
+    },
+  ],
   webServer: [
     {
       command: `node -e "for (const s of ['', '-wal', '-shm']) require('fs').rmSync(process.env.VTT_DB + s, { force: true })" && pnpm --filter @vtt/server exec tsx src/main.ts`,

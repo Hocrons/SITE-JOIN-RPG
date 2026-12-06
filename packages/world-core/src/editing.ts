@@ -1,4 +1,5 @@
-import type { Entity, EntityId, Floor, Region, WorldState } from './model.js';
+import type { Entity, EntityId, Floor, Region, Vec3, WorldState } from './model.js';
+import { regionAt } from './builders.js';
 import { validateWorld, type ValidationIssue } from './validate.js';
 
 /** Authoring operations applied to a GM draft (docs/specs/EDITOR.md). Never sent over the realtime socket. */
@@ -14,8 +15,17 @@ export type EditOp =
   | { type: 'replaceWorld'; state: WorldState }
   | { type: 'addRegion'; region: Region }
   | { type: 'updateRegion'; id: string; patch: Partial<Pick<Region, 'name' | 'revealedTo'>> }
-  | { type: 'updateFloor'; id: string; patch: Partial<Pick<Floor, 'name'>> }
+  /** Height changes shift the elevation of every floor above by the same delta. */
+  | { type: 'updateFloor'; id: string; patch: Partial<Pick<Floor, 'name' | 'height'>> }
+  /**
+   * Outliner drag (VTT-036b): an item into a container (first slot), or any non-structure object out to the floor as
+   * a root at its current world spot (`floorId` defaults to its floor).
+   */
+  | { type: 'reparent'; id: EntityId; parentId: EntityId | null; floorId?: string }
+  /** Only regions no entity uses. */
+  | { type: 'removeRegion'; id: string }
   | { type: 'addFloor'; floor: Floor }
+  | { type: 'updateSettings'; patch: Partial<WorldState['settings']> }
   /** Removes the top floor with all its entities and regions. */
   | { type: 'removeFloor'; id: string }
   | { type: 'batch'; ops: EditOp[] };
@@ -56,9 +66,25 @@ function apply(state: WorldState, op: EditOp): WorldState | string {
       return { ...state, regions: { ...state.regions, [op.id]: { ...r, ...clone(op.patch) } } };
     }
     case 'updateFloor': {
-      if (!state.floors.some((f) => f.id === op.id)) return 'Andar não encontrado.';
-      return { ...state, floors: state.floors.map((f) => (f.id === op.id ? { ...f, ...clone(op.patch) } : f)) };
+      const target = state.floors.find((f) => f.id === op.id);
+      if (!target) return 'Andar não encontrado.';
+      if (op.patch.height !== undefined && !(op.patch.height >= 2 && op.patch.height <= 20)) return 'Pé-direito deve ficar entre 2 e 20 m.';
+      const delta = op.patch.height !== undefined ? op.patch.height - target.height : 0;
+      const floors = state.floors.map((f) =>
+        f.id === op.id ? { ...f, ...clone(op.patch) } : f.index > target.index && delta ? { ...f, elevation: Math.round((f.elevation + delta) * 1000) / 1000 } : f,
+      );
+      return { ...state, floors };
     }
+    case 'reparent':
+      return reparent(state, op.id, op.parentId, op.floorId);
+    case 'removeRegion': {
+      if (!state.regions[op.id]) return 'Região não encontrada.';
+      if (Object.values(state.entities).some((e) => e.regionId === op.id)) return 'A região ainda tem cômodos ou objetos.';
+      const { [op.id]: _gone, ...regions } = state.regions;
+      return { ...state, regions };
+    }
+    case 'updateSettings':
+      return { ...state, settings: { ...state.settings, ...op.patch } };
     case 'addFloor': {
       if (state.floors.some((f) => f.id === op.floor.id || f.index === op.floor.index)) return 'Já existe um andar com esse id ou índice.';
       return { ...state, floors: [...state.floors, clone(op.floor)] };
@@ -89,6 +115,8 @@ function apply(state: WorldState, op: EditOp): WorldState | string {
       if (!e) return 'Entidade não encontrada.';
       const next: Entity = { ...e, ...clone(op.patch) };
       if (op.patch.regionId === undefined && 'regionId' in op.patch) delete next.regionId;
+      // Wall end points follow the wall when only its transform changes (VTT-032c).
+      if (op.patch.transform && !op.patch.structure && e.structure?.ends) next.structure = { ...e.structure, ends: moveEnds(e, next) };
       return { ...state, entities: { ...state.entities, [op.id]: next } };
     }
     case 'removeEntity': {
@@ -140,4 +168,70 @@ export function applyEdit(state: WorldState, op: EditOp): EditResult {
   const issues = validateWorld(next);
   if (issues.length > 0) return { ok: false, message: `Edição inválida: ${issues[0]!.message}`, issues };
   return { ok: true, state: next };
+}
+
+/** Applies the rigid motion between two transforms (Y rotation + XZ translation) to the stored wall ends. */
+function moveEnds(before: Entity, after: Entity): [[number, number], [number, number]] {
+  const d = after.transform.rotation[1] - before.transform.rotation[1];
+  const [bx, , bz] = before.transform.position;
+  const [ax, , az] = after.transform.position;
+  const cos = Math.cos(d);
+  const sin = Math.sin(d);
+  const r3 = (n: number) => Math.round(n * 1000) / 1000 || 0;
+  const map = ([x, z]: [number, number]): [number, number] => {
+    const ox = x - bx;
+    const oz = z - bz;
+    return [r3(ax + ox * cos + oz * sin), r3(az - ox * sin + oz * cos)];
+  };
+  return [map(before.structure!.ends![0]), map(before.structure!.ends![1])];
+}
+
+/** Floor-local position and Y rotation of an entity, composing its ancestors' transforms (Y rotations only). */
+function worldSpot(state: WorldState, id: EntityId): { position: Vec3; rotationY: number } {
+  const chain: Entity[] = [];
+  for (let e = state.entities[id]; e; e = e.parentId ? state.entities[e.parentId] : undefined) chain.unshift(e);
+  let [x, y, z] = [0, 0, 0];
+  let ry = 0;
+  for (const e of chain) {
+    const [lx, ly, lz] = e.transform.position;
+    x += lx * Math.cos(ry) + lz * Math.sin(ry);
+    z += -lx * Math.sin(ry) + lz * Math.cos(ry);
+    y += ly;
+    ry += e.transform.rotation[1];
+  }
+  const r3 = (n: number) => Math.round(n * 1000) / 1000 || 0;
+  return { position: [r3(x), 0, r3(z)], rotationY: ry };
+}
+
+function reparent(state: WorldState, id: EntityId, parentId: EntityId | null, floorId?: string): WorldState | string {
+  const e = state.entities[id];
+  if (!e) return 'Entidade não encontrada.';
+  if (e.structure || e.kind === 'character') return 'Estruturas e personagens não mudam de lugar na hierarquia.';
+  const sub = descendants(state, id);
+  const entities = { ...state.entities };
+  let next: Entity;
+  if (parentId === null) {
+    const floor = floorId ?? e.floorId;
+    if (!state.floors.some((f) => f.id === floor)) return 'Andar não encontrado.';
+    if (e.parentId === null && floor === e.floorId) return 'Já está solto no andar.';
+    const spot = worldSpot(state, id);
+    let root = state.entities[id]!;
+    while (root.parentId && state.entities[root.parentId]) root = state.entities[root.parentId]!;
+    const { slot: _slot, regionId: _r, ...rest } = e;
+    next = { ...rest, parentId: null, floorId: floor, transform: { ...e.transform, position: spot.position, rotation: [0, spot.rotationY, 0] } };
+    const region = regionAt(state, floor, [spot.position[0], spot.position[2]]) ?? (floor === root.floorId ? root.regionId : undefined);
+    if (region) next.regionId = region;
+  } else {
+    const parent = state.entities[parentId];
+    if (!parent) return 'Destino não encontrado.';
+    if (sub.includes(parentId)) return 'Não dá para guardar um objeto dentro dele mesmo.';
+    const slot = parent.components.container?.slots[0];
+    if (!slot) return 'O destino não é um recipiente.';
+    if (e.kind !== 'item') return 'Só itens podem ser guardados em recipientes.';
+    const { regionId: _r, ...rest } = e;
+    next = { ...rest, parentId, slot, floorId: parent.floorId, transform: { ...e.transform, position: [0, 0.02, 0], rotation: [0, 0, 0] } };
+  }
+  entities[id] = next;
+  for (const d of sub) if (d !== id && entities[d]!.floorId !== next.floorId) entities[d] = { ...entities[d]!, floorId: next.floorId };
+  return { ...state, entities };
 }

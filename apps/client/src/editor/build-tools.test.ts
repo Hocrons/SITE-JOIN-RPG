@@ -51,4 +51,15 @@ describe('build tools (VTT-032)', () => {
     const root = Object.values(r2.state.entities).find((e) => e.id.startsWith('stairs-t') && e.parentId === null);
     expect(root?.regionId).toBe('r-sala');
   });
+
+  it('snaps a new wall end onto a nearby existing wall end (corner join)', () => {
+    let s = createSampleHouse();
+    const r = applyEdit(s, ok(wallOp(s, 'floor-0', [6, -2], [9.3, -2.1], false, seqIds())));
+    if (!r.ok) throw new Error(r.message);
+    s = r.state;
+    const w = Object.values(s.entities).find((e) => e.structure?.ends && e.floorId === 'floor-0')!;
+    expect(w.structure!.ends).toEqual([[6, -2], [9.3, -2.1]]);
+    const op = ok(wallOp(s, 'floor-0', [9.4, -2.0], [9.3, 1], false, seqIds())) as { type: 'addEntity'; entity: { structure: { ends: unknown } } };
+    expect(op.entity.structure.ends).toEqual([[9.3, -2.1], [9.3, 1]]);
+  });
 });

@@ -30,7 +30,7 @@ function Panel({ pos, size, look }: { pos: [number, number, number]; size: [numb
 }
 
 /** Procedural placeholder meshes. All shapes are bottom-anchored at the origin (+ visual.offset). */
-export function ProceduralMesh({ visual, look }: { visual: ProceduralVisual; look: MaterialLook }) {
+export function ProceduralMesh({ visual, look, glow = null }: { visual: ProceduralVisual; look: MaterialLook; glow?: string | null }) {
   const [w, h, d] = visual.size;
   const [ox, oy, oz] = visual.offset ?? [0, 0, 0];
   const t = 0.03;
@@ -99,6 +99,22 @@ export function ProceduralMesh({ visual, look }: { visual: ProceduralVisual; loo
           <mesh position={[-w / 2, h / 2, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
             <torusGeometry args={[d * 0.5, d * 0.15, 6, 12]} />
             <Mat look={look} />
+          </mesh>
+        </>
+      );
+      break;
+    case 'lamp': // pole + shade; the bulb glows in the light color when on (VTT-037)
+      body = (
+        <>
+          <Panel pos={[0, 0.02, 0]} size={[w * 0.8, 0.04, d * 0.8]} look={look} />
+          <Panel pos={[0, h * 0.42, 0]} size={[0.04, h * 0.84, 0.04]} look={look} />
+          <mesh position={[0, h * 0.9, 0]} castShadow>
+            <cylinderGeometry args={[w * 0.28, w * 0.5, h * 0.18, 12, 1, true]} />
+            <meshStandardMaterial color="#c9b48f" side={2} roughness={0.9} emissive={glow ?? '#000000'} emissiveIntensity={glow ? 0.6 : 0} />
+          </mesh>
+          <mesh position={[0, h * 0.88, 0]}>
+            <sphereGeometry args={[0.05, 10, 8]} />
+            <meshStandardMaterial color={glow ?? '#555048'} emissive={glow ?? '#000000'} emissiveIntensity={glow ? 2 : 0} />
           </mesh>
         </>
       );

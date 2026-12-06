@@ -21,6 +21,7 @@ export const worldCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setHidden'), entityId: id, hidden: z.boolean() }).strict(),
   z.object({ type: z.literal('setRegionRevealed'), regionId: id, revealedTo: z.union([z.literal('all'), userList]) }).strict(),
   z.object({ type: z.literal('setLocked'), entityId: id, locked: z.boolean() }).strict(),
+  z.object({ type: z.literal('toggle'), entityId: id, on: z.boolean() }).strict(),
 ]);
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
@@ -79,3 +80,4 @@ export function parseClientMessage(raw: string): ParseResult {
 export const WS_PATH = '/ws';
 export const MAX_MESSAGE_BYTES = 64 * 1024;
 export * from './scene-manifest.js';
+export * from './json-schema.js';

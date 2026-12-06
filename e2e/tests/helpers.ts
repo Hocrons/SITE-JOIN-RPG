@@ -12,7 +12,8 @@ export async function resetScene(page: Page): Promise<void> {
 export async function openAs(browser: Browser, user: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  page.on('dialog', (d) => void d.accept());
+  // Chromium answers an unfilled prompt with '' (Firefox keeps the default): accept prompts with their default value.
+  page.on('dialog', (d) => void (d.type() === 'prompt' ? d.accept(d.defaultValue()) : d.accept()));
   page.on('pageerror', (e) => console.error(`[pageerror ${user}] ${e.message}`));
   await page.goto(`/?user=${user}`);
   await expect(page.locator('.mono')).toContainText('entidades', { timeout: 20_000 });

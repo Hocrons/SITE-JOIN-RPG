@@ -3,7 +3,7 @@ import { Tree, type NodeRendererProps, type TreeApi } from 'react-arborist';
 import type { EditOp, Region, WorldState } from '@vtt/world-core';
 import { t } from '../ui/strings';
 import { editorStore } from './editor-store';
-import { buildSceneTree, type SceneTreeNode } from './scene-tree';
+import { buildSceneTree, canDrag, dropTarget, type SceneTreeNode } from './scene-tree';
 
 interface OutlinerProps {
   draft: WorldState;
@@ -77,8 +77,17 @@ export function SceneOutliner({ draft, selectedId, onSelect, onLog }: OutlinerPr
         height={280}
         rowHeight={24}
         indent={14}
-        disableDrag
-        disableDrop
+        disableDrag={(d) => d.kind !== 'entity' || !canDrag(draft, d.entityId!)}
+        disableDrop={({ parentNode, dragNodes }) => !dragNodes.every((n) => dropTarget(draft, n.data.entityId!, parentNode?.data ?? null) !== undefined)}
+        onMove={({ dragIds, parentNode }) => {
+          const ops: EditOp[] = [];
+          for (const id of dragIds) {
+            const node = data.flatMap(function walk(n: SceneTreeNode): SceneTreeNode[] { return [n, ...(n.children ?? []).flatMap(walk)]; }).find((n) => n.id === id);
+            const target = node?.entityId ? dropTarget(draft, node.entityId, parentNode?.data ?? null) : undefined;
+            if (target) ops.push({ type: 'reparent', id: node!.entityId!, ...target });
+          }
+          if (ops.length) apply({ type: 'batch', ops });
+        }}
         disableMultiSelection
         disableEdit={(d) => d.kind === 'group'}
         aria-label={t.editor.outliner}
@@ -102,12 +111,30 @@ export function SceneOutliner({ draft, selectedId, onSelect, onLog }: OutlinerPr
         {Row}
       </Tree>
       <p className="hint">{t.editor.outlinerHint}</p>
-      <RegionList regions={Object.values(draft.regions)} floors={draft.floors} onRename={(id, name) => apply({ type: 'updateRegion', id, patch: { name } })} />
+      <RegionList
+        regions={Object.values(draft.regions)}
+        floors={draft.floors}
+        used={new Set(Object.values(draft.entities).map((e) => e.regionId).filter((id): id is string => !!id))}
+        onRename={(id, name) => apply({ type: 'updateRegion', id, patch: { name } })}
+        onRemove={(id) => apply({ type: 'removeRegion', id })}
+      />
     </section>
   );
 }
 
-function RegionList({ regions, floors, onRename }: { regions: Region[]; floors: WorldState['floors']; onRename(id: string, name: string): void }) {
+function RegionList({
+  regions,
+  floors,
+  used,
+  onRename,
+  onRemove,
+}: {
+  regions: Region[];
+  floors: WorldState['floors'];
+  used: ReadonlySet<string>;
+  onRename(id: string, name: string): void;
+  onRemove(id: string): void;
+}) {
   return (
     <>
       <h3>{t.editor.regions}</h3>
@@ -122,6 +149,11 @@ function RegionList({ regions, floors, onRename }: { regions: Region[]; floors: 
                 {floors.find((f) => f.id === r.floorId)?.name} ·{' '}
                 {r.revealedTo === 'all' ? t.regionVisibleAll : r.revealedTo.length ? t.regionPartial : t.regionHidden}
               </span>
+              {!used.has(r.id) && (
+                <button className="danger" aria-label={`${t.editor.removeRegion}: ${r.name}`} onClick={() => onRemove(r.id)}>
+                  ✕
+                </button>
+              )}
             </li>
           ))}
       </ul>

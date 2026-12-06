@@ -84,3 +84,13 @@ Verified changes only, grouped by milestone/date.
   recovery after a quick reload); pending draft flushed on `pagehide`.
 - E2E: 11 specs; dev reset also empties sample prefab libraries.
 
+## M3 complete — 2026-12-06
+
+- VTT-037 lighting: `light`/`switchable`, `toggle` command, scene presets, shadow budget, Luz tool + inspector; sample
+  lamps replace hard-coded viewport lights.
+- VTT-038: floor height (floors above shift), room region re-assignment with contents, delete unused regions.
+- VTT-032c: wall ends + corner snap/join, close openings (stacked cuts), walls/stairs selectable in the editor.
+- VTT-036b: outliner drag to reparent (`reparent` op), empty containers as drop targets, editor layers.
+- VTT-034: JSON Schema export (`docs/schemas/`), drift test.
+- VTT-029: Chromium project, interactions + server restart/late server specs; `tools/visual-check/` removed.
+

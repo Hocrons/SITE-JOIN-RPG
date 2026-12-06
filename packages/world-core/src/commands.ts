@@ -11,7 +11,9 @@ export type WorldCommand =
   | { type: 'useStairs'; characterId: EntityId; stairsId: EntityId }
   | { type: 'setHidden'; entityId: EntityId; hidden: boolean }
   | { type: 'setRegionRevealed'; regionId: RegionId; revealedTo: 'all' | UserId[] }
-  | { type: 'setLocked'; entityId: EntityId; locked: boolean };
+  | { type: 'setLocked'; entityId: EntityId; locked: boolean }
+  /** Turns a switchable (lamp) on/off. Any viewer who can see it (VTT-037). */
+  | { type: 'toggle'; entityId: EntityId; on: boolean };
 
 export type CommandErrorCode = 'NOT_FOUND' | 'FORBIDDEN' | 'INVALID' | 'LOCKED' | 'CONFLICT';
 
@@ -172,6 +174,16 @@ export function applyCommand(state: WorldState, actor: Viewer, cmd: WorldCommand
       if (!target) return fail('NOT_FOUND', 'Entidade não encontrada.');
       const updated: Entity = { ...target, gm: { ...target.gm, hidden: cmd.hidden } };
       return { ok: true, state: withEntities(state, [updated]), changed: [updated.id], regionsChanged: [] };
+    }
+
+    case 'toggle': {
+      const target = findVisible(state, actor, cmd.entityId);
+      if (!target) return fail('NOT_FOUND', 'Objeto não encontrado.');
+      const sw = target.components.switchable;
+      if (!sw) return fail('INVALID', 'Isto não liga nem desliga.');
+      if (sw.on === cmd.on) return fail('CONFLICT', cmd.on ? 'Já está ligado.' : 'Já está desligado.');
+      const next: Entity = { ...target, components: { ...target.components, switchable: { on: cmd.on } } };
+      return { ok: true, state: withEntities(state, [next]), changed: [next.id], regionsChanged: [] };
     }
 
     case 'setLocked': {

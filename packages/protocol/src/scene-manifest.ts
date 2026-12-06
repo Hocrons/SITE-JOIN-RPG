@@ -11,7 +11,7 @@ const unitAxis = vec3;
 const visualSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('procedural'),
-    shape: z.enum(['box', 'openBox', 'drawer', 'paper', 'key', 'miniature', 'creature']),
+    shape: z.enum(['box', 'openBox', 'drawer', 'paper', 'key', 'miniature', 'creature', 'lamp']),
     size: vec3,
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     offset: vec3.optional(),
@@ -26,6 +26,17 @@ const componentsSchema = z.object({
   inspectable: z.object({ title: text(200), description: text(4000) }).strict().optional(),
   collectible: z.object({}).strict().optional(),
   movable: z.object({}).strict().optional(),
+  light: z
+    .object({
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      intensity: z.number().min(0).max(100),
+      range: z.number().gt(0).max(50),
+      height: z.number().min(0).max(20),
+      castShadow: z.boolean().optional(),
+    })
+    .strict()
+    .optional(),
+  switchable: z.object({ on: z.boolean() }).strict().optional(),
 }).strict();
 
 const entitySchema = z.object({
@@ -42,6 +53,8 @@ const entitySchema = z.object({
       role: z.enum(['floor', 'wall', 'roof', 'stairs']),
       exteriorNormal: vec3.optional(),
       stairs: z.object({ run: z.number().min(0.5).max(100), rise: z.number().min(0.1).max(50) }).strict().optional(),
+      ends: z.tuple([z.tuple([finite, finite]), z.tuple([finite, finite])]).optional(),
+      opening: z.object({ cut: id, prev: z.array(id).max(32).optional() }).strict().optional(),
     })
     .strict()
     .optional(),
@@ -60,7 +73,7 @@ export const sceneManifestSchema = z.object({
   format: z.literal('scene.v1'),
   sceneId: id,
   name: text(200).optional(),
-  settings: z.object({ structureConfidential: z.boolean() }).strict(),
+  settings: z.object({ structureConfidential: z.boolean(), lighting: z.enum(['outdoor', 'indoor', 'night']).optional() }).strict(),
   floors: z.array(z.object({ id, name: text(200), index: z.number().int(), elevation: finite, height: finite }).strict()).min(1).max(64),
   regions: z.array(z.object({ id, floorId: id, name: text(200), revealedTo: z.union([z.literal('all'), z.array(id).max(64)]) }).strict()).max(1000),
   entities: z.array(entitySchema).max(MAX_SCENE_ENTITIES),

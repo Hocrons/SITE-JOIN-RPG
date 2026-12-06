@@ -27,7 +27,8 @@ export function buildSceneTree(draft: WorldState): SceneTreeNode[] {
     const e = draft.entities[id]!;
     const kids = (childrenOf.get(id) ?? []).map(entityNode).sort(byName);
     const node: SceneTreeNode = { id, name: e.name, kind: 'entity', entityId: id, floorId: e.floorId, hidden: e.gm.hidden };
-    if (kids.length) node.children = kids;
+    // Containers are always internal nodes so empty ones still accept drops (VTT-036b).
+    if (kids.length || e.components.container?.slots.length) node.children = kids;
     return node;
   };
 
@@ -43,4 +44,21 @@ export function buildSceneTree(draft: WorldState): SceneTreeNode[] {
       }
       return { id: `${FLOOR_PREFIX}${f.id}`, name: f.name, kind: 'floor' as const, floorId: f.id, children };
     });
+}
+
+export const canDrag = (draft: WorldState, id: string) => {
+  const e = draft.entities[id];
+  return !!e && !e.structure && e.kind !== 'character';
+};
+
+/** Where dropping `id` onto `parent` puts it (VTT-036b): a container (items only) or loose on a floor. */
+export function dropTarget(draft: WorldState, id: string, parent: SceneTreeNode | null): { parentId: string | null; floorId?: string } | undefined {
+  const e = draft.entities[id];
+  if (!e || !parent) return undefined;
+  if (parent.kind === 'floor') return e.parentId === null && e.floorId === parent.floorId ? undefined : { parentId: null, floorId: parent.floorId! };
+  if (parent.kind !== 'entity' || !parent.entityId || parent.entityId === e.parentId) return undefined;
+  const target = draft.entities[parent.entityId];
+  if (!target?.components.container?.slots.length || e.kind !== 'item') return undefined;
+  for (let p: string | null = parent.entityId; p; p = draft.entities[p]?.parentId ?? null) if (p === id) return undefined;
+  return { parentId: parent.entityId };
 }

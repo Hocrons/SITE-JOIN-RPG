@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Group, Quaternion, Vector3 } from 'three';
-import type { ProjectedEntity, ProjectedWorld, Vec3 } from '@vtt/world-core';
+import { isLightOn, type ProjectedEntity, type ProjectedWorld, type Vec3 } from '@vtt/world-core';
 import { ProceduralMesh, type MaterialLook } from './ProceduralMesh';
 import { shouldLowerWall, WALL_STUB_HEIGHT, type ViewSettings } from './view-settings';
 
@@ -9,6 +9,8 @@ export interface SceneContext {
   world: ProjectedWorld;
   childrenOf: Map<string, ProjectedEntity[]>;
   selectedId: string | null;
+  /** Lights allowed to cast shadows this frame (budget MAX_SHADOW_LIGHTS). */
+  shadowLights?: ReadonlySet<string>;
   /** Additional selected roots (editor multi-select). */
   extraSelected?: ReadonlySet<string> | undefined;
   view: ViewSettings;
@@ -94,6 +96,8 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
   };
 
   const children = ctx.childrenOf.get(entity.id) ?? [];
+  const light = entity.components.light;
+  const lightOn = isLightOn(entity);
   const { position, rotation, scale } = entity.transform;
 
   return (
@@ -110,12 +114,25 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
             }}
             onPointerOut={() => (document.body.style.cursor = '')}
           >
-            <ProceduralMesh visual={visual} look={lookFor(entity, ctx)} />
+            <ProceduralMesh visual={visual} look={lookFor(entity, ctx)} glow={lightOn ? entity.components.light!.color : null} />
           </group>
         )}
         {children.map((child) => (
           <EntityNode key={child.id} entity={child} ctx={ctx} />
         ))}
+        {light && (
+          // Always mounted (intensity 0 when off) so toggling does not change the light count / recompile shaders.
+          <pointLight
+            position={[0, light.height, 0]}
+            color={light.color}
+            intensity={lightOn ? light.intensity : 0}
+            distance={light.range}
+            decay={1.6}
+            castShadow={ctx.shadowLights?.has(entity.id) ?? false}
+            shadow-mapSize={[512, 512]}
+            shadow-bias={-0.002}
+          />
+        )}
       </group>
     </group>
   );
