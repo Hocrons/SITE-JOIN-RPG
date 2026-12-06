@@ -1,4 +1,4 @@
-import type { Entity, EntityId, Region, Viewer, WorldState, Floor, WorldSettings, GmData } from './model.js';
+import type { CombatState, Entity, EntityId, Region, Viewer, WorldState, Floor, WorldSettings, GmData } from './model.js';
 
 /** Entity as delivered to a viewer. `gm` is present only for GM viewers. */
 export type ProjectedEntity = Omit<Entity, 'gm'> & { gm?: GmData };
@@ -19,6 +19,23 @@ export interface ProjectedWorld {
   entities: Record<EntityId, ProjectedEntity>;
   regions: Record<string, ProjectedRegion>;
   settings: WorldSettings;
+  combat?: CombatState;
+}
+
+/** Whose turn is public; budgets and spent meters only for characters the viewer controls (GM: all). */
+export function projectCombat(state: WorldState, viewer: Viewer, visible: Set<EntityId>): CombatState | undefined {
+  const c = state.combat;
+  if (!c) return undefined;
+  if (viewer.role === 'gm') return clone(c);
+  const mine = Object.values(state.entities).filter((e) => visible.has(e.id) && e.controlledBy?.includes(viewer.userId));
+  const refs = new Set(mine.map((e) => e.externalCharacterRef?.id).filter((x): x is string => !!x));
+  return {
+    active: c.active,
+    round: c.round,
+    turnRef: c.turnRef,
+    deslocamentoM: Object.fromEntries(Object.entries(c.deslocamentoM).filter(([k]) => refs.has(k))),
+    spentM: Object.fromEntries(Object.entries(c.spentM).filter(([k]) => mine.some((e) => e.id === k))),
+  };
 }
 
 export function isRegionRevealedTo(region: Region | undefined, viewer: Viewer): boolean {
@@ -141,5 +158,6 @@ export function projectWorld(state: WorldState, viewer: Viewer): ProjectedWorld 
     entities,
     regions,
     settings: { ...state.settings },
+    ...(state.combat ? { combat: projectCombat(state, viewer, visibleIds) } : {}),
   };
 }

@@ -119,7 +119,9 @@ export class SceneRoom {
       this.audit(userId, 'publishScene', false, 'CONFLICT');
       return { ok: false, code: 'CONFLICT', message: 'A cena mudou desde que o rascunho foi carregado.' };
     }
-    const state: WorldState = { ...next, id: this.state.id, revision: this.state.revision + 1 };
+    // Combat is live session data (synced from the site), not authored: keep it across editor publishes.
+    const { combat: _ignored, ...authored } = next;
+    const state: WorldState = { ...authored, id: this.state.id, revision: this.state.revision + 1, ...(this.state.combat ? { combat: this.state.combat } : {}) };
     try {
       this.repo.saveState(this.sceneId, state);
     } catch {

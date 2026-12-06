@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { enderecoMapa, Mapa3D } from "@/components/Mapa3D";
 import { useSessao } from "@/lib/sessao";
 import { useMesa } from "@/lib/useMesa";
-import { useFichasMapa } from "@/lib/mapa3dFichas";
+import { combateParaMapa, useFichasMapa } from "@/lib/mapa3dFichas";
+import { useVez } from "@/lib/combate";
 import { useAplicarServidorPendente } from "@/lib/mapa3d";
 
 /**
@@ -19,6 +20,8 @@ export default function PaginaMapa3D() {
   const aviso = useAplicarServidorPendente(mesa, eMestre);
   const dados = useMesa(mesa?.id, eMestre);
   const fichas = useFichasMapa(mesa?.id, dados);
+  const { combate: ativo, vez } = useVez(mesa?.id);
+  const combate = useMemo(() => combateParaMapa(ativo, vez), [ativo, vez]);
 
   useEffect(() => {
     if (!carregando && !membro) router.replace("/");
@@ -34,7 +37,7 @@ export default function PaginaMapa3D() {
         {aviso && <span className="text-amber-200">{aviso}</span>}
         <span>{mesa.nome} · Mapa 3D</span>
       </div>
-      <Mapa3D mesaId={mesa.id} url={enderecoMapa(mesa)} fichas={fichas} />
+      <Mapa3D mesaId={mesa.id} url={enderecoMapa(mesa)} fichas={fichas} combate={combate} />
     </main>
   );
 }

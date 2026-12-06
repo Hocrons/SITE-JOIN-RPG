@@ -20,6 +20,21 @@ export interface FichaMapa {
   ataques: Array<{ nome: string; alcanceM: number | null; corpoACorpo: boolean; ritual: boolean; texto: string }>;
 }
 
+/** Combate ativo para o mapa 3D: de quem é a vez (id da ficha, ou do participante sem ficha) e a rodada. */
+export interface CombateMapa {
+  ativo: boolean;
+  rodada: number;
+  vez: string | null;
+}
+
+export function combateParaMapa(
+  combate: { ativo: boolean; rodada: number } | null,
+  vez: { id: string; personagem_id: string | null } | null,
+): CombateMapa {
+  if (!combate) return { ativo: false, rodada: 0, vez: null };
+  return { ativo: combate.ativo, rodada: combate.rodada, vez: vez ? (vez.personagem_id ?? vez.id) : null };
+}
+
 export function useFichasMapa(mesaId: string | null | undefined, dados: DadosMesa | null): Record<string, FichaMapa> {
   const linhasFichas = dados?.fichas.linhas;
   const linhasDetalhes = dados?.detalhes.linhas;

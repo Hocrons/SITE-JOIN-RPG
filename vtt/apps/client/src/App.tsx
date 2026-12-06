@@ -26,6 +26,7 @@ import type { Session } from './session/types';
 import { WorldViewport, type FocusRequest, type FrameStats } from './scene/WorldViewport';
 import { approxWorldPosition, type CameraPreset, type ViewSettings, type WallMode } from './scene/view-settings';
 import { t } from './ui/strings';
+import { useCombatSync } from './rules/combat-sync';
 import { MapRulesPanel, type RulerState } from './ui/MapRulesPanel';
 import type { RulesOverlay } from './rules/overlay';
 
@@ -60,6 +61,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const [editing, setEditing] = useState(false);
   const draft = useEditor((s) => s.draft);
   const world = useMemo(() => (editing && draft ? projectWorld(draft, viewer) : liveWorld), [editing, draft, viewer, liveWorld]);
+  useCombatSync(liveWorld, isGm, dispatch);
   // Editor layers (VTT-036b): roots of hidden categories are not rendered (their parts/contents go with them).
   const [hiddenLayers, setHiddenLayers] = useState<Set<LayerKind>>(() => new Set());
   const shownWorld = useMemo(() => {

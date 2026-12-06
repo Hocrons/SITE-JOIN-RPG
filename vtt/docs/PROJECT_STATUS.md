@@ -35,7 +35,9 @@ Missing / prototype only:
 - Hosting decided by the owner: **GM's own PC** (docs/LOCAL_HOST.md). Double-click packages (Windows/Linux) with
   portable Node + Cloudflare quick tunnel; launcher `apps/server/src/local-host.ts`, builder
   `scripts/package-local.ts`, CI `.github/workflows/mapa3d-pacotes.yml`; site stores `mesas.vtt_url`
-  (migration 0039) and shows on/off. Next: MAP-2 overlays, MAP-3 combat link, VTT-064 Postgres.
+  (migration 0039) and shows on/off.
+- MAP-2 DONE (rules on screen + editor tools) and MAP-3 DONE (site combat turn, server-checked movement budget),
+  docs/specs/MAP_RULES.md. Next: VTT-064 Postgres (Supabase) persistence.
 - M4 DONE 2026-12-06 (scenario 4 PASS; thumbnails done). Owner action: VTT-070 price/terms check before buying.
   Next milestone: M5 private playable MVP (plan: docs/progress/m5-plan.md).
 - Relevant files: packages/world-core/src/assets.ts, packages/protocol/src/asset-manifest.ts,
@@ -46,8 +48,9 @@ Missing / prototype only:
 - See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
 ## Validation (2026-12-06, Paratus integration)
-- PASS: `pnpm test` → world-core 62, protocol 6, client 28, server 27. `pnpm typecheck`, `pnpm build`.
-- PASS: `pnpm e2e` 34/34 (17 specs × Firefox + Chromium).
+- PASS (after MAP-3): `pnpm test` → world-core 65, protocol 6, client 34, server 28. `pnpm typecheck`, `pnpm build`.
+- `pnpm e2e` 37/38 in the full run: `prefab-update` (Chromium) failed once under load and PASSES alone (flaky, not
+  related to MAP-2/3); new `map-rules` and `combat-turn` specs PASS on both browsers.
 - PASS: site `npx tsc --noEmit`, eslint on changed files, `next build` (dummy env); Docker image build + smoke
   (health, CSP frame-ancestors, dev login absent, bad Paratus token → 401); compose + Caddyfile validate.
 - PASS: Linux package end-to-end with a real quick tunnel (health, config, CSP, WebSocket, clean shutdown);
@@ -68,7 +71,7 @@ Missing / prototype only:
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. MAP-2 map-rule overlays in the client (docs/specs/MAP_RULES.md), then MAP-3 combat link.
+2. VTT-064: Postgres (Supabase) `WorldRepository` (interface is sync today → async refactor) + assets in Storage.
 4. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e ports 8797/5183 + 8798/5184).
 
 ## Deferred work

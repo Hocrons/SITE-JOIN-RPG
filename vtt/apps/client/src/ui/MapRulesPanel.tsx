@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { RANGE_M, type ProjectedEntity, type ProjectedWorld, type Viewer } from '@vtt/world-core';
 import { useSheets, type SheetAttack } from '../session/paratus-sheets';
-import { DEFAULT_DESLOCAMENTO_M, movementOverlay, rangeOverlay, rulerText, sheetOf, targetReport, type RulesOverlay } from '../rules/overlay';
+import { combatStatus, DEFAULT_DESLOCAMENTO_M, movementOverlay, rangeOverlay, rulerText, sheetOf, targetReport, type RulesOverlay } from '../rules/overlay';
 
 export interface RulerState {
   active: boolean;
@@ -48,7 +48,9 @@ export function MapRulesPanel({
 
   const attacks = useMemo(() => [...(sheet?.ataques ?? []).map((a, i) => ({ ...a, id: `s-${i}` })), ...GENERIC], [sheet]);
   const attack = attacks.find((a) => a.id === attackId) ?? null;
-  const desloc = sheet?.deslocamentoM ?? manualDesloc;
+  const combat = combatStatus(world, character, sheet?.deslocamentoM ?? manualDesloc);
+  const desloc = combat ? combat.deslocM : (sheet?.deslocamentoM ?? manualDesloc);
+  const spent = combat?.myTurn ? combat.spentM : 0;
   const targets = useMemo(
     () => Object.values(world.entities).filter((e) => e.kind === 'character' && !e.parentId && e.id !== character?.id),
     [world.entities, character?.id],
@@ -58,12 +60,12 @@ export function MapRulesPanel({
   const overlay = useMemo<RulesOverlay | null>(() => {
     const floorId = character?.floorId ?? ruler.floorId;
     if (!floorId) return null;
-    const cells = character && showMove ? movementOverlay(world, viewer, character, desloc) : [];
+    const cells = character && showMove ? movementOverlay(world, viewer, character, desloc, spent) : [];
     const rings = character && attack ? rangeOverlay(world, character, attack) : [];
     const r = ruler.from && ruler.to && ruler.floorId === floorId ? { from: ruler.from, to: ruler.to } : undefined;
     if (!cells.length && !rings.length && !r) return null;
     return { floorId, cells, rings, ...(r ? { ruler: r } : {}) };
-  }, [world, viewer, character, showMove, desloc, attack, ruler]);
+  }, [world, viewer, character, showMove, desloc, spent, attack, ruler]);
   useEffect(() => onOverlay(overlay), [overlay, onOverlay]);
   useEffect(() => () => onOverlay(null), [onOverlay]);
 
@@ -72,6 +74,11 @@ export function MapRulesPanel({
   return (
     <section className="map-rules" aria-label="Regras do mapa">
       <h2>Regras do mapa</h2>
+      {combat && (
+        <p className={`combat-status ${combat.myTurn ? 'my-turn' : ''}`} role="status">
+          {combat.text}
+        </p>
+      )}
       {!character && <p className="hint">Selecione um personagem para ver deslocamento e alcance.</p>}
       {character && (
         <>

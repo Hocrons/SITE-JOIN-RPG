@@ -22,6 +22,15 @@ export const worldCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setRegionRevealed'), regionId: id, revealedTo: z.union([z.literal('all'), userList]) }).strict(),
   z.object({ type: z.literal('setLocked'), entityId: id, locked: z.boolean() }).strict(),
   z.object({ type: z.literal('toggle'), entityId: id, on: z.boolean() }).strict(),
+  z
+    .object({
+      type: z.literal('syncCombat'),
+      active: z.boolean(),
+      round: z.number().int().min(0).max(100000),
+      turnRef: z.string().min(1).max(128).nullable(),
+      deslocamentoM: z.record(z.string().max(128), z.number().min(0).max(300)),
+    })
+    .strict(),
 ]);
 
 export const clientMessageSchema = z.discriminatedUnion('type', [

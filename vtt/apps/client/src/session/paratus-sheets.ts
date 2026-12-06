@@ -69,3 +69,44 @@ export function useSheets(): Record<string, Sheet> {
 
 export const PARATUS_SYSTEM = 'paratus';
 export const pcUserId = (personagemId: string) => `paratus-pc:${personagemId}`;
+
+/** Combat of the site (`paratus-vtt-combat`): whose turn (sheet id, or participant id without sheet) and round. */
+export interface SiteCombat {
+  ativo: boolean;
+  rodada: number;
+  vez: string | null;
+}
+
+export function parseCombat(data: unknown): SiteCombat | null {
+  if (!data || typeof data !== 'object' || (data as { type?: unknown }).type !== 'paratus-vtt-combat') return null;
+  const c = (data as { combate?: unknown }).combate as Record<string, unknown> | undefined;
+  if (!c || typeof c !== 'object') return null;
+  const rodada = typeof c.rodada === 'number' && Number.isInteger(c.rodada) && c.rodada >= 0 && c.rodada <= 100000 ? c.rodada : 0;
+  const vez = typeof c.vez === 'string' && c.vez.length > 0 && c.vez.length <= 128 ? c.vez : null;
+  return { ativo: c.ativo === true, rodada, vez };
+}
+
+let combat: SiteCombat | null = null;
+const combatListeners = new Set<() => void>();
+
+export function setSiteCombat(next: SiteCombat): void {
+  combat = next;
+  for (const l of combatListeners) l();
+}
+
+export function useSiteCombat(): SiteCombat | null {
+  return useSyncExternalStore(
+    (l) => {
+      combatListeners.add(l);
+      return () => combatListeners.delete(l);
+    },
+    () => combat,
+  );
+}
+
+/** The GM's `syncCombat` command from the site's combat and sheets (deslocamento per sheet id). */
+export function combatCommand(c: SiteCombat, all: Record<string, Sheet>) {
+  const deslocamentoM: Record<string, number> = {};
+  for (const [id, s] of Object.entries(all)) if (s.deslocamentoM != null) deslocamentoM[id] = Math.min(300, Math.max(0, s.deslocamentoM));
+  return { type: 'syncCombat' as const, active: c.ativo, round: c.rodada, turnRef: c.vez, deslocamentoM };
+}

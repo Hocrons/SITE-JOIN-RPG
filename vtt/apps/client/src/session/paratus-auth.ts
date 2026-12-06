@@ -4,7 +4,7 @@
  * Messages are accepted only from the origins configured at build time (VITE_PARATUS_ORIGINS, comma-separated).
  * The access token stays in memory (never in storage or the URL).
  */
-import { parseSheets, setSheets } from './paratus-sheets';
+import { parseCombat, parseSheets, setSheets, setSiteCombat } from './paratus-sheets';
 
 export const PARATUS_MODE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('paratus');
 
@@ -50,6 +50,11 @@ if (PARATUS_MODE && typeof window !== 'undefined') {
     const sheets = parseSheets(e.data);
     if (sheets) {
       setSheets(sheets);
+      return;
+    }
+    const combat = parseCombat(e.data);
+    if (combat) {
+      setSiteCombat(combat);
       return;
     }
     const h = parseHandoff(e.data);

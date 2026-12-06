@@ -75,7 +75,8 @@ Tasks listed without an explicit status are **TODO**.
 - **VTT-050a** Paratus identity bridge + campaign scenes + scene switcher + iframe hand-off — DONE 2026-12-06 (real Supabase run NOT RUN).
 - **MAP-1** Book map rules module (movement, range, cover, flanking, size, darkness, jumps, falls) — DONE 2026-12-06 (docs/specs/MAP_RULES.md).
 - **MAP-2** Client overlays + sheet link + editor tools — DONE 2026-12-06 (docs/specs/MAP_RULES.md)
-- **MAP-3** Combat link: turn from Supabase `combates`, server-checked move budget on the player's turn — P0
+- **MAP-3** Combat link: turn from the site's combat, server-checked move budget on the player's turn — DONE 2026-12-06
+- **MAP-3b** Investida/corrida as explicit move actions (straight line, 2× / Atletismo) — P2
 - **MAP-4** Sync with 2D board (blocked squares, tokens) where a scene has both — P2
 - **VTT-064** Postgres (Supabase) `WorldRepository` + Blob/Storage assets → stateless server (Container Apps) — P1
 - **VTT-057b** GM-PC hosting: double-click packages (Windows/Linux), quick tunnel, site stores the address — DONE 2026-12-06 (Windows run NOT RUN)

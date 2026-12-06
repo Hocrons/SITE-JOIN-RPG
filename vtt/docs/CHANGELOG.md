@@ -2,6 +2,14 @@
 
 Verified changes only, grouped by milestone/date.
 
+## Paratus — map rules on screen and combat (2026-12-06)
+
+- MAP-2: "Regras do mapa" panel (movement squares with the sheet's deslocamento, range rings, target report with
+  cover/flanking/elevation/darkness, ruler); editor tools Personagem/Criatura/Terreno difícil; inspector links a
+  site sheet, size and darkness senses. Unit + e2e PASS.
+- MAP-3: site combat turn → GM-only `syncCombat`; server enforces turn and 2× deslocamento budget per turn for
+  players. Unit + e2e PASS.
+
 ## M0/M1 — 2026-12-06
 
 - VTT-001: Project memory and architecture docs, ADR-0001..0006. (docs)

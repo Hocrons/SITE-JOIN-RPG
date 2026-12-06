@@ -43,3 +43,18 @@ describe('map rule overlays (client)', () => {
     expect(sheetOf({ ...ana, externalCharacterRef: { system: 'paratus', id: 'p1' } }, sheets)?.nome).toBe('Diego');
   });
 });
+
+describe('combat from the site (MAP-3)', () => {
+  it('parses the site message, builds the GM command and detects sync', async () => {
+    const { parseCombat, combatCommand } = await import('../session/paratus-sheets');
+    const { combatInSync } = await import('./combat-sync');
+    const c = parseCombat({ type: 'paratus-vtt-combat', combate: { ativo: true, rodada: 2, vez: 'p1' } })!;
+    expect(c).toEqual({ ativo: true, rodada: 2, vez: 'p1' });
+    expect(parseCombat({ type: 'paratus-vtt-combat', combate: { ativo: 'yes', rodada: -1, vez: 7 } })).toEqual({ ativo: false, rodada: 0, vez: null });
+    const cmd = combatCommand(c, { p1: { nome: 'A', tipo: 'pj', deslocamentoM: 7.5, ataques: [], condicoes: [] } } as never);
+    expect(cmd).toEqual({ type: 'syncCombat', active: true, round: 2, turnRef: 'p1', deslocamentoM: { p1: 7.5 } });
+    const world = projectWorld(createSampleHouse(), player);
+    expect(combatInSync(world, cmd)).toBe(false);
+    expect(combatInSync({ ...world, combat: { active: true, round: 2, turnRef: 'p1', deslocamentoM: { p1: 7.5 }, spentM: {} } }, cmd)).toBe(true);
+  });
+});

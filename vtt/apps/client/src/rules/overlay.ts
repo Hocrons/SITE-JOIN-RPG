@@ -60,17 +60,17 @@ export interface RulesOverlay {
 }
 
 /** Squares reachable with one and with two move actions (2× deslocamento), with the book's costs. */
-export function movementOverlay(world: ProjectedWorld, viewer: Viewer, mover: ProjectedEntity, deslocamentoM: number): OverlayCell[] {
+export function movementOverlay(world: ProjectedWorld, viewer: Viewer, mover: ProjectedEntity, deslocamentoM: number, spentM = 0): OverlayCell[] {
   const state = asState(world);
   const entity = asEntity(mover);
   const rules = gridRulesFor(state, viewer, mover.floorId, entity, { projected: true });
   const start = footprintOf(state, entity);
-  const reach = reachable(start, deslocamentoM * 2, rules, { id: mover.id, size: sizeOf(entity) });
+  const reach = reachable(start, Math.max(0, deslocamentoM * 2 - spentM), rules, { id: mover.id, size: sizeOf(entity) });
   const out: OverlayCell[] = [];
   for (const [k, r] of reach) {
     if (k === cellKey(start.cell)) continue;
     const [x, z] = k.split(':').map(Number) as [number, number];
-    out.push({ cell: [x, z], band: rules.difficult([x, z]) ? 'difficult' : r.costM <= deslocamentoM + 1e-9 ? 1 : 2 });
+    out.push({ cell: [x, z], band: rules.difficult([x, z]) ? 'difficult' : r.costM + spentM <= deslocamentoM + 1e-9 ? 1 : 2 });
   }
   return out;
 }
@@ -85,6 +85,20 @@ export function rangeOverlay(world: ProjectedWorld, attacker: ProjectedEntity, a
     return { rect: [(f.cell[0] - n) * 1.5, (f.cell[1] - n) * 1.5, (f.cell[0] + f.squares + n) * 1.5, (f.cell[1] + f.squares + n) * 1.5], kind };
   };
   return attack.corpoACorpo ? [ring(reach, 'range')] : [ring(reach, 'range'), ring(reach * 2, 'double')];
+}
+
+/** Combat line for the panel: whose turn, and the meters left for `character` (MAP-3, enforced by the server). */
+export function combatStatus(world: ProjectedWorld, character: ProjectedEntity | undefined, fallbackDeslocM: number): { text: string; myTurn: boolean; deslocM: number; spentM: number } | null {
+  const c = world.combat;
+  if (!c?.active) return null;
+  const ref = character?.externalCharacterRef?.id;
+  const myTurn = !!ref && ref === c.turnRef;
+  const turnName = Object.values(world.entities).find((e) => e.externalCharacterRef?.id === c.turnRef && e.kind === 'character')?.name;
+  const deslocM = (ref ? c.deslocamentoM[ref] : undefined) ?? fallbackDeslocM;
+  const spentM = (character && c.spentM[character.id]) ?? 0;
+  const who = c.turnRef ? (turnName ? `vez de ${turnName}` : 'vez de alguém fora do mapa') : 'aguardando o turno';
+  const left = myTurn ? ` · restam ${Math.max(0, deslocM * 2 - spentM).toLocaleString('pt-BR')} m neste turno` : '';
+  return { text: `Combate — rodada ${c.round}, ${who}${left}.`, myTurn, deslocM, spentM };
 }
 
 export function rulerText(from: [number, number], to: [number, number]): string {

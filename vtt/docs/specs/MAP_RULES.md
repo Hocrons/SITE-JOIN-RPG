@@ -49,9 +49,23 @@ squares and hidden walls do not block for players (same rule as `movement.ts`), 
   (player characters get control: `controlledBy = paratus-pc:<id>`), size, darkness senses, difficult terrain.
 - Tests: `rules/overlay.test.ts`, e2e `map-rules.spec.ts`.
 
-## Next (MAP-2..MAP-5, docs/BACKLOG.md)
+## MAP-3 — combat link (done 2026-12-06)
 
-- MAP-3 combat link: active turn from `combates/participantes` (Supabase); players move only on their turn, at
-  most deslocamento per move action (server-validated with `reachable`), GM free; investida/corrida actions.
+- Site `/mapa3d` posts `paratus-vtt-combat {ativo, rodada, vez}` (from `combates.vez_id` → participant's
+  `personagem_id`, or the participant id when it has no sheet). Only the **GM's** map forwards it to the server as
+  the GM-only command `syncCombat` (with deslocamento per sheet id) — `rules/combat-sync.ts`.
+- `WorldState.combat` (round, turnRef, deslocamentoM, spentM). Changing round or turn resets meters spent.
+- Server (`applyCommand 'move'`/`'useStairs'`): during active combat a player may move a character only when its
+  sheet id is `turnRef`, and only to squares within the remaining budget (2× deslocamento per turn = move action +
+  standard action spent moving), path cost by `reachable` (diagonal/difficult terrain double, no corner cutting,
+  no crossing enemies). GM is free. No combat or inactive combat = exploration (free walking, as before).
+- Trust: deslocamento comes from the GM's browser (the site computes it from the sheet); players' values are never
+  used. Projection: whose turn is public; budgets/spent only for the viewer's own characters.
+- Panel shows "Combate — rodada N, vez de X · restam Y m neste turno"; movement squares use the remaining budget.
+- Tests: `combat.test.ts` (world-core), `overlay.test.ts`, e2e `combat-turn.spec.ts`.
+- Not yet: investida/corrida as explicit actions (straight-line checks exist in `map-rules.ts`).
+
+## Next (docs/BACKLOG.md)
+
 - MAP-4 blocked squares and token sync with the 2D board (`cenas.bloqueios`, `tokens`) where a scene has both.
 - MAP-5 fall damage prompt when a character is moved off an edge (GM confirms).

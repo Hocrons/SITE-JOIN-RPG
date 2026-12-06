@@ -213,6 +213,21 @@ export interface WorldState {
   entities: Record<EntityId, Entity>;
   regions: Record<RegionId, Region>;
   settings: WorldSettings;
+  /** Live combat from the site (synced by the GM, MAP-3). Absent = exploration (free movement). */
+  combat?: CombatState;
+}
+
+/**
+ * Turn and movement budget per the book: on its turn a character may move up to 2× deslocamento (move action +
+ * standard action spent moving). `turnRef` / `deslocamentoM` keys are external sheet ids (Paratus personagem ids).
+ */
+export interface CombatState {
+  active: boolean;
+  round: number;
+  turnRef: string | null;
+  deslocamentoM: Record<string, number>;
+  /** Meters already spent this turn, per scene entity. Reset when round or turn changes. */
+  spentM: Record<EntityId, number>;
 }
 
 export type Role = 'gm' | 'player';

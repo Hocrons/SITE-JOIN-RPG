@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import type { FichaMapa } from "@/lib/mapa3dFichas";
+import type { CombateMapa, FichaMapa } from "@/lib/mapa3dFichas";
 
 /** Endereço fixo opcional (servidor na nuvem). Sem ele, vale o endereço que o programa do mestre grava na mesa. */
 export const URL_VTT_PADRAO = process.env.NEXT_PUBLIC_VTT_URL?.replace(/\/+$/, "") ?? "";
@@ -17,7 +17,19 @@ type Estado = "verificando" | "ligado" | "desligado";
  * Supabase (token de acesso) e a mesa só para a origem do VTT. O servidor do VTT confere tudo no Supabase:
  * papel (mestre/jogador) e personagem vêm do banco, nunca do navegador.
  */
-export function Mapa3D({ mesaId, url, fichas, altura = "calc(100dvh - 4rem)" }: { mesaId: string; url: string; fichas?: Record<string, FichaMapa>; altura?: string }) {
+export function Mapa3D({
+  mesaId,
+  url,
+  fichas,
+  combate,
+  altura = "calc(100dvh - 4rem)",
+}: {
+  mesaId: string;
+  url: string;
+  fichas?: Record<string, FichaMapa>;
+  combate?: CombateMapa;
+  altura?: string;
+}) {
   const quadro = useRef<HTMLIFrameElement>(null);
   const [estado, setEstado] = useState<Estado>("verificando");
   const [tentativa, setTentativa] = useState(0);
@@ -66,6 +78,12 @@ export function Mapa3D({ mesaId, url, fichas, altura = "calc(100dvh - 4rem)" }: 
     if (!pronto || !origem || !fichas) return;
     quadro.current?.contentWindow?.postMessage({ type: "paratus-vtt-sheets", fichas }, origem);
   }, [pronto, origem, fichas]);
+
+  // Turno do combate do site: o mapa do mestre repassa ao servidor, que só deixa o jogador da vez se mover.
+  useEffect(() => {
+    if (!pronto || !origem || !combate) return;
+    quadro.current?.contentWindow?.postMessage({ type: "paratus-vtt-combat", combate }, origem);
+  }, [pronto, origem, combate]);
 
   const aviso = (texto: string) => (
     <div className="grid place-items-center gap-3 rounded border border-white/20 p-10 text-center text-white/90" style={{ minHeight: "40vh" }}>
