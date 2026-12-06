@@ -10,3 +10,4 @@ Append new ADRs; supersede rather than silently rewrite. Format: context, option
 | [0004](0004-tabletop-integration-boundary.md) | Tabletop integration boundary (ports/adapters) | Accepted (topology pending) |
 | [0005](0005-asset-format-gltf.md) | glTF 2.0 / GLB canonical asset format | Accepted (provisional) |
 | [0006](0006-server-runtime-and-persistence.md) | Server runtime and persistence | Accepted |
+| [0007](0007-reuse-first.md) | Reuse-first policy and library map | Accepted |

@@ -41,34 +41,36 @@ Tasks listed without an explicit status are **TODO**.
 - **VTT-026b** Optimistic local preview with reconcile — DEFERRED: discrete commands ack in ms locally; revisit if remote latency hurts UX (VTT-061).
 - **VTT-027** Automated multiplayer tests at WS level: scenarios 1, 2, 3, 6, reconnect, persistence, authz, idempotency, rate limit — DONE · P0. Evidence: `apps/server/src/server.test.ts` 8 PASS ×3 runs.
 - **VTT-028** Character movement rules: floor bounds/collision-free placement, floor change via stairs — P1 (basic owner/GM move exists).
-- **VTT-029** Browser E2E suite runnable by one command (Playwright or puppeteer-core), incl. multi-tab flows — P1.
-- **VTT-02A** Server hardening for M2 code: WS Origin allow-list, dev-token expiry, idle room unloading, audit retention — P1 (feeds VTT-060).
+- **VTT-029** Browser E2E suite with `@playwright/test`, incl. multi-tab flows; retire ad-hoc puppeteer scripts — P1.
+- **VTT-02A** Server hardening: `@fastify/helmet` + `@fastify/rate-limit`, WS Origin allow-list, dev-token expiry, idle room unloading, audit retention — P1 (feeds VTT-060).
+
+- **VTT-02B** Adopt Biome for lint/format (TS 7-safe) — P2 · reuse: @biomejs/biome
 
 ## M3 — Core authoring (R6)
 
-- **VTT-030** Editor command stack (undo/redo) separate from live commands — P0
-- **VTT-031** Placement gizmos, grid snapping, multi-select, duplicate, group — P0
+- **VTT-030** Editor command stack (undo/redo) separate from live commands — P0 · reuse: zustand + zundo
+- **VTT-031** Placement gizmos, grid snapping, multi-select, duplicate, group — P0 · reuse: drei TransformControls/PivotControls
 - **VTT-032** Floors/rooms/walls/doors/windows/stairs builder (modular pieces) — P0
 - **VTT-033** Prefabs: definition vs defaults vs instance overrides, version policy — P0
 - **VTT-034** Scene manifest `scene.v1` schema, export/import, validation errors, placeholders for missing assets — P0
 - **VTT-035** Autosave + recovery — P1
-- **VTT-036** Scene hierarchy panel, inspector, layers — P0
+- **VTT-036** Scene hierarchy panel, inspector, layers — P0 · reuse: dockview, react-arborist, Radix UI
 - **VTT-037** Lighting authoring (indoor/outdoor, limited shadow lights) — P1
 
 ## M4 — Asset pipeline (R7)
 
-- **VTT-040** `asset.v1` manifest + validation (paths, sizes, budgets, licenses) — P0
+- **VTT-040** `asset.v1` manifest + validation (paths, sizes, budgets, licenses) — P0 · reuse: gltf-validator, glTF-Transform
 - **VTT-042** GLB loader with articulated-node mapping (hinge/slide pivots, compartments, anchors) — P0
 - **VTT-043** Import wizard UI (preview, scale, axes, nodes, behaviors, collision, warnings) — P0
-- **VTT-044** CLI validator + Blender conversion script (dry-run, non-destructive) — P1
-- **VTT-045** Procedural/licensed reference assets incl. working cabinet GLB — P0
+- **VTT-044** CLI validator + Blender conversion script (dry-run, non-destructive) — P1 · reuse: @gltf-transform/cli, Blender bpy
+- **VTT-045** Reference assets incl. working cabinet GLB — P0 · reuse: Kenney/Quaternius/Poly Haven CC0 (verify each)
 - **VTT-046** AI asset prompt/style guide (static prop, hinged cabinet, humanoid, creature, modular wall, scene layout) — P1
 - **VTT-070** Verify current external generators (Meshy, Tripo, others): formats, licenses, costs from official sources — P1
 
 ## M5 — Private playable MVP
 
 - **VTT-041** Fog brush/shape tools mapped to regions/cells (R4) — P0
-- **VTT-050** Auth, campaigns, memberships, invitations, lobby, scene switching — P0
+- **VTT-050** Auth, campaigns, memberships, invitations, lobby, scene switching — P0 · reuse: better-auth or tabletop app identity (decide after VTT-090); drizzle/kysely
 - **VTT-051** GM live tools: spawn/move NPCs/creatures, lock/unlock, lighting changes, pause/resume, confirm risky edits — P0
 - **VTT-052** Preview-as-player (uses projection) — P0
 - **VTT-053** Player HUD, contextual interactions, inventory, clue/document viewer — P0
@@ -81,9 +83,9 @@ Tasks listed without an explicit status are **TODO**.
 ## M6 — Hardening
 
 - **VTT-060** Threat model review + security tests (fog leakage, authz, uploads, rate limits) — P0
-- **VTT-061** Benchmark representative multi-floor scene (FPS, load, memory, network) on documented hardware — P0
+- **VTT-061** Benchmark representative multi-floor scene (FPS, load, memory, network) on documented hardware — P0 · reuse: r3f-perf, three-mesh-bvh, drei Instances/Detailed
 - **VTT-062** Accessibility pass (focus, contrast, reduced motion, shortcuts help) — P1
-- **VTT-063** Backup/restore and crash recovery drill — P1
+- **VTT-063** Backup/restore and crash recovery drill — P1 · reuse: Litestream (verify) for SQLite → S3
 
 ## M7 — Post-MVP / deferred
 

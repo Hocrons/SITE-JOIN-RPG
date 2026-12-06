@@ -18,6 +18,7 @@ Ordem VTT: original 3D virtual tabletop (horror/investigation, Ordem Paranormal-
 - Treat subscription usage as constrained: read only relevant files and sections, avoid repeated scans or loading the full brief, use focused tool output and tests, and update documentation incrementally.
 - Work on one bounded task or vertical slice at a time. Avoid unnecessary subagents, speculative redesigns, repeated completed work, verbose chat and oversized always-loaded instructions. Preserve necessary testing and security verification.
 - Create a compact checkpoint before context resets or model changes; new sessions must resume from repository state, not chat history.
+- Reuse first (ADR-0007): before building a capability, check docs/decisions/0007-reuse-first.md for an existing library/tool; build custom only for differentiators/security boundaries or when nothing fits. Check license and maintenance before adding a dependency.
 - The original product brief is at docs/PRODUCT_BRIEF.md (pointer to /ORDEM_VTT_MASTER_PROMPT.md); read relevant sections only if requirements need clarification.
 
 ## Stack (ADR-0001, provisional until spike gate VTT-012)
