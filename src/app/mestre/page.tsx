@@ -9,6 +9,7 @@ import { FotoPersonagem } from "@/components/FotoPersonagem";
 import { OrdemTurnos } from "@/components/OrdemTurnos";
 import { Rolador } from "@/components/Rolador";
 import { CascaMestre } from "@/components/mestre/CascaMestre";
+import { ImportarRetratos } from "@/components/mestre/ImportarRetratos";
 import { useCombateAtivo } from "@/lib/combate";
 import { alerta, descricaoPersonagem, fichaAtiva, pct } from "@/lib/regras";
 import { useSessao } from "@/lib/sessao";
@@ -181,6 +182,7 @@ function ConteudoEscudo({ mesaId, ancoraGlobal, dados }: { mesaId: string; ancor
               >
                 ↶ Desfazer
               </button>
+              <ImportarRetratos mesaId={mesaId} pjs={pjs} />
             </span>
             {dados.grupos.linhas.length > 0 && (
               <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-ouro/10 pt-2">
