@@ -8,11 +8,13 @@
     "start": "tsx src/main.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "assets:reference": "tsx scripts/build-reference-assets.ts"
+    "assets:reference": "tsx scripts/build-reference-assets.ts",
+    "asset": "tsx scripts/asset-cli.ts"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.9",
     "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@vtt/protocol": "workspace:*",
     "@vtt/world-core": "workspace:*",
     "fastify": "^5.12.8",
