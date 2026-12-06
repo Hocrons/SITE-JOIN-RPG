@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { instantiatePrefab, SAMPLE_USERS, type PrefabV1 } from '@vtt/world-core';
 import { SqliteWorldRepository } from './repository.js';
 import { createVttServer, SAMPLE_SCENE_ID, seedSampleScene, type VttServer } from './server.js';
+import { tinyPng } from './test-utils.js';
 
 const ref = new URL('../../../assets/reference/gaveteiro-antigo/', import.meta.url);
 const GLB = readFileSync(new URL('model.glb', ref));
@@ -30,19 +31,20 @@ const login = async (userId: string) => ({
   authorization: `Bearer ${(await server.app.inject({ method: 'POST', url: '/api/dev/login', payload: { userId } })).json().token}`,
 });
 
-function multipart(manifest: unknown, glb: Buffer): { payload: Buffer; headers: Record<string, string> } {
+function multipart(manifest: unknown, glb: Buffer, thumb?: Buffer): { payload: Buffer; headers: Record<string, string> } {
   const b = 'vttboundary42';
   const payload = Buffer.concat([
     Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="manifest"\r\n\r\n${typeof manifest === 'string' ? manifest : JSON.stringify(manifest)}\r\n`),
     Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="model"; filename="model.glb"\r\nContent-Type: model/gltf-binary\r\n\r\n`),
     glb,
+    ...(thumb ? [Buffer.from(`\r\n--${b}\r\nContent-Disposition: form-data; name="thumbnail"; filename="t.png"\r\nContent-Type: image/png\r\n\r\n`), thumb] : []),
     Buffer.from(`\r\n--${b}--\r\n`),
   ]);
   return { payload, headers: { 'content-type': `multipart/form-data; boundary=${b}` } };
 }
 
-const upload = async (headers: Record<string, string>, manifest: unknown, glb = GLB, query = '') => {
-  const m = multipart(manifest, glb);
+const upload = async (headers: Record<string, string>, manifest: unknown, glb = GLB, query = '', thumb?: Buffer) => {
+  const m = multipart(manifest, glb, thumb);
   return server.app.inject({ method: 'POST', url: `/api/assets${query}`, headers: { ...headers, ...m.headers }, payload: m.payload });
 };
 
@@ -71,10 +73,15 @@ describe('asset library (M4, VTT-040)', () => {
     expect(readdirSync(dir).filter((f) => f.endsWith('.glb'))).toEqual([]);
 
     expect((await upload(gm, MANIFEST)).json()).toMatchObject({ id: 'gaveteiro-antigo', version: 1 });
-    expect((await upload(gm, { ...MANIFEST, name: 'Gaveteiro v2' })).json().version).toBe(2);
+    const badThumb = await upload(gm, { ...MANIFEST, name: 'Gaveteiro v2' }, GLB, '', Buffer.from('GIF89a not a png'));
+    expect(badThumb.json().errors[0]).toContain('PNG');
+    expect((await upload(gm, { ...MANIFEST, name: 'Gaveteiro v2' }, GLB, '', tinyPng(256, 256))).json().version).toBe(2);
+    expect((await server.app.inject({ method: 'GET', url: '/api/assets/gaveteiro-antigo/2/thumb.png', headers: gm })).statusCode).toBe(200);
+    expect((await server.app.inject({ method: 'GET', url: '/api/assets/gaveteiro-antigo/2/thumb.png', headers: b })).statusCode).toBe(404);
+    expect((await server.app.inject({ method: 'GET', url: '/api/assets/gaveteiro-antigo/1/thumb.png', headers: gm })).statusCode).toBe(404);
     expect(readdirSync(dir).filter((f) => f.endsWith('.glb'))).toHaveLength(1); // same bytes, stored once
     expect((await server.app.inject({ method: 'GET', url: '/api/assets', headers: gm })).json().assets).toEqual([
-      { id: 'gaveteiro-antigo', name: 'Gaveteiro v2', category: 'furniture', version: 2, triangles: expect.any(Number), warnings: 0 },
+      { id: 'gaveteiro-antigo', name: 'Gaveteiro v2', category: 'furniture', version: 2, triangles: expect.any(Number), warnings: 0, hasThumb: true },
     ]);
     const got = (await server.app.inject({ method: 'GET', url: '/api/assets/gaveteiro-antigo/1', headers: gm })).json();
     expect(got.prefab.entities[0].visual).toMatchObject({ kind: 'asset', assetId: 'gaveteiro-antigo', version: 1 });

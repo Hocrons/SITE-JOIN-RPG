@@ -18,6 +18,7 @@ import {
 } from '@vtt/protocol';
 import { checkAssetAgainstReport, createSampleHouse, prefabFromAsset, projectWorld, SAMPLE_USERS, worldToManifest } from '@vtt/world-core';
 import { inspectGlb } from './asset-inspect.js';
+import { isValidThumbnail, MAX_THUMB_BYTES } from './thumbnail.js';
 import type { FastifyRequest } from 'fastify';
 import type { WorldRepository } from './repository.js';
 import { SceneRoom, type RoomConnection } from './room.js';
@@ -128,6 +129,20 @@ export function createVttServer(opts: ServerOptions): VttServer {
     const { version: _v, ...rest } = parsed.prefab;
     return { id: req.params.id, version: repo.savePrefab(userId, rest) };
   });
+  app.addContentTypeParser('image/png', { parseAs: 'buffer', bodyLimit: MAX_THUMB_BYTES }, (_req, body, done) => done(null, body));
+  app.put<{ Params: { id: string } }>('/api/prefabs/:id/thumb', { bodyLimit: MAX_THUMB_BYTES }, async (req, reply) => {
+    const userId = author(req);
+    if (!userId) return reply.code(403).send({ error: 'Acesso negado.' });
+    if (!Buffer.isBuffer(req.body) || !isValidThumbnail(req.body)) return reply.code(422).send({ error: 'A miniatura deve ser PNG de até 512×512 px e 256 KiB.' });
+    return repo.setPrefabThumb(userId, req.params.id, req.body) ? { ok: true } : reply.code(404).send({ error: 'Prefab não encontrado.' });
+  });
+  app.get<{ Params: { id: string } }>('/api/prefabs/:id/thumb.png', async (req, reply) => {
+    const userId = author(req);
+    const png = userId ? repo.getPrefabThumb(userId, req.params.id) : undefined;
+    if (!png) return reply.code(404).send({ error: 'Miniatura não encontrada.' });
+    // Prefab thumbnails change with new versions: revalidate instead of caching forever.
+    return reply.header('content-type', 'image/png').header('cache-control', 'private, no-cache').send(Buffer.from(png));
+  });
   app.delete<{ Params: { id: string } }>('/api/prefabs/:id', async (req, reply) => {
     const userId = author(req);
     if (!userId) return reply.code(403).send({ error: 'Acesso negado.' });
@@ -158,11 +173,13 @@ export function createVttServer(opts: ServerOptions): VttServer {
     if (!req.isMultipart()) return reply.code(400).send({ error: 'Envie multipart com "manifest" (JSON) e "model" (GLB).' });
     let manifestText: string | undefined;
     let bytes: Buffer | undefined;
+    let thumb: Buffer | undefined;
     try {
-      const limits = { fileSize: MAX_ASSET_GLB_BYTES, files: 1, fields: 1, fieldSize: MAX_ASSET_MANIFEST_BYTES, parts: 2 };
+      const limits = { fileSize: MAX_ASSET_GLB_BYTES, files: 2, fields: 1, fieldSize: MAX_ASSET_MANIFEST_BYTES, parts: 3 };
       for await (const part of req.parts({ limits })) {
         if (part.type === 'file') {
           if (part.fieldname === 'model') bytes = await part.toBuffer();
+          else if (part.fieldname === 'thumbnail') thumb = await part.toBuffer();
           else part.file.resume();
         } else if (part.fieldname === 'manifest') {
           if (part.valueTruncated) return reply.code(413).send({ error: 'asset.json grande demais (máx. 64 KiB).' });
@@ -174,6 +191,7 @@ export function createVttServer(opts: ServerOptions): VttServer {
       return reply.code(tooLarge ? 413 : 400).send({ error: tooLarge ? 'GLB grande demais (máx. 32 MiB).' : 'Upload inválido.' });
     }
     if (!manifestText || !bytes) return reply.code(400).send({ error: 'Faltam "manifest" e/ou "model".' });
+    if (thumb && !isValidThumbnail(thumb)) return reply.code(422).send({ error: 'Miniatura inválida.', errors: ['A miniatura deve ser PNG de até 512×512 px e 256 KiB.'] });
     let json: unknown;
     try {
       json = JSON.parse(manifestText);
@@ -195,7 +213,7 @@ export function createVttServer(opts: ServerOptions): VttServer {
       writeFileSync(`${path}.tmp`, bytes);
       renameSync(`${path}.tmp`, path);
     }
-    const version = repo.saveAssetVersion(userId, parsed.manifest, report);
+    const version = repo.saveAssetVersion(userId, parsed.manifest, report, thumb);
     if (version === undefined) return reply.code(409).send({ error: 'Já existe um asset com esse id de outro autor.' });
     return { id: parsed.manifest.id, version, report };
   });
@@ -210,6 +228,15 @@ export function createVttServer(opts: ServerOptions): VttServer {
     const stored = userId && assetId.test(req.params.id) && Number.isInteger(version) ? repo.getAssetVersion(req.params.id, version) : undefined;
     if (!stored || stored.ownerId !== userId) return reply.code(404).send({ error: 'Asset não encontrado.' });
     return { manifest: stored.manifest, report: stored.report, prefab: prefabFromAsset(stored.manifest, version, stored.report) };
+  });
+  app.get<{ Params: { id: string; version: string } }>('/api/assets/:id/:version/thumb.png', async (req, reply) => {
+    const auth = req.headers.authorization ?? '';
+    const userId = auth.startsWith('Bearer ') ? tokens.get(auth.slice(7)) : undefined;
+    const version = Number(req.params.version);
+    const ok = userId && assetId.test(req.params.id) && Number.isInteger(version) && canReadAsset(userId, req.params.id, version);
+    const png = ok ? repo.getAssetThumb(req.params.id, version) : undefined;
+    if (!png) return reply.code(404).send({ error: 'Miniatura não encontrada.' });
+    return reply.header('content-type', 'image/png').header('cache-control', 'private, max-age=31536000, immutable').send(Buffer.from(png));
   });
   app.get<{ Params: { id: string; version: string } }>('/api/assets/:id/:version/model.glb', async (req, reply) => {
     const auth = req.headers.authorization ?? '';

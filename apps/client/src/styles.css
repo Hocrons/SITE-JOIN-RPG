@@ -130,3 +130,5 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .wizard-part { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px 1.4rem; }
 .wizard-part input:not([type='checkbox']) { width: 7rem; }
 .wizard-part select { max-width: 9rem; }
+.thumb-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.thumb { width: 40px; height: 40px; border-radius: 4px; border: 1px solid var(--border); object-fit: cover; flex: none; background: var(--panel-2); }

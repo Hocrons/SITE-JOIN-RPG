@@ -12,6 +12,7 @@ import { clearDraft, draftKey, loadDraft, startAutosave } from './editor/autosav
 import { EditorToolbar, EntityInspector, LayerToggles, NumberField, type LayerKind } from './editor/EditorPanel';
 import { PrefabPanel } from './editor/PrefabPanel';
 import { AssetPanel } from './editor/AssetPanel';
+import { viewportCapture } from './scene/capture';
 
 // The outliner pulls react-arborist (~100 kB): loaded only when a GM opens the editor (VTT-039).
 const SceneOutliner = lazy(() => import('./editor/SceneOutliner').then((m) => ({ default: m.SceneOutliner })));
@@ -242,6 +243,9 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
     if (typeof prefab === 'string') return addUiLog(false, prefab);
     try {
       const version = await session.editor.savePrefab(id, name, prefab.entities);
+      // Thumbnail from the live view (best effort: a failure never blocks saving).
+      const png = await viewportCapture.current?.(rootId).catch(() => null);
+      if (png) await session.editor.savePrefabThumb(id, png).catch(() => undefined);
       if (asVersion) editorStore.getState().apply({ type: 'updateEntity', id: rootId, patch: { prefabRef: { id, version } } });
       addUiLog(true, t.editor.prefabSaved(name, version));
       setPrefabRefresh((n) => n + 1);

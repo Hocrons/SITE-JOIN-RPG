@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
 import { Bounds, OrbitControls } from '@react-three/drei';
 import { Box3, Quaternion, Vector3, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -8,6 +8,7 @@ import type { AssetUploadResult, EditorBackend } from '../session/types';
 import { t } from '../ui/strings';
 import { buildManifest, defaultForm, guessPart, LICENSE_CHOICES, openTransform, sizeHints, type AxisChoice, type PartForm, type WizardForm, type WizardNode } from './asset-wizard';
 import { CheckView } from './AssetPanel';
+import { captureObject } from '../scene/capture';
 
 interface Loaded {
   file: File;
@@ -67,6 +68,18 @@ function poseParts(loaded: Loaded, parts: PartForm[], open: boolean): void {
   }
 }
 
+/** Exposes a crop-around-the-model capture of the preview canvas (thumbnail, M4). */
+function PreviewCapture({ target }: { target: { current: ((o: Object3D) => Promise<Blob | null>) | null } }) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    target.current = (o) => captureObject(gl, scene, camera, o);
+    return () => {
+      target.current = null;
+    };
+  }, [gl, scene, camera, target]);
+  return null;
+}
+
 const AXES: AxisChoice[] = ['x', 'y', 'z', '-x', '-y', '-z'];
 
 /** Import wizard (VTT-043): GLB only → preview, parts, behaviors, license → server validation → library. */
@@ -77,6 +90,7 @@ export function AssetWizard({ backend, onClose, onStored, onLog }: { backend: Ed
   const [open, setOpen] = useState(false);
   const [check, setCheck] = useState<AssetUploadResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const captureRef = useRef<((o: Object3D) => Promise<Blob | null>) | null>(null);
 
   const set = (patch: Partial<WizardForm>) => (setForm((f) => (f ? { ...f, ...patch } : f)), setCheck(null));
   const setPart = (node: string, patch: Partial<PartForm>) => set({ parts: form!.parts.map((p) => (p.node === node ? { ...p, ...patch } : p)) });
@@ -108,7 +122,14 @@ export function AssetWizard({ backend, onClose, onStored, onLog }: { backend: Ed
     if (!loaded || !form) return;
     setBusy(true);
     try {
-      const r = await backend.uploadAsset(manifestJson, loaded.file, dryRun);
+      let thumb: Blob | null = null;
+      if (!dryRun) {
+        // Thumbnail of the closed model from the preview (needs preserveDrawingBuffer on that canvas).
+        poseParts(loaded, form.parts, false);
+        setOpen(false);
+        thumb = (await captureRef.current?.(loaded.scene)) ?? null;
+      }
+      const r = await backend.uploadAsset(manifestJson, loaded.file, dryRun, thumb);
       setCheck(r);
       if (r.ok && !dryRun) {
         onLog(true, t.assets.stored(r.id ?? form.id, r.version ?? 0));
@@ -140,6 +161,7 @@ export function AssetWizard({ backend, onClose, onStored, onLog }: { backend: Ed
           <div className="wizard-preview">
             {loaded ? (
               <Canvas camera={{ position: [1.6, 1.4, 2.2], fov: 40 }} shadows>
+                <PreviewCapture target={captureRef} />
                 <color attach="background" args={['#16181c']} />
                 <ambientLight intensity={0.8} />
                 <directionalLight position={[3, 5, 4]} intensity={2} />

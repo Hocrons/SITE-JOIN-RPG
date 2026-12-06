@@ -85,7 +85,15 @@ container, locked; 'Testar abertura' animates the parts in the preview (assumes 
 Unit (> 30 m) and Z-up hints show immediately. 'Validar' runs the server dry run (the server stays the authority);
 'Baixar asset.json' exports the manifest. Scale/axis are not rewritten in the browser: fix and re-export (hints say how).
 
+## Thumbnails
+
+256 px PNGs made in the GM's browser: assets from the wizard preview (crop around the model, sent with the upload as
+`thumbnail`), prefabs from the live viewport when saved (crop around the object) or copied from their asset. Server
+accepts only PNG ≤ 256 KiB and ≤ 512 px (signature + IHDR check), stored in SQLite next to the row; asset thumbs use
+the GLB's authorization, prefab thumbs owner-only. Missing thumbnails show an empty box. Imports via
+'asset.json + GLB' (no preview) have none.
+
 ## Later slices
 
 Wizard part editing + preview (VTT-043), CLI + Blender conversion (VTT-044), more reference assets (VTT-045),
-prompt/style guide (VTT-046), thumbnails (assets and prefabs), LOD/compression, skeletal characters.
+prompt/style guide (VTT-046), LOD/compression, skeletal characters.

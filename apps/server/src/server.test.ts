@@ -6,6 +6,7 @@ import WebSocket from 'ws';
 import type { ServerMessage } from '@vtt/protocol';
 import { applyDelta, SAMPLE_USERS, type ProjectedWorld, type WorldCommand } from '@vtt/world-core';
 import { SqliteWorldRepository } from './repository.js';
+import { tinyPng } from './test-utils.js';
 import { createVttServer, SAMPLE_SCENE_ID, seedSampleScene, type VttServer } from './server.js';
 
 /** Secrets of the sample scene that player B must never receive in the initial state. */
@@ -316,7 +317,19 @@ describe('prefab library (VTT-033)', () => {
     const bad = await server.app.inject({ method: 'PUT', url: '/api/prefabs/pf-bad', headers: h(tgm), payload: { name: 'x', entities: p.entities.slice(1) } });
     expect(bad.statusCode).toBe(422);
     const list = (await server.app.inject({ method: 'GET', url: '/api/prefabs', headers: h(tgm) })).json();
-    expect(list.prefabs).toEqual([{ id: 'pf-cab', name: 'Armário 2', version: 2, entityCount: p.entities.length }]);
+    expect(list.prefabs).toEqual([{ id: 'pf-cab', name: 'Armário 2', version: 2, entityCount: p.entities.length, hasThumb: false }]);
+    // Thumbnail: strict PNG only, owner only.
+    const png = tinyPng(64, 48);
+    const putThumb = (body: Buffer, tok = tgm) =>
+      server.app.inject({ method: 'PUT', url: '/api/prefabs/pf-cab/thumb', headers: { ...h(tok), 'content-type': 'image/png' }, payload: body });
+    expect((await putThumb(png, tb)).statusCode).toBe(403);
+    expect((await putThumb(Buffer.from('<svg onload=alert(1)>'))).statusCode).toBe(422);
+    expect((await putThumb(tinyPng(2000, 10))).statusCode).toBe(422);
+    expect((await putThumb(png)).statusCode).toBe(200);
+    const got0 = await server.app.inject({ method: 'GET', url: '/api/prefabs/pf-cab/thumb.png', headers: h(tgm) });
+    expect(got0.headers['content-type']).toBe('image/png');
+    expect(got0.rawPayload.equals(png)).toBe(true);
+    expect((await server.app.inject({ method: 'GET', url: '/api/prefabs', headers: h(tgm) })).json().prefabs[0].hasThumb).toBe(true);
     const got = (await server.app.inject({ method: 'GET', url: '/api/prefabs/pf-cab', headers: h(tgm) })).json();
     expect(got.version).toBe(2);
     expect((await server.app.inject({ method: 'DELETE', url: '/api/prefabs/pf-cab', headers: h(tgm) })).statusCode).toBe(200);

@@ -59,6 +59,9 @@ export function useLocalSession(enabled: boolean, initialUserId: string): Sessio
       localPrefabs.delete(id);
     },
     listAssets: async () => [],
+    thumbnail: async () => null,
+    savePrefabThumb: async () => undefined,
+    assetThumbBlob: async () => null,
     uploadAsset: async () => ({ ok: false, message: 'Assets exigem o servidor.', errors: ['Importar assets exige o modo multijogador (servidor).'] }),
     getAsset: async () => {
       throw new Error('Assets exigem o servidor.');

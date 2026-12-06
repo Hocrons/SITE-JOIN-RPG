@@ -3,6 +3,7 @@ import type { AssetReport, PrefabV1 } from '@vtt/world-core';
 import type { AssetSummary, EditorBackend } from '../session/types';
 import { t } from '../ui/strings';
 import { AssetWizard } from './AssetWizard';
+import { Thumb } from './Thumb';
 
 interface AssetPanelProps {
   backend: EditorBackend;
@@ -89,6 +90,8 @@ export function AssetPanel({ backend, onLog, onPrefabSaved, onPlace }: AssetPane
       const { prefab } = await backend.getAsset(a.id, a.version);
       if (place) return onPlace(prefab);
       const version = await backend.savePrefab(prefab.id, prefab.name, prefab.entities);
+      const png = await backend.assetThumbBlob(a.id, a.version).catch(() => null);
+      if (png) await backend.savePrefabThumb(prefab.id, png).catch(() => undefined);
       onLog(true, t.assets.prefabSaved(prefab.name, version));
       onPrefabSaved();
     } catch (err) {
@@ -130,7 +133,8 @@ export function AssetPanel({ backend, onLog, onPrefabSaved, onPlace }: AssetPane
         <ul className="prefab-list">
           {items.map((a) => (
             <li key={a.id}>
-              <span title={t.assets.summaryTitle(a.category, a.triangles, a.warnings)}>
+              <span className="thumb-name" title={t.assets.summaryTitle(a.category, a.triangles, a.warnings)}>
+                <Thumb backend={backend} kind="asset" id={a.id} version={a.version} />
                 {a.name} <em className="hint">v{a.version}</em>
               </span>
               <span className="btn-row">

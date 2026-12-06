@@ -29,7 +29,12 @@ export interface EditorBackend {
   /** Asset library (M4, docs/specs/ASSET_PIPELINE.md). */
   listAssets(): Promise<AssetSummary[]>;
   /** Validates (dryRun) or stores an asset; validation failures come back as `errors`, not exceptions. */
-  uploadAsset(manifest: string, model: Blob, dryRun: boolean): Promise<AssetUploadResult>;
+  uploadAsset(manifest: string, model: Blob, dryRun: boolean, thumbnail?: Blob | null): Promise<AssetUploadResult>;
+  /** Object URL of a thumbnail (caller revokes), or null when there is none. */
+  thumbnail(kind: 'asset' | 'prefab', id: string, version?: number): Promise<string | null>;
+  savePrefabThumb(id: string, png: Blob): Promise<void>;
+  /** Raw PNG of an asset thumbnail (to reuse it for a prefab made from the asset). */
+  assetThumbBlob(id: string, version: number): Promise<Blob | null>;
   getAsset(id: string, version: number): Promise<{ manifest: AssetManifestV1; report: AssetReport; prefab: PrefabV1 }>;
 }
 
@@ -40,6 +45,7 @@ export interface AssetSummary {
   version: number;
   triangles: number;
   warnings: number;
+  hasThumb: boolean;
 }
 
 export type AssetUploadResult =
@@ -51,6 +57,7 @@ export interface PrefabSummary {
   name: string;
   version: number;
   entityCount: number;
+  hasThumb?: boolean;
 }
 
 /** What the UI needs from a session, whether simulated locally (spike) or over the network (M2). */

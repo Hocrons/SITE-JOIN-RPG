@@ -27,8 +27,8 @@ Missing / prototype only:
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
-- M4 asset pipeline: all P0/P1 DONE (scenario 4 PASS). Open: VTT-070 price/terms re-check (owner), asset + prefab
-  thumbnails (P2). Next milestone: M5 private playable MVP.
+- M4 DONE 2026-12-06 (scenario 4 PASS; thumbnails done). Owner action: VTT-070 price/terms check before buying.
+  Next milestone: M5 private playable MVP (plan: docs/progress/m5-plan.md).
 - Relevant files: packages/world-core/src/assets.ts, packages/protocol/src/asset-manifest.ts,
   apps/server/src/{asset-inspect,server,repository}.ts, apps/client/src/{scene/AssetMesh,editor/AssetPanel}.tsx,
   docs/specs/ASSET_PIPELINE.md
@@ -37,7 +37,7 @@ Missing / prototype only:
 - See docs/CHANGELOG.md "M3 slice 1–5" (2026-12-06).
 
 ## Validation (2026-12-06, M4 slice 2)
-- PASS: `pnpm test` → world-core 44, protocol 6, client 25, server 21. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
+- PASS: `pnpm test` → world-core 44, protocol 6, client 26, server 21. `pnpm typecheck`, `pnpm build` (dev hooks absent from dist).
 - PASS: `pnpm e2e` 34/34 (17 specs × Firefox + Chromium), incl. scenarios 1/2/3/4/5 and server restart/late server.
 - NOT RUN: manual checklist VTT-012; manual use with a real mouse; performance budget (VTT-061).
 - BLOCKED: none.
@@ -55,8 +55,7 @@ Missing / prototype only:
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
-2. Thumbnails (P2): capture a PNG from the wizard preview / viewport, store with the asset or prefab, show in panels.
-   Then plan M5 (docs/ROADMAP.md): auth/campaigns/invites, GM tools (fog brush VTT-041, NPCs), player HUD.
+2. M5 slice 1 per docs/progress/m5-plan.md.
 4. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e ports 8797/5183 + 8798/5184).
 
 ## Deferred work

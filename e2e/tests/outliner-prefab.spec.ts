@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { clickWorld, draft, enterEditor, entityCount, openAs, publish, resetScene } from './helpers';
+import { clickWorld, draft, enterEditor, entityCount, openAs, publish, resetScene, thumbHasContent } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -40,6 +40,8 @@ test('outliner select/rename/delete + region rename; prefab placed in a hidden r
   await clickRow(gm, 'Armário renomeado');
   await gm.getByRole('button', { name: 'Salvar como prefab' }).click(); // prompt accepted with the default name
   await expect(gm.locator('.prefab-list li', { hasText: 'Armário renomeado' }).first()).toBeVisible();
+  // Thumbnail captured from the live viewport (synchronous read after render).
+  expect(await thumbHasContent(gm.locator('.prefab-list li', { hasText: 'Armário renomeado' }).first().locator('img.thumb'))).toBe(true);
   await gm.locator('.prefab-list li', { hasText: 'Armário renomeado' }).first().getByRole('button', { name: 'Colocar' }).click();
   const ids0 = new Set(Object.keys((await draft(gm)).entities));
   await clickWorld(gm, [2.5, 0, 2]);

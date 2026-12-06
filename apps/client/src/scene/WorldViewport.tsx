@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { CameraControls } from '@react-three/drei';
 import type { ProjectedEntity, ProjectedWorld, Vec3 } from '@vtt/world-core';
 import { ENVIRONMENTS, pickShadowLights } from './lighting';
 import { applyRoomMask, updateRoomMaskUniforms } from './room-mask';
+import { captureObject, viewportCapture } from './capture';
 import { EntityNode, type SceneContext } from './EntityNode';
 import { EditGizmo, GIZMO_SIZE, type GizmoSpec } from './EditGizmo';
 import { DevProbe } from './DevProbe';
@@ -75,6 +76,21 @@ function StatsProbe({ onStats }: { onStats: (s: FrameStats) => void }) {
  * Embeddable 3D viewport (R11): depends only on projected state, local view settings and callbacks.
  * Candidate for extraction into `packages/viewport` (VTT-058).
  */
+/** Lets the editor capture a thumbnail of an entity from the live view (M4). */
+function CaptureBridge() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    viewportCapture.current = (entityId) => {
+      const obj = scene.getObjectByName(entityId);
+      return obj ? captureObject(gl, scene, camera, obj) : Promise.resolve(null);
+    };
+    return () => {
+      viewportCapture.current = null;
+    };
+  }, [gl, scene, camera]);
+  return null;
+}
+
 /** Refreshes the per-room light mask uniforms before each render (VTT-037b). */
 function RoomMaskUpdater() {
   useFrame(() => updateRoomMaskUniforms());
@@ -105,6 +121,7 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
   return (
     <Canvas shadows dpr={[1, 2]} camera={{ position: [11, 12, 11], fov: 45 }} onPointerMissed={() => onSelect(null)}>
       <RoomMaskUpdater />
+      <CaptureBridge />
       <color attach="background" args={[env.background]} />
       <fog attach="fog" args={[env.background, 22, 55]} />
       <ambientLight intensity={env.ambient} />

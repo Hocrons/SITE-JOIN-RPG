@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { PrefabV1, WorldState } from '@vtt/world-core';
 import type { EditorBackend, PrefabSummary } from '../session/types';
 import { t } from '../ui/strings';
+import { Thumb } from './Thumb';
 
 interface PrefabPanelProps {
   backend: EditorBackend;
@@ -38,7 +39,8 @@ export function PrefabPanel({ backend, refreshKey, placingId, onPlace, onLog, dr
         <ul className="prefab-list">
           {items.map((p) => (
             <li key={p.id}>
-              <span title={`v${p.version} · ${p.entityCount}`}>
+              <span className="thumb-name" title={`v${p.version} · ${p.entityCount}`}>
+                <Thumb backend={backend} kind="prefab" id={p.id} refresh={p.version * 2 + (p.hasThumb ? 1 : 0)} />
                 {p.name} <em className="hint">v{p.version}</em>
               </span>
               <span className="btn-row">

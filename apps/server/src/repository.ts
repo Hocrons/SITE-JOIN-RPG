@@ -18,6 +18,7 @@ export interface PrefabSummary {
   name: string;
   version: number;
   entityCount: number;
+  hasThumb: boolean;
 }
 
 export interface AuditEvent {
@@ -49,7 +50,10 @@ export interface WorldRepository {
   /** Scenes the user belongs to, with their role. */
   scenesOf(userId: string): Array<{ sceneId: string; role: Role }>;
   /** Stores a new version (previous + 1); undefined if the asset id belongs to another user. */
-  saveAssetVersion(ownerId: string, manifest: AssetManifestV1, report: AssetReport): number | undefined;
+  saveAssetVersion(ownerId: string, manifest: AssetManifestV1, report: AssetReport, thumb?: Uint8Array): number | undefined;
+  getAssetThumb(id: string, version: number): Uint8Array | undefined;
+  setPrefabThumb(ownerId: string, id: string, png: Uint8Array): boolean;
+  getPrefabThumb(ownerId: string, id: string): Uint8Array | undefined;
   listAssets(ownerId: string): AssetSummary[];
   getAssetVersion(id: string, version: number): StoredAssetVersion | undefined;
   deleteAsset(ownerId: string, id: string): boolean;
@@ -63,6 +67,7 @@ export interface AssetSummary {
   version: number;
   triangles: number;
   warnings: number;
+  hasThumb: boolean;
 }
 
 export interface StoredAssetVersion {
@@ -72,7 +77,7 @@ export interface StoredAssetVersion {
   report: AssetReport;
 }
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 export class SqliteWorldRepository implements WorldRepository {
   private readonly db: DatabaseSync;
@@ -152,6 +157,14 @@ export class SqliteWorldRepository implements WorldRepository {
         PRAGMA user_version = 3;
       `);
     }
+    if (row.user_version < 4) {
+      // Thumbnails (M4): small validated PNGs kept next to their rows.
+      this.db.exec(`
+        ALTER TABLE asset_versions ADD COLUMN thumb BLOB;
+        ALTER TABLE prefabs ADD COLUMN thumb BLOB;
+        PRAGMA user_version = 4;
+      `);
+    }
   }
 
   getUser(userId: string) {
@@ -223,13 +236,14 @@ export class SqliteWorldRepository implements WorldRepository {
   }
 
   listPrefabs(ownerId: string): PrefabSummary[] {
-    const rows = this.db.prepare('SELECT id, name, version, data FROM prefabs WHERE owner_id = ? ORDER BY name').all(ownerId) as Array<{
+    const rows = this.db.prepare('SELECT id, name, version, data, thumb IS NOT NULL AS has_thumb FROM prefabs WHERE owner_id = ? ORDER BY name').all(ownerId) as Array<{
+      has_thumb: number;
       id: string;
       name: string;
       version: number;
       data: string;
     }>;
-    return rows.map((r) => ({ id: r.id, name: r.name, version: r.version, entityCount: (JSON.parse(r.data) as PrefabV1).entities.length }));
+    return rows.map((r) => ({ id: r.id, name: r.name, version: r.version, entityCount: (JSON.parse(r.data) as PrefabV1).entities.length, hasThumb: r.has_thumb === 1 }));
   }
 
   getPrefab(ownerId: string, id: string): PrefabV1 | undefined {
@@ -258,7 +272,7 @@ export class SqliteWorldRepository implements WorldRepository {
     return rows.map((r) => ({ sceneId: r.scene_id, role: r.role }));
   }
 
-  saveAssetVersion(ownerId: string, manifest: AssetManifestV1, report: AssetReport): number | undefined {
+  saveAssetVersion(ownerId: string, manifest: AssetManifestV1, report: AssetReport, thumb?: Uint8Array): number | undefined {
     const prev = this.db.prepare('SELECT owner_id, latest FROM assets WHERE id = ?').get(manifest.id) as { owner_id: string; latest: number } | undefined;
     if (prev && prev.owner_id !== ownerId) return undefined;
     const version = (prev?.latest ?? 0) + 1;
@@ -271,8 +285,8 @@ export class SqliteWorldRepository implements WorldRepository {
         )
         .run(manifest.id, ownerId, manifest.name, manifest.category, version, now);
       this.db
-        .prepare('INSERT INTO asset_versions (asset_id, version, manifest, report, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(manifest.id, version, JSON.stringify(manifest), JSON.stringify(report), report.sha256, now);
+        .prepare('INSERT INTO asset_versions (asset_id, version, manifest, report, sha256, created_at, thumb) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(manifest.id, version, JSON.stringify(manifest), JSON.stringify(report), report.sha256, now, thumb ?? null);
       this.db.exec('COMMIT');
     } catch (err) {
       this.db.exec('ROLLBACK');
@@ -283,11 +297,11 @@ export class SqliteWorldRepository implements WorldRepository {
 
   listAssets(ownerId: string): AssetSummary[] {
     const rows = this.db
-      .prepare('SELECT a.id, a.name, a.category, a.latest, v.report FROM assets a JOIN asset_versions v ON v.asset_id = a.id AND v.version = a.latest WHERE a.owner_id = ? ORDER BY a.name')
-      .all(ownerId) as Array<{ id: string; name: string; category: string; latest: number; report: string }>;
+      .prepare('SELECT a.id, a.name, a.category, a.latest, v.report, v.thumb IS NOT NULL AS has_thumb FROM assets a JOIN asset_versions v ON v.asset_id = a.id AND v.version = a.latest WHERE a.owner_id = ? ORDER BY a.name')
+      .all(ownerId) as Array<{ id: string; name: string; category: string; latest: number; report: string; has_thumb: number }>;
     return rows.map((r) => {
       const report = JSON.parse(r.report) as AssetReport;
-      return { id: r.id, name: r.name, category: r.category, version: r.latest, triangles: report.triangles, warnings: report.warnings.length };
+      return { id: r.id, name: r.name, category: r.category, version: r.latest, triangles: report.triangles, warnings: report.warnings.length, hasThumb: r.has_thumb === 1 };
     });
   }
 
@@ -296,6 +310,20 @@ export class SqliteWorldRepository implements WorldRepository {
       .prepare('SELECT a.owner_id, v.version, v.manifest, v.report FROM asset_versions v JOIN assets a ON a.id = v.asset_id WHERE v.asset_id = ? AND v.version = ?')
       .get(id, version) as { owner_id: string; version: number; manifest: string; report: string } | undefined;
     return row ? { ownerId: row.owner_id, version: row.version, manifest: JSON.parse(row.manifest), report: JSON.parse(row.report) } : undefined;
+  }
+
+  getAssetThumb(id: string, version: number): Uint8Array | undefined {
+    const row = this.db.prepare('SELECT thumb FROM asset_versions WHERE asset_id = ? AND version = ?').get(id, version) as { thumb: Uint8Array | null } | undefined;
+    return row?.thumb ?? undefined;
+  }
+
+  setPrefabThumb(ownerId: string, id: string, png: Uint8Array): boolean {
+    return this.db.prepare('UPDATE prefabs SET thumb = ? WHERE owner_id = ? AND id = ?').run(png, ownerId, id).changes > 0;
+  }
+
+  getPrefabThumb(ownerId: string, id: string): Uint8Array | undefined {
+    const row = this.db.prepare('SELECT thumb FROM prefabs WHERE owner_id = ? AND id = ?').get(ownerId, id) as { thumb: Uint8Array | null } | undefined;
+    return row?.thumb ?? undefined;
   }
 
   deleteAsset(ownerId: string, id: string): boolean {

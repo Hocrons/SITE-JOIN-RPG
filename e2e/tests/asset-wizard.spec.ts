@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { clickWorld, draft, enterEditor, openAs, resetScene } from './helpers';
+import { clickWorld, draft, enterEditor, openAs, resetScene, thumbHasContent } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -34,6 +34,9 @@ test('import wizard: GLB only → parts guessed, edited, test-opened, validated,
   await expect(dlg).toBeHidden();
 
   const row = gm.locator('section.assets .prefab-list li', { hasText: 'Gaveteiro Teste' });
+  expect(await thumbHasContent(row.locator('img.thumb'))).toBe(true); // captured from the wizard preview
+  await row.getByRole('button', { name: 'Criar prefab' }).click();
+  expect(await thumbHasContent(gm.locator('section.prefabs .prefab-list li', { hasText: 'Gaveteiro Teste' }).locator('img.thumb'))).toBe(true);
   await row.getByRole('button', { name: 'Colocar' }).click();
   const ids0 = new Set(Object.keys((await draft(gm)).entities));
   await clickWorld(gm, [-3.8, 0, 2.6]);

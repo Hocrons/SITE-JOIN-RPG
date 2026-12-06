@@ -196,6 +196,12 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
       if (!res.ok) throw new Error([data.error ?? `HTTP ${res.status}`, ...(data.issues ?? []).slice(0, 2).map((i) => `${i.path}: ${i.message}`)].join(' · '));
       return data;
     };
+    const thumbBlob = async (kind: 'asset' | 'prefab', id: string, version?: number): Promise<Blob | null> => {
+      if (!tokenRef.current) return null;
+      const path = kind === 'asset' ? `/api/assets/${encodeURIComponent(id)}/${version}/thumb.png` : `/api/prefabs/${encodeURIComponent(id)}/thumb.png`;
+      const res = await fetch(path, { headers: { authorization: `Bearer ${tokenRef.current}` } });
+      return res.ok ? res.blob() : null;
+    };
     return {
       listPrefabs: async () => (await api<{ prefabs: PrefabSummary[] }>('GET', '/api/prefabs')).prefabs,
       getPrefab: (id) => api<PrefabV1>('GET', `/api/prefabs/${encodeURIComponent(id)}`),
@@ -205,11 +211,26 @@ export function useNetworkSession(enabled: boolean, initialUserId: string): Sess
       },
       listAssets: async () => (await api<{ assets: AssetSummary[] }>('GET', '/api/assets')).assets,
       getAsset: (id, version) => api('GET', `/api/assets/${encodeURIComponent(id)}/${version}`),
-      async uploadAsset(manifest, model, dryRun) {
+      async thumbnail(kind, id, version) {
+        const blob = await thumbBlob(kind, id, version);
+        return blob ? URL.createObjectURL(blob) : null;
+      },
+      assetThumbBlob: (id, version) => thumbBlob('asset', id, version),
+      async savePrefabThumb(id, png) {
+        if (!tokenRef.current) return;
+        const res = await fetch(`/api/prefabs/${encodeURIComponent(id)}/thumb`, {
+          method: 'PUT',
+          headers: { authorization: `Bearer ${tokenRef.current}`, 'content-type': 'image/png' },
+          body: png,
+        });
+        if (!res.ok) throw new Error(`Miniatura recusada (HTTP ${res.status}).`);
+      },
+      async uploadAsset(manifest, model, dryRun, thumbnail) {
         if (!tokenRef.current) throw new Error('Sem sessão autenticada.');
         const form = new FormData();
         form.append('manifest', manifest);
         form.append('model', model, 'model.glb');
+        if (thumbnail && !dryRun) form.append('thumbnail', thumbnail, 'thumb.png');
         const res = await fetch(`/api/assets${dryRun ? '?dryRun=1' : ''}`, { method: 'POST', headers: { authorization: `Bearer ${tokenRef.current}` }, body: form });
         const data = (await res.json().catch(() => ({}))) as { error?: string; errors?: string[] } & Omit<Extract<AssetUploadResult, { ok: true }>, 'ok'>;
         if (!res.ok) return { ok: false, message: data.error ?? `HTTP ${res.status}`, errors: data.errors ?? [] };

@@ -125,3 +125,8 @@ Verified changes only, grouped by milestone/date.
 - VTT-045: four more procedural CC0 reference assets (chest with locked lid, door with frame, dining table,
   notebook item) + README; test validates every reference package.
 
+## M4 thumbnails — 2026-12-06
+
+- Asset thumbnails from the wizard preview; prefab thumbnails from the live viewport or copied from the asset.
+- Server: strict PNG check (≤ 256 KiB, ≤ 512 px), schema v4 (thumb columns), authorized thumbnail routes.
+
