@@ -111,8 +111,11 @@ Server → client: `ack { requestId, revision }` | `error { requestId, code }` |
 
 - R3F `<Canvas>`; procedural meshes per entity, nested `<group>` per hierarchy so drawers carry their items.
 - Camera: orbit/pan/zoom (drei `OrbitControls`/`CameraControls`), presets top/iso/perspective, smooth transitions.
-- Cutaways: floors above the selected floor hidden; roof toggle; walls whose outward normal faces the camera
-  are lowered to a stub ("Sims walls down/cutaway"). All local, never changes authoritative state.
+- Cutaways (`apps/client/src/scene/view-settings.ts`): floors above the selected floor hidden; roof toggle;
+  exterior walls lowered to a stub when the camera is outside them (one-sided), interior walls lowered when they
+  face the camera from either side (two-sided). All local, never changes authoritative state.
+- Spike-only: `apps/client/src/session/local-session.ts` simulates the server in-browser (full state in client
+  memory — NOT a security boundary); replaced by the WS store in M2.
 - Articulated parts animate toward `openAmount` (hinge angle / slide distance) with damping.
 
 ## 8. Data model beyond the world *(planned M2/M5)*

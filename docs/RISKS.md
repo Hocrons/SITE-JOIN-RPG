@@ -12,6 +12,7 @@
 | R-08 | IP/trademark issues using "Ordem Paranormal" publicly | Medium | Medium | Original assets/names; legal review before public release (VTT-092) | Open |
 | R-09 | Claude usage budget limits progress | Medium | High | Compact docs, bounded tasks, checkpoints | Open |
 | R-10 | Asset uploads as attack vector (zip bombs, huge textures, path traversal) | High | Medium | Limits and validation (VTT-040, VTT-060), no scripts | Open |
+| R-11 | Client bundle 1.2 MB (331 KB gzip) in spike; slow first load on weak connections | Medium | High | Code-split viewport/editor, lazy-load drei helpers, measure in VTT-061 | Open |
 
 ## Assumptions (to verify)
 

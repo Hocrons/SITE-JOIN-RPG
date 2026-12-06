@@ -2,21 +2,26 @@
 
 Statuses: TODO · IN_PROGRESS · BLOCKED · DONE · DEFERRED · REJECTED. Keep IDs stable.
 Format: `ID | status | milestone | priority | deps` then acceptance criteria (AC), refs, evidence.
+Tasks listed without an explicit status are **TODO**.
 
 ## M0 — Bootstrap
 
 - **VTT-001** Persistent project memory (CLAUDE.md, status, roadmap, backlog, ADRs, specs) — DONE · M0 · P0
   - AC: files from brief structure exist; R1–R11 mapped (ROADMAP coverage table). Evidence: commit "Bootstrap project docs".
-- **VTT-002** Monorepo scaffold (pnpm, TS strict, vitest, Vite client) — see PROJECT_STATUS for state · M0 · P0
-  - AC: `pnpm install`, `pnpm typecheck`, `pnpm test`, `pnpm build` succeed.
+- **VTT-002** Monorepo scaffold (pnpm, TS strict, vitest, Vite client) — DONE · M0 · P0
+  - AC: `pnpm install`, `pnpm typecheck`, `pnpm test`, `pnpm build` succeed. Evidence: 2026-12-06 runs PASS (20 tests).
 
 ## M1 — Risk spike
 
-- **VTT-010** world-core model, commands and projection — M1 · P0 · deps VTT-002
+- **VTT-010** world-core model, commands and projection — DONE · M1 · P0 · deps VTT-002
+  - Evidence: `packages/world-core/src/world-core.test.ts` 16 PASS (incl. payload-leak and double-collect).
+  - Known limits: no proximity/reach checks for interactions; `move` has no collision/floor-bounds validation (→ VTT-028/054).
   - AC: model types; commands open/close/collect/move/setHidden/revealRegion/setLocked with validation;
     `projectWorld` hides GM-hidden, unrevealed-region and closed-container contents and strips `gm`; unit tests incl. double-collect.
   - Refs: `packages/world-core`, `docs/specs/VISIBILITY.md`.
-- **VTT-011** Client spike: two-floor house, Sims camera, cutaways, articulated cabinet/drawer — M1 · P0 · deps VTT-010
+- **VTT-011** Client spike: two-floor house, Sims camera, cutaways, articulated cabinet/drawer — IN_PROGRESS · M1 · P0 · deps VTT-010
+  - Done: all AC features implemented; headless screenshots verify rendering, cutaway, articulation, per-viewer filtering.
+  - Remaining: real mouse picking/orbit/drag NOT verified (automation used the dev hook) → covered by VTT-012 manual run.
   - AC: orbit/pan/zoom + presets (top/iso/perspective) with smooth transition; floor selector hides upper floors;
     roof toggle; auto wall cutaway facing camera; cabinet door hinge + drawer slide animate; item inside drawer moves
     with it and is a separate entity; click to open/close/collect; viewer switch (GM / Jogador A / Jogador B) renders projected state only.
@@ -49,7 +54,6 @@ Format: `ID | status | milestone | priority | deps` then acceptance criteria (AC
 ## M4 — Asset pipeline (R7)
 
 - **VTT-040** `asset.v1` manifest + validation (paths, sizes, budgets, licenses) — P0
-- **VTT-041** Fog brush/shape tools mapped to regions/cells (R4) — P0 (M5 placement)
 - **VTT-042** GLB loader with articulated-node mapping (hinge/slide pivots, compartments, anchors) — P0
 - **VTT-043** Import wizard UI (preview, scale, axes, nodes, behaviors, collision, warnings) — P0
 - **VTT-044** CLI validator + Blender conversion script (dry-run, non-destructive) — P1
@@ -59,6 +63,7 @@ Format: `ID | status | milestone | priority | deps` then acceptance criteria (AC
 
 ## M5 — Private playable MVP
 
+- **VTT-041** Fog brush/shape tools mapped to regions/cells (R4) — P0
 - **VTT-050** Auth, campaigns, memberships, invitations, lobby, scene switching — P0
 - **VTT-051** GM live tools: spawn/move NPCs/creatures, lock/unlock, lighting changes, pause/resume, confirm risky edits — P0
 - **VTT-052** Preview-as-player (uses projection) — P0

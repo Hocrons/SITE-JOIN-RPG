@@ -251,7 +251,7 @@ export function createSampleHouse(): WorldState {
       floorId: F0,
       parentId: 'cabinet-1-drawer',
       slot: 'inside',
-      position: [0, 0.02, 0],
+      position: [0, 0.035, 0], // rests on the drawer's 3 cm bottom panel
       visual: { kind: 'procedural', shape: 'paper', size: [0.21, 0.004, 0.297], color: '#d8cfb4' },
       components: {
         collectible: {},

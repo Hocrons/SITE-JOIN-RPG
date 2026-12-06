@@ -1,0 +1,124 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { CameraControls } from '@react-three/drei';
+import type { ProjectedEntity, ProjectedWorld, Vec3 } from '@vtt/world-core';
+import { EntityNode, type SceneContext } from './EntityNode';
+import type { CameraPreset, ViewSettings } from './view-settings';
+
+export interface FrameStats {
+  fps: number;
+  frameMs: number;
+}
+
+export interface WorldViewportProps {
+  world: ProjectedWorld;
+  view: ViewSettings;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onFloorClick: (entity: ProjectedEntity, point: Vec3) => void;
+  onStats?: (stats: FrameStats) => void;
+  focus?: FocusRequest | null;
+}
+
+const PRESETS: Record<CameraPreset, { pos: Vec3 }> = {
+  top: { pos: [0, 19, 0.01] },
+  iso: { pos: [11, 12, 11] },
+  perspective: { pos: [6, 4.5, 11] },
+};
+
+export interface FocusRequest {
+  target: Vec3;
+  nonce: number;
+}
+
+function CameraRig({ view, elevation, focus }: { view: ViewSettings; elevation: number; focus: FocusRequest | null }) {
+  const ref = useRef<CameraControls>(null);
+  useEffect(() => {
+    const [x, y, z] = PRESETS[view.preset].pos;
+    void ref.current?.setLookAt(x, y + elevation, z, 0, elevation, 0, !view.reducedMotion);
+  }, [view.preset, elevation, view.reducedMotion]);
+  useEffect(() => {
+    if (!focus || !ref.current) return;
+    const [tx, ty, tz] = focus.target;
+    // Keep the current viewing direction, move closer to the target.
+    void ref.current.setLookAt(tx + 1.6, ty + 2.2, tz + 2.6, tx, ty + 0.5, tz, !view.reducedMotion);
+  }, [focus, view.reducedMotion]);
+  return <CameraControls ref={ref} makeDefault minDistance={3} maxDistance={40} maxPolarAngle={Math.PI / 2 - 0.05} />;
+}
+
+function StatsProbe({ onStats }: { onStats: (s: FrameStats) => void }) {
+  const acc = useRef({ frames: 0, time: 0 });
+  useFrame((_, delta) => {
+    acc.current.frames += 1;
+    acc.current.time += delta;
+    if (acc.current.time >= 0.5) {
+      const { frames, time } = acc.current;
+      onStats({ fps: Math.round(frames / time), frameMs: Math.round((time / frames) * 1000 * 10) / 10 });
+      acc.current = { frames: 0, time: 0 };
+    }
+  });
+  return null;
+}
+
+/**
+ * Embeddable 3D viewport (R11): depends only on projected state, local view settings and callbacks.
+ * Candidate for extraction into `packages/viewport` (VTT-058).
+ */
+export function WorldViewport({ world, view, selectedId, onSelect, onFloorClick, onStats, focus = null }: WorldViewportProps) {
+  const childrenOf = useMemo(() => {
+    const map = new Map<string, ProjectedEntity[]>();
+    for (const e of Object.values(world.entities)) {
+      if (e.parentId === null) continue;
+      const list = map.get(e.parentId) ?? [];
+      list.push(e);
+      map.set(e.parentId, list);
+    }
+    return map;
+  }, [world]);
+
+  const floors = [...world.floors].sort((a, b) => a.index - b.index);
+  const topIndex = floors[floors.length - 1]?.index ?? 0;
+  const activeFloor = floors.find((f) => f.index === view.floorIndex) ?? floors[0];
+
+  const ctx: SceneContext = { world, childrenOf, selectedId, view, onSelect, onFloorClick };
+
+  return (
+    <Canvas shadows dpr={[1, 2]} camera={{ position: [11, 12, 11], fov: 45 }} onPointerMissed={() => onSelect(null)}>
+      <color attach="background" args={['#0b0b0e']} />
+      <fog attach="fog" args={['#0b0b0e', 22, 55]} />
+      <ambientLight intensity={0.25} />
+      <hemisphereLight args={['#8090a8', '#21180f', 0.45]} />
+      <directionalLight
+        position={[8, 16, 6]}
+        intensity={1.1}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-12}
+        shadow-camera-right={12}
+        shadow-camera-top={12}
+        shadow-camera-bottom={-12}
+      />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow>
+        <planeGeometry args={[80, 80]} />
+        <meshStandardMaterial color="#161a14" roughness={1} />
+      </mesh>
+
+      {floors.map((floor) => {
+        const visible = floor.index <= view.floorIndex;
+        const roots = Object.values(world.entities).filter(
+          (e) => e.parentId === null && e.floorId === floor.id && (e.structure?.role !== 'roof' || (view.showRoof && view.floorIndex === topIndex)),
+        );
+        return (
+          <group key={floor.id} position={[0, floor.elevation, 0]} visible={visible}>
+            {visible && roots.map((e) => <EntityNode key={e.id} entity={e} ctx={ctx} />)}
+            {visible && <pointLight position={[-2.5, 2.3, 0]} color="#ffb36b" intensity={6} distance={7} decay={1.6} />}
+            {visible && <pointLight position={[2.5, 2.3, -2]} color="#ffc98a" intensity={5} distance={6} decay={1.6} />}
+          </group>
+        );
+      })}
+
+      <CameraRig view={view} elevation={activeFloor?.elevation ?? 0} focus={focus} />
+      {onStats && <StatsProbe onStats={onStats} />}
+    </Canvas>
+  );
+}
