@@ -1,5 +1,5 @@
 # Builds the "Mapa 3D no PC do mestre" packages (Windows .zip, Linux .tar.gz).
-# Run manually (Actions → Mapa 3D – pacotes → Run workflow) or push a tag "mapa3d-v1", "mapa3d-v2"…
+# Run manually (only once this file is on the default branch) or create a tag "mapa3d-v1", "mapa3d-v2"…
 # A tag also publishes a GitHub Release with both files for the GM to download.
 # Repository variables (Settings → Secrets and variables → Actions → Variables; all public values):
 #   PARATUS_SITE_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY
@@ -38,6 +38,12 @@ jobs:
             vtt/dist-local/*.zip
             vtt/dist-local/*.tar.gz
       - if: startsWith(github.ref, 'refs/tags/mapa3d-v')
-        run: gh release create "$GITHUB_REF_NAME" dist-local/*.zip dist-local/*.tar.gz --title "Mapa 3D ($GITHUB_REF_NAME)" --notes "Baixe o arquivo do seu sistema, extraia e leia o LEIA-ME."
+        # The release may already exist when the tag was created from the GitHub page (Releases → Draft a new release).
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist-local/*.zip dist-local/*.tar.gz --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist-local/*.zip dist-local/*.tar.gz --title "Mapa 3D ($GITHUB_REF_NAME)" --notes "Baixe o arquivo do seu sistema, extraia e leia o LEIA-ME."
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
