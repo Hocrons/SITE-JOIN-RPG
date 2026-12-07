@@ -38,6 +38,8 @@ function lookFor(entity: ProjectedEntity, ctx: SceneContext): MaterialLook {
     if (!isGm && !region) look.color = '#121215'; // fog: layout known, contents withheld
     if (isGm && region && region.revealedTo !== 'all') {
       look.color = region.revealedTo?.length ? '#2c3340' : '#2b2233';
+      // a GLB-dressed floor keeps its texture: tint it instead so the GM still sees the room is hidden
+      if (entity.visual?.kind === 'asset') look.emissive = region.revealedTo?.length ? '#1a2333' : '#2a1438';
     }
   }
   if (isGm && entity.gm?.hidden) {
@@ -57,7 +59,7 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
   const openable = entity.components.openable;
   const isWall = entity.structure?.role === 'wall';
   const visual = entity.visual;
-  const wallHeight = visual?.kind === 'procedural' ? visual.size[1] : 1;
+  const wallHeight = visual ? visual.size[1] : 1; // procedural box or GLB-dressed wall (same size)
   const isLintel = isWall && entity.transform.position[1] > 0;
 
   useFrame((state, delta) => {

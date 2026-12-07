@@ -11,7 +11,7 @@
  * model's look. The GM imports the whole folder in the editor ("Importar pasta do cenário"): every model is uploaded
  * and the scene is pointed at the versions the server returns (`assetVersion` only matters for "Importar JSON").
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { z } from 'zod';
 import { applyEdit, instantiatePrefab, placeAssetsInScene, nextFloor, prefabFromAsset, regionAt, validateWorld, type PrefabV1, worldToManifest, type EditOp, type Entity, type Point2, type WorldState } from '@vtt/world-core';
@@ -58,6 +58,12 @@ const planSchema = z
     structureConfidential: z.boolean().default(true),
     /** Move the drawing so the rooms/walls are centered on the origin (the camera starts there). */
     center: z.boolean().default(true),
+    /**
+     * Dress floors and walls with GLB models (texture, dirt, details): each piece of structure gets the asset
+     * `<style>-piso-WxHxD` / `<style>-parede-WxHxD` (cm) from `dir` when it exists; the rules still come from the
+     * structure piece. Missing ones are listed in `<saida>.surfaces.json` for the Blender step.
+     */
+    surfaces: z.object({ style: z.string().regex(/^[a-z0-9-]{2,30}$/), dir: z.string().min(1).default('assets') }).strict().optional(),
     floors: z
       .array(
         z
@@ -296,6 +302,40 @@ async function loadPrefabs(plan: unknown, planDir: string): Promise<Map<string, 
   return out;
 }
 
+export interface SurfaceSpec {
+  id: string;
+  kind: 'parede' | 'piso';
+  /** Size of the structure piece (m), glTF order: [length/width, height, thickness/depth]. */
+  size: [number, number, number];
+  exterior: boolean;
+  room?: string;
+  entities: string[];
+  ready: boolean;
+}
+
+/**
+ * Swaps the look of every root wall/floor piece for its surface asset when `available(id)`; returns the full list
+ * so the missing ones can be modelled. The structure role, size and transform stay, so movement, cover, cutaway
+ * and secrecy are unchanged (editing openings in a dressed wall is not supported: regenerate instead).
+ */
+export function dressSurfaces(state: WorldState, style: string, available: (id: string) => boolean): { state: WorldState; specs: SurfaceSpec[] } {
+  const cm = (n: number) => Math.round(n * 100);
+  const specs = new Map<string, SurfaceSpec>();
+  const entities = { ...state.entities };
+  for (const e of Object.values(state.entities)) {
+    const role = e.structure?.role;
+    const v = e.visual;
+    if ((role !== 'wall' && role !== 'floor') || e.parentId !== null || v?.kind !== 'procedural') continue;
+    const kind = role === 'wall' ? 'parede' : 'piso';
+    const id = `${style}-${kind}-${v.size.map(cm).join('x')}`;
+    const spec = specs.get(id) ?? { id, kind, size: [...v.size], exterior: !!e.structure?.exteriorNormal, entities: [], ready: available(id), ...(e.regionId && state.regions[e.regionId] ? { room: state.regions[e.regionId]!.name } : {}) };
+    spec.entities.push(e.id);
+    specs.set(id, spec);
+    if (spec.ready) entities[e.id] = { ...e, visual: { kind: 'asset', assetId: id, version: 1, size: [...v.size] } };
+  }
+  return { state: { ...state, entities }, specs: [...specs.values()] };
+}
+
 async function main(): Promise<void> {
   const [planPath, outPath] = process.argv.slice(2);
   if (!planPath || !outPath) {
@@ -312,6 +352,22 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const plan = JSON.parse(readFileSync(planPath, 'utf8')) as { name: string };
+  const surf = planSchema.parse(plan).surfaces;
+  let surfaceNote = '';
+  if (surf) {
+    const dir = resolve(dirname(resolve(planPath)), surf.dir);
+    const dressed = dressSurfaces(state, surf.style, (id) => existsSync(resolve(dir, id, 'asset.json')));
+    state = dressed.state;
+    const listPath = outPath.replace(/(\.scene)?\.json$/i, '') + '.surfaces.json';
+    writeFileSync(listPath, JSON.stringify(dressed.specs, null, 2));
+    const missing = dressed.specs.filter((s) => !s.ready).length;
+    surfaceNote = `\npisos/paredes com modelo: ${dressed.specs.length - missing} de ${dressed.specs.length}` + (missing ? ` (faltam ${missing}: lista em ${listPath})` : '');
+    const issues = validateWorld(state);
+    if (issues.length) {
+      console.error(`ERRO: cena inválida depois de vestir pisos/paredes: ${issues.slice(0, 5).map((i) => i.message).join(' · ')}`);
+      process.exit(1);
+    }
+  }
   const manifest = worldToManifest(state, plan.name);
   const check = parseSceneManifest(manifest);
   if (!check.ok) {
@@ -327,7 +383,8 @@ async function main(): Promise<void> {
     `OK: ${outPath}\n` +
       `andares ${state.floors.length} · cômodos ${Object.keys(state.regions).length} · paredes ${count((e) => e.structure?.role === 'wall')} · ` +
       `recortes de porta/janela ${new Set(all.map((e) => e.structure?.opening?.cut).filter(Boolean)).size} · entidades ${all.length}\n` +
-      `área aproximada: x ${Math.min(...xs).toFixed(1)}..${Math.max(...xs).toFixed(1)} m · z ${Math.min(...zs).toFixed(1)}..${Math.max(...zs).toFixed(1)} m`,
+      `área aproximada: x ${Math.min(...xs).toFixed(1)}..${Math.max(...xs).toFixed(1)} m · z ${Math.min(...zs).toFixed(1)}..${Math.max(...zs).toFixed(1)} m` +
+      surfaceNote,
   );
 }
 

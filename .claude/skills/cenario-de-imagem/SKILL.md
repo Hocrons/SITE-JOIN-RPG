@@ -58,6 +58,7 @@ canto superior esquerdo; o gerador centraliza tudo sozinho (`"center": false` de
   "name": "Mansão Valença",            // nome da cena
   "lighting": "night",                 // outdoor | indoor | night
   "structureConfidential": true,       // jogadores só recebem a planta das regiões reveladas
+  "surfaces": { "style": "necroterio", "dir": "assets" },   // opcional: piso/parede com modelo 3D (ver "Pisos e paredes")
   "floors": [                           // de baixo para cima; cada um tem a altura "height" (padrão 3 m)
     {
       "name": "Térreo",
@@ -190,6 +191,18 @@ Mesmo fluxo da etapa 5 (script `bpy` → GLB → `asset.json` → `pnpm asset va
 8. **Modelos avulsos** (sem cenário): entregue uma pasta `vtt/cenarios/<nome>/assets/<id>/…` **sem** `.scene.json`.
    O mestre usa **Importar pasta do cenário** e escolhe essa pasta: todos os modelos vão de uma vez para a
    biblioteca (Assets 3D), sem mexer na cena aberta; depois ele usa "Colocar" em cada um no painel Assets 3D.
+
+## Pisos e paredes com textura (opcional)
+
+Piso e parede continuam peças do editor (regras, cômodo oculto, corte perto da câmera); só o **visual** vira GLB.
+1. Na planta, `"surfaces": { "style": "<nome>", "dir": "assets" }`. Gere a cena: o gerador escreve
+   `<nome>.surfaces.json` com cada peça (`<style>-piso-LxAxP` / `<style>-parede-LxAxP`, em cm, + cômodo).
+2. Para cada `id` da lista, gere `assets/<id>/` no Blender com o tamanho exato (`size`, ordem glTF): base em Y=0,
+   centrado; piso = placa de 10 cm (o mapa põe o topo no nível do chão); parede = comprimento em X, espessura em Z.
+   Exemplo completo (azulejo sujo, rejunte, ralos, manchas, reboco úmido): `vtt/cenarios/necroterio/hd/blender/superficies.py`
+   (fora do git; peça ao dono se precisar).
+3. Gere a cena de novo: as peças com modelo trocam de visual ("pisos/paredes com modelo: N de N").
+Limite: aberturas novas numa parede "vestida" não funcionam no editor; mude a planta e gere de novo.
 
 ## Não faça
 

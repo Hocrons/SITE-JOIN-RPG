@@ -53,7 +53,7 @@ export function updateRoomMaskUniforms(): void {
 export function roomBoxAt(world: ProjectedWorld, floorId: string, x: number, z: number): RoomBox | null {
   const floor = world.floors.find((f) => f.id === floorId);
   const slab = floor ? floorSlabsAt(world as unknown as WorldState, floorId, [x, z])[0] : undefined;
-  if (!floor || !slab || slab.visual?.kind !== 'procedural') return null;
+  if (!floor || !slab?.visual) return null; // procedural slab or GLB-dressed slab: same size
   const PAD = 0.05; // includes the inner half of the surrounding walls, not their far faces
   return {
     cx: slab.transform.position[0],
