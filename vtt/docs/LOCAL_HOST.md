@@ -14,7 +14,7 @@ Supabase continuam iguais.
    `~/.local/share/paratus-mapa3d`. Trocar o programa por uma versão nova não apaga nada.
 
 ## Configuração (uma vez, feita por você)
-1. **Supabase → SQL Editor**: rode `supabase/migrations/0039_mapa3d_servidor.sql`.
+1. **Supabase → SQL Editor**: rode `supabase/migrations/0041_mapa3d_servidor.sql`.
 2. **GitHub → Settings → Secrets and variables → Actions → aba Variables**: crie `PARATUS_SITE_URL`
    (endereço do site, sem barra no fim), `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (a chave **pública**).
 3. **GitHub → Actions → "Mapa 3D – pacotes" → Run workflow** (gera os arquivos para baixar em "Artifacts"),

@@ -163,5 +163,5 @@ Verified changes only, grouped by milestone/date.
 
 - Launcher (`local-host.ts`): local server + Cloudflare quick tunnel + opens the site with the address.
 - Packages for Windows/Linux with portable Node and cloudflared (checksums verified); CI workflow and Releases.
-- Site: `mesas.vtt_url` (migration 0039), map page shows on/off and uses the mesa's address; `/api/config`.
+- Site: `mesas.vtt_url` (migration 0041, first numbered 0039), map page shows on/off and uses the mesa's address; `/api/config`.
 

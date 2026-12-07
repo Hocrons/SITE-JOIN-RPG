@@ -38,7 +38,7 @@ Missing / prototype only:
 - Hosting decided by the owner: **GM's own PC** (docs/LOCAL_HOST.md). Double-click packages (Windows/Linux) with
   portable Node + Cloudflare quick tunnel; launcher `apps/server/src/local-host.ts`, builder
   `scripts/package-local.ts`, CI `.github/workflows/mapa3d-pacotes.yml`; site stores `mesas.vtt_url`
-  (migration 0039) and shows on/off.
+  (migration 0041) and shows on/off.
 - MAP-2 DONE (rules on screen + editor tools) and MAP-3 DONE (site combat turn, server-checked movement budget),
   docs/specs/MAP_RULES.md. Next: VTT-064 Postgres (Supabase) persistence.
 - M4 DONE 2026-12-06 (scenario 4 PASS; thumbnails done). Owner action: VTT-070 price/terms check before buying.
@@ -57,7 +57,7 @@ Missing / prototype only:
 - PASS: site `npx tsc --noEmit`, eslint on changed files, `next build` (dummy env); Docker image build + smoke
   (health, CSP frame-ancestors, dev login absent, bad Paratus token → 401); compose + Caddyfile validate.
 - PASS: Linux package end-to-end with a real quick tunnel (health, config, CSP, WebSocket, clean shutdown);
-  migrations 0001–0039 + `supabase/test/test_mapa3d.sql` on Docker Postgres 16.
+  migrations 0001–0041 (main 0001–0040 + 0041_mapa3d_servidor, renumbered from 0039 on 2026-12-06) + `supabase/test/test_mapa3d.sql` on Docker Postgres 16.
 - NOT RUN: Windows package execution (no Windows here); real Supabase login end-to-end (needs deployed VTT + site env); Azure deploy; VTT-012 manual checklist.
 
 ## Important decisions and constraints
@@ -70,7 +70,7 @@ Missing / prototype only:
 ## Blockers / open questions
 - Identity decided by the owner: use the Paratus site (Supabase) identity.
 - Owner: run VTT-012 checklist (docs/TESTING.md) and report FPS/issues; confirm A-02 (group size) and A-03 (map layout non-confidential by default).
-- Owner: run migration 0039 in Supabase; set GitHub Actions variables and build the packages (docs/LOCAL_HOST.md); test on the GM's Windows PC.
+- Owner: run migration 0041 in Supabase; set GitHub Actions variables and build the packages (docs/LOCAL_HOST.md); test on the GM's Windows PC.
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
