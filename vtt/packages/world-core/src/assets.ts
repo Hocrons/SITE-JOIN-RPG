@@ -1,5 +1,6 @@
 import type { Components, Entity, EntityKind, Vec3 } from './model.js';
 import type { PrefabV1 } from './prefabs.js';
+import type { SizeCategory } from './map-rules.js';
 
 /** `asset.v1` (docs/specs/ASSET_PIPELINE.md): a GLB plus its semantic description. Definitions only, no runtime state. */
 export type AssetCategory = 'furniture' | 'prop' | 'item' | 'character' | 'creature' | 'architecture' | 'environment';
@@ -88,8 +89,9 @@ const KIND: Record<AssetCategory, EntityKind> = {
   furniture: 'prop',
   prop: 'prop',
   item: 'item',
-  character: 'prop', // miniature; linking to a character sheet happens on the placed entity
-  creature: 'prop',
+  // Tokens: move under the book map rules; linking to a sheet happens on the placed entity (inspector).
+  character: 'character',
+  creature: 'character',
   architecture: 'prop',
   environment: 'prop',
 };
@@ -98,6 +100,17 @@ const KIND: Record<AssetCategory, EntityKind> = {
  * Builds a placeable prefab from an asset version: the root renders the GLB without its part nodes; each part is a
  * child entity placed at its node pivot, rendering only that node, with the manifest's behaviors.
  */
+/** Book size category (table 7.1) guessed from a model's bounds; the GM can change it in the inspector. */
+export function sizeFromDimensions([w, h, d]: readonly number[]): SizeCategory {
+  const side = Math.max(w ?? 0, d ?? 0);
+  if (side > 4.5) return 'colossal';
+  if (side > 3) return 'enorme';
+  if (side > 1.5) return 'grande';
+  if ((h ?? 0) < 0.6) return 'minusculo';
+  if ((h ?? 0) < 1.2) return 'pequeno';
+  return 'medio';
+}
+
 export function prefabFromAsset(m: AssetManifestV1, version: number, r: AssetReport): PrefabV1 {
   const parts = m.parts ?? [];
   const nodes = new Map(r.nodes.map((n) => [n.name, n]));
@@ -107,6 +120,12 @@ export function prefabFromAsset(m: AssetManifestV1, version: number, r: AssetRep
   if (m.root?.inspectable) rootComponents.inspectable = { ...m.root.inspectable };
   if (m.root?.lockable) rootComponents.lockable = { locked: m.root.lockable.locked };
   if (m.category === 'item') rootComponents.collectible = {};
+  const token = m.category === 'character' || m.category === 'creature';
+  if (token) {
+    rootComponents.movable = {};
+    rootComponents.creature = { size: sizeFromDimensions(m.dimensions) };
+    if (m.category === 'character' && !rootComponents.container) rootComponents.container = { slots: ['inventory'], private: true };
+  }
   const root: Entity = {
     ...base,
     id: 'root',
@@ -115,6 +134,8 @@ export function prefabFromAsset(m: AssetManifestV1, version: number, r: AssetRep
     parentId: null,
     visual: { kind: 'asset', assetId: m.id, version, size: [...m.dimensions], ...(parts.length ? { exclude: parts.map((p) => p.node) } : {}) },
     components: rootComponents,
+    // Secrecy-safe default: a placed monster starts hidden from players.
+    ...(m.category === 'creature' ? { gm: { hidden: true } } : {}),
   };
   const children = parts.map((p, i): Entity => {
     const n = nodes.get(p.node)!;

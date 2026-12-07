@@ -17,6 +17,12 @@ describe('scene from a floor plan (skill cenario-de-imagem)', () => {
     expect(new Set(all.map((e) => e.structure?.opening?.cut).filter(Boolean)).size).toBe(4); // 2 doors + 2 windows
     expect(all.some((e) => e.components.terrain?.difficult)).toBe(true);
     expect(all.find((e) => e.name === 'Vulto')?.gm.hidden).toBe(true);
+    const by = (name: string) => all.find((e) => e.name === name)!;
+    expect(by('Cachorro')).toMatchObject({ kind: 'character', gm: { hidden: false }, components: { creature: { size: 'pequeno' } } });
+    expect(by('Aberração')).toMatchObject({ gm: { hidden: true }, components: { creature: { size: 'grande', sense: 'escuro' } } });
+    expect(by('Aberração').visual).toMatchObject({ shape: 'creature', size: [2.2, 3, 2.2] });
+    expect(by('Vulto').gm.notes).toBe('Ataca se a luz apagar.');
+    expect(by('Dona Cida (NPC)').controlledBy ?? []).toEqual([]);
     expect(parseSceneManifest(worldToManifest(s, 'Casa')).ok).toBe(true);
   });
 

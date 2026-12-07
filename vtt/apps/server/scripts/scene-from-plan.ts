@@ -15,6 +15,32 @@ import { lampOp, mapPieceOp, openingOp, roomOp, stairsOp, wallOp, type IdFactory
 const n = z.number().finite();
 const pt = z.tuple([n, n]);
 const rect = z.tuple([n, n, n, n]);
+const SIZE = z.enum(['minusculo', 'pequeno', 'medio', 'grande', 'enorme', 'colossal']);
+/** Player characters, NPCs, animals, monsters: a token on the map (procedural miniature until a 3D model replaces it). */
+const token = (hiddenByDefault: boolean) =>
+  z
+    .object({
+      at: pt,
+      name: z.string().min(1).max(200).optional(),
+      size: SIZE.default('medio'),
+      sense: z.enum(['normal', 'penumbra', 'escuro']).default('normal'),
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      rotationDeg: n.default(0),
+      hidden: z.boolean().default(hiddenByDefault),
+      notes: z.string().max(2000).optional(),
+    })
+    .strict();
+
+/** Miniature bounds per book size (footprint of table 7.1, a bit inside the squares). */
+const TOKEN_SIZE: Record<z.infer<typeof SIZE>, [number, number]> = {
+  minusculo: [0.25, 0.4],
+  pequeno: [0.4, 1.0],
+  medio: [0.5, 1.7],
+  grande: [2.2, 3.0],
+  enorme: [3.6, 5.0],
+  colossal: [7.5, 10.0],
+};
+
 const planSchema = z
   .object({
     name: z.string().min(1).max(200),
@@ -49,8 +75,8 @@ const planSchema = z
                   .strict(),
               )
               .default([]),
-            characters: z.array(z.object({ at: pt, name: z.string().max(200).optional() }).strict()).default([]),
-            creatures: z.array(z.object({ at: pt, name: z.string().max(200).optional() }).strict()).default([]),
+            characters: z.array(token(false)).default([]),
+            creatures: z.array(token(true)).default([]),
           })
           .strict(),
       )
@@ -133,11 +159,29 @@ export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada'): 
         `Objeto "${p.name}"`,
       );
     });
-    const piece = (list: Array<{ at: Point2; name?: string | undefined }>, kind: 'character' | 'creature', label: string) =>
+    const piece = (list: Array<z.output<ReturnType<typeof token>>>, kind: 'character' | 'creature', label: string) =>
       list.forEach((c, i) => {
+        const what = `${label} ${i + 1}${c.name ? ` ("${c.name}")` : ''}`;
         const { op, id } = mapPieceOp(state, floorId, c.at, kind, ids);
-        apply(op, `${label} ${i + 1}`);
-        if (c.name) apply({ type: 'updateEntity', id, patch: { name: c.name } }, `${label} ${i + 1}`);
+        apply(op, what);
+        const e = state.entities[id]!;
+        const [w, h] = TOKEN_SIZE[c.size];
+        const height = kind === 'creature' && c.size === 'medio' ? 2.1 : h;
+        const visual = e.visual?.kind === 'procedural' ? { ...e.visual, size: [w, height, w] as [number, number, number], ...(c.color ? { color: c.color } : {}) } : e.visual!;
+        apply(
+          {
+            type: 'updateEntity',
+            id,
+            patch: {
+              ...(c.name ? { name: c.name } : {}),
+              visual,
+              transform: { ...e.transform, rotation: [0, r3((-c.rotationDeg * Math.PI) / 180), 0] },
+              components: { ...e.components, creature: { size: c.size, ...(c.sense !== 'normal' ? { sense: c.sense } : {}) } },
+              gm: { ...e.gm, hidden: c.hidden, ...(c.notes ? { notes: c.notes } : {}) },
+            },
+          },
+          what,
+        );
       });
     piece(f.characters, 'character', 'Personagem');
     piece(f.creatures, 'creature', 'Criatura');

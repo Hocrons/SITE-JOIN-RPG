@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAssetAgainstReport, prefabFromAsset, type AssetManifestV1, type AssetReport } from './assets.js';
+import { checkAssetAgainstReport, prefabFromAsset, sizeFromDimensions, type AssetManifestV1, type AssetReport } from './assets.js';
 import { instantiatePrefab } from './prefabs.js';
 import { validateWorld } from './validate.js';
 import { createSampleHouse } from './fixtures/sample-house.js';
@@ -57,5 +57,23 @@ describe('asset.v1 (M4, VTT-040/042)', () => {
     }
     expect(validateWorld(s)).toEqual([]);
     expect(s.entities['a2--part-2']!.parentId).toBe('a2');
+  });
+
+  it('character and creature models become tokens under the map rules (hidden monsters)', () => {
+    const { root: _root, ...bare } = manifest;
+    const one = (category: AssetManifestV1['category'], dimensions: [number, number, number]) =>
+      prefabFromAsset({ ...bare, category, dimensions, parts: [] }, 1, { ...report, nodes: [] }).entities[0]!;
+    const agent = one('character', [0.5, 1.75, 0.4]);
+    expect(agent.kind).toBe('character');
+    expect(agent.components).toMatchObject({ movable: {}, creature: { size: 'medio' }, container: { slots: ['inventory'], private: true } });
+    expect(agent.gm.hidden).toBe(false);
+    const beast = one('creature', [2.6, 3.2, 2.8]);
+    expect(beast).toMatchObject({ kind: 'character', gm: { hidden: true }, components: { creature: { size: 'grande' } } });
+    expect(sizeFromDimensions([0.3, 0.3, 0.5])).toBe('minusculo');
+    expect(sizeFromDimensions([0.8, 0.7, 1.1])).toBe('pequeno');
+    expect(sizeFromDimensions([6, 8, 7])).toBe('colossal');
+    const s = createSampleHouse();
+    for (const e of instantiatePrefab({ ...prefabFromAsset({ ...bare, category: 'creature', parts: [] }, 1, { ...report, nodes: [] }) }, { rootId: 'm1', floorId: 'floor-0', position: [1, 0, 0] })) s.entities[e.id] = e;
+    expect(validateWorld(s)).toEqual([]);
   });
 });

@@ -65,6 +65,10 @@ footprints/clearance like procedural sizes); a part entity renders only `node` (
 origin); the root renders the file without the `exclude`d part nodes. Missing/failed files render a labeled
 placeholder box (never blocks the scene).
 
+Categories `character` and `creature` become **tokens** when placed (kind `character`, `movable`, `creature.size`
+guessed from `dimensions` by `sizeFromDimensions`, characters get a private inventory, creatures start hidden), so
+they follow the book map rules and can be linked to a site sheet in the inspector (2026-12-06).
+
 ## CLI and Blender (VTT-044)
 
 - `pnpm asset validate <folder> [--json]`: the server's upload checks on a local package (asset.json + GLB); the

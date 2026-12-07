@@ -7,6 +7,9 @@ Verified changes only, grouped by milestone/date.
 - Skill `cenario-de-imagem` (repo `.claude/skills/`): image → plan JSON → `pnpm --filter @vtt/server scene:plan`
   (editor builders, centered, hidden rooms by default) → editor "Importar JSON"; optional Blender props (GLB +
   asset.json). Unit tests + e2e `scene-from-plan.spec.ts` PASS. Blender part NOT RUN (Blender not installed).
+- Tokens in plans (size, senses, color, facing, hidden, GM notes) for players, NPCs, animals and monsters; skill
+  stage 6 models characters/creatures in Blender. Assets of category character/creature now place as tokens
+  (creatures hidden). Unit + related e2e PASS (scenario4 failed once in a parallel run, PASS alone).
 
 ## Paratus — map rules on screen and combat (2026-12-06)
 

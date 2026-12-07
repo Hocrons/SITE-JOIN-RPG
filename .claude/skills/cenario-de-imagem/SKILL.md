@@ -1,9 +1,9 @@
 ---
 name: cenario-de-imagem
-description: Cria um cenário (cena) do mapa 3D do Paratus a partir de uma imagem 2D — planta baixa, mapa desenhado ou ilustração de um lugar — com paredes, cômodos, portas, janelas, escadas, luzes, terreno difícil e criaturas usando as peças do próprio editor, e opcionalmente os móveis modelados no Blender (GLB). Use quando o usuário mandar uma imagem e pedir um cenário, cena, mapa 3D, planta ou casa no mapa 3D, ou pedir para usar o Blender para isso.
+description: Cria cenários e personagens para o mapa 3D do Paratus a partir de imagens 2D ou descrições — planta baixa/mapa/ilustração de um lugar vira cena com paredes, cômodos, portas, janelas, escadas, luzes e terreno difícil (peças do editor); personagens de jogador, NPCs, animais e monstros viram tokens com tamanho e visão do livro; e, opcionalmente, móveis, personagens e criaturas modelados no Blender (GLB). Use quando o usuário pedir um cenário, cena, mapa 3D, planta, casa, personagem, NPC, animal, monstro, criatura, miniatura ou token para o mapa 3D, ou pedir para usar o Blender para isso.
 ---
 
-# Cenário 3D a partir de uma imagem
+# Cenários e personagens 3D a partir de imagens
 
 Fale com o usuário em pt-BR. Ele não é necessariamente da área de tecnologia: explique o resultado em termos de
 mesa (cômodos, portas, o que está oculto), não de código.
@@ -15,6 +15,14 @@ mesa (cômodos, portas, o que está oculto), não de código.
   servidor**, escada troca de andar. Nunca modele a estrutura no Blender (um GLB é só enfeite para as regras).
 - **Móveis e objetos** podem virar modelos 3D no Blender (etapa 5, opcional). Até lá ficam como caixas do tamanho
   certo, que já ocupam espaço no mapa.
+- **Personagens, NPCs, animais e monstros** são **tokens**: andam pelas regras (deslocamento, tamanho, visão no
+  escuro, turno de combate) e podem ser vinculados a uma ficha do site. Na planta viram miniaturas provisórias do
+  tamanho certo; com o Blender (etapa 6) ganham modelo próprio, que continua sendo token.
+
+Pedidos possíveis — escolha as etapas:
+- "Faça este cenário" (imagem de lugar) → etapas 1–4 (+5/6 se pedir modelos).
+- "Coloque estes personagens/monstros na cena" → etapa 2 (seção tokens) + 3–4.
+- "Faça um modelo 3D deste monstro/personagem/animal" (imagem ou descrição, sem cenário) → só a etapa 6.
 
 ## Etapa 1 — Ler a imagem e combinar a escala
 
@@ -51,8 +59,8 @@ canto superior esquerdo; o gerador centraliza tudo sozinho (`"center": false` de
       "lights":  [[x, z]],              // luminária que os jogadores podem ligar/desligar
       "difficultTerrain": [ { "rect": [x0, z0, x1, z1] } ],
       "props": [ { "name": "Mesa", "at": [x,z], "size": [larg, alt, prof], "rotationDeg": 0, "hidden": false } ],
-      "characters": [ { "at": [x,z], "name": "Agente" } ],   // tokens de jogador (vincular a ficha depois)
-      "creatures":  [ { "at": [x,z], "name": "Vulto" } ]     // sempre começam ocultas
+      "characters": [ { "at": [x,z], "name": "Agente" } ],   // jogadores e NPCs (visíveis por padrão)
+      "creatures":  [ { "at": [x,z], "name": "Vulto" } ]     // animais e monstros (ocultos por padrão)
     }
   ]
 }
@@ -68,6 +76,17 @@ Regras para a planta sair boa:
   (padrão) tudo que os jogadores ainda não devem ver; só a área inicial com `"hidden": false`.
 - **Segredos** (passagem secreta, porão, criatura): cômodo oculto ou `hidden: true` — o servidor não envia isso
   aos jogadores. Nunca dependa de "esconder na tela".
+- **Tokens** (`characters` e `creatures`), campos opcionais além de `at`/`name`:
+  `size` (`minusculo` | `pequeno` | `medio` | `grande` | `enorme` | `colossal`, tabela 7.1 do livro, padrão
+  `medio`), `sense` (`normal` | `penumbra` | `escuro`), `color` (`#rrggbb`), `rotationDeg` (para onde olha),
+  `hidden`, `notes` (anotação só do mestre, ex.: "ataca se a luz apagar").
+  - Personagem de jogador → `characters`; depois o mestre vincula a ficha no inspetor e o jogador passa a controlar.
+  - NPC → `characters` (sem ficha, só o mestre move); NPC secreto → `"hidden": true`.
+  - Animal comum → `creatures` com `"hidden": false` se já estiver à vista (ex.: cachorro `pequeno`, cavalo `grande`).
+  - Monstro/paranormal → `creatures` (oculto até aparecer), com `size` e `sense` coerentes com a descrição.
+  - Tamanho por referência: rato/gato `minusculo`; criança/cachorro `pequeno`; pessoa `medio`; cavalo/urso `grande`
+    (2×2 quadrados); elefante/carro `enorme` (3×3); prédio vivo `colossal` (6×6). Em dúvida, diga a escolha.
+  - Não invente estatísticas (PV, Defesa, ataques): isso fica na ficha/ameaça do site.
 - Andar superior: repita o contorno do que existe em cima; a escada fica no andar de baixo.
 - Exemplo completo e testado: `vtt/apps/server/scripts/examples/planta-exemplo.json`. O formato exato (zod) está
   em `vtt/apps/server/scripts/scene-from-plan.ts`.
@@ -95,13 +114,13 @@ Explique em poucas linhas:
 2. Como usar: no mapa 3D, entrar como mestre → **Editar cena** → **Importar JSON** → conferir → **Publicar**.
    (Importar substitui o rascunho da cena aberta: use uma cena nova — botão **Nova cena** — para não perder outra.)
 3. As suposições (escala, o que ficou oculto, o que foi interpretado) e o que revisar no editor (G move, E gira).
-4. Depois de publicar: vincular os tokens às fichas no inspetor (seção "Regras do mapa") e revelar cômodos
-   conforme a investigação avança.
+4. Depois de publicar: vincular os tokens às fichas no inspetor (seção "Regras do mapa"), revelar cômodos
+   conforme a investigação avança e mostrar cada monstro (desmarcar "oculto") quando ele aparecer.
 
 ## Etapa 5 (opcional) — Móveis no Blender
 
 Só quando o usuário pedir modelos 3D. Verifique `blender --version`; se não houver, diga como instalar
-(Arch: `sudo pacman -S blender`; Windows: blender.org) e pare esta etapa.
+(Arch: `sudo pacman -S blender`; Windows: blender.org) e pare esta etapa (e a 6).
 
 1. Para cada objeto da lista de `props`, escreva **um script Python** em `vtt/cenarios/<nome>/blender/` que crie o
    modelo com `bpy` (low-poly, estilo sóbrio de investigação/horror, poucos materiais, sem texturas externas).
@@ -120,9 +139,39 @@ Só quando o usuário pedir modelos 3D. Verifique `blender --version`; se não h
 5. Para o usuário: no editor, **Assets 3D → Importar asset (GLB + asset.json)**, colocar o objeto e apagar a
    caixa provisória de mesmo nome.
 
+## Etapa 6 (opcional) — Personagens, animais e monstros no Blender
+
+Mesmo fluxo da etapa 5 (script `bpy` → GLB → `asset.json` → `pnpm asset validate`), com estas diferenças:
+
+1. **Referência**: se houver imagem (ilustração, foto do próprio jogador desenhando o agente, conceito do monstro),
+   leia-a e descreva silhueta, proporções, roupas/cores e detalhes marcantes antes de modelar. Sem imagem, use a
+   descrição do usuário. **Não recrie personagens/monstros de obras protegidas** (filmes, jogos, livros, a arte
+   oficial do sistema): crie versões originais inspiradas no conceito.
+2. **Estilo**: miniatura de mesa — low-poly legível de cima e em isométrica, silhueta forte, 1–4 materiais de cor
+   lisa (rosto/olhos podem ter emissão leve para monstros no escuro), sem texturas externas. Pose **estática** e
+   expressiva (o mapa não anima esqueleto: nada de rig/animação). Base redonda opcional (disco fino de ~0,02 m) ajuda
+   a ver o quadrado ocupado.
+3. **Tamanho** (é o que define o tamanho no mapa): a largura/profundidade cabe no espaço do livro —
+   `medio`/`pequeno`/`minusculo` até 1,5 m; `grande` até 3 m; `enorme` até 4,5 m; `colossal` até 9 m. Altura real
+   (pessoa ≈ 1,7 m, criança ≈ 1,1 m, gato ≈ 0,3 m). Ao importar, o mapa deduz o tamanho pelas dimensões (altura < 0,6 m
+   → minúsculo; < 1,2 m → pequeno; largura > 1,5 / 3 / 4,5 m → grande / enorme / colossal); o mestre ajusta no inspetor.
+4. Origem no chão, centrada; **frente = +Z** (para onde o personagem olha); um único objeto ou vários com nomes
+   ASCII (sem `parts` articuladas, salvo algo como uma tampa de baú que ele carregue).
+5. `asset.json`: `"category": "character"` para jogadores e NPCs, `"creature"` para animais e monstros;
+   `dimensions` = medidas reais do modelo. Licença `LicenseRef-own` (ou a da referência, se o usuário indicar).
+6. **Confira o modelo**: renderize uma imagem de prévia no próprio script (câmera isométrica, fundo neutro,
+   `bpy.ops.render.render(write_still=True)` para `"$D/assets/<id>/previa.png"`), leia a imagem e ajuste até
+   ficar fiel à referência e legível em tamanho pequeno.
+7. Para o usuário: **Assets 3D → Importar asset (GLB + asset.json)** e colocar pela estante de prefabs. O objeto
+   colocado já é um token: anda pelas regras, aparece no painel "Regras do mapa" e pode ser vinculado a uma ficha no
+   inspetor; **criaturas entram ocultas** (o mestre revela). Se já havia uma miniatura provisória com o mesmo nome na
+   cena, apague-a.
+
 ## Não faça
 
 - Não commite `vtt/cenarios/`, imagens do usuário nem cenas geradas; não publique nada na internet.
 - Não grave direto no banco nem use endpoints de desenvolvimento para substituir cenas: o caminho é o
   "Importar JSON" do editor, feito pelo mestre.
-- Não invente regras do jogo nem dados de ficha; criaturas e personagens são só tokens.
+- Não invente regras do jogo nem dados de ficha (PV, Defesa, ataques); criaturas e personagens são só tokens.
+- Não copie personagens, monstros ou mapas de obras protegidas; nada de pessoas reais sem o pedido do próprio usuário
+  sobre ele mesmo.
