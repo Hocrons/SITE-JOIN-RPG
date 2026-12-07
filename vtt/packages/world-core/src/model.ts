@@ -27,7 +27,8 @@ export type ProceduralShape =
   | 'key'
   | 'miniature'
   | 'creature'
-  | 'lamp'; // pole + shade, bulb glows when its light is on
+  | 'lamp' // pole + shade, bulb glows when its light is on
+  | 'pendant'; // ceiling lamp: cord from the top of the box down to a shade + bulb
 
 export interface ProceduralVisual {
   kind: 'procedural';

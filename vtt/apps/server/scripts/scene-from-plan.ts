@@ -60,6 +60,7 @@ const planSchema = z
             windows: z.array(pt).default([]),
             stairs: z.array(z.object({ from: pt, to: pt }).strict()).default([]),
             lights: z.array(pt).default([]),
+            ceilingLights: z.array(pt).default([]),
             difficultTerrain: z.array(z.object({ rect }).strict()).default([]),
             props: z
               .array(
@@ -133,6 +134,7 @@ export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada'): 
     f.windows.forEach((p, i) => cut(p, 'window', `Janela ${i + 1}`));
     f.stairs.forEach((s, i) => apply(stairsOp(state, floorId, s.from, s.to, ids), `Escada ${i + 1}`));
     f.lights.forEach((p, i) => apply(lampOp(state, floorId, p, ids).op, `Luz ${i + 1}`));
+    f.ceilingLights.forEach((p, i) => apply(lampOp(state, floorId, p, ids, { ceiling: true }).op, `Lâmpada de teto ${i + 1}`));
     f.difficultTerrain.forEach((t, i) => {
       const [x0, z0, x1, z1] = t.rect;
       const { op, id } = mapPieceOp(state, floorId, [(x0 + x1) / 2, (z0 + z1) / 2], 'terrain', ids);
@@ -219,6 +221,7 @@ function centered(plan: Plan): Plan {
       windows: f.windows.map(P),
       stairs: f.stairs.map((s) => ({ from: P(s.from), to: P(s.to) })),
       lights: f.lights.map(P),
+      ceilingLights: f.ceilingLights.map(P),
       difficultTerrain: f.difficultTerrain.map((t) => ({ rect: R(t.rect) })),
       props: f.props.map((p) => ({ ...p, at: P(p.at) })),
       characters: f.characters.map((c) => ({ ...c, at: P(c.at) })),

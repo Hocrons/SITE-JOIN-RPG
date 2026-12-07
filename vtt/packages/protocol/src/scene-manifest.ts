@@ -11,7 +11,7 @@ const unitAxis = vec3;
 const visualSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('procedural'),
-    shape: z.enum(['box', 'openBox', 'drawer', 'paper', 'key', 'miniature', 'creature', 'lamp']),
+    shape: z.enum(['box', 'openBox', 'drawer', 'paper', 'key', 'miniature', 'creature', 'lamp', 'pendant']),
     size: vec3,
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     offset: vec3.optional(),

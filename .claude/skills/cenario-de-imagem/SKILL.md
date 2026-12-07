@@ -57,6 +57,7 @@ canto superior esquerdo; o gerador centraliza tudo sozinho (`"center": false` de
       "windows": [[x, z]],              // vão de 1,0 m, peitoril 0,9 m
       "stairs":  [ { "from": [x,z], "to": [x,z] } ],   // pé → direção da subida; sobe a altura do andar
       "lights":  [[x, z]],              // luminária que os jogadores podem ligar/desligar
+      "ceilingLights": [[x, z]],        // lâmpada pendurada no teto (liga/desliga); prefira em interiores
       "difficultTerrain": [ { "rect": [x0, z0, x1, z1] } ],
       "props": [ { "name": "Mesa", "at": [x,z], "size": [larg, alt, prof], "rotationDeg": 0, "hidden": false } ],
       "characters": [ { "at": [x,z], "name": "Agente" } ],   // jogadores e NPCs (visíveis por padrão)

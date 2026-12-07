@@ -102,18 +102,29 @@ export function mapPieceOp(draft: WorldState, floorId: string, p: Point2, kind: 
   return { op: { type: 'addEntity', entity }, id };
 }
 
-export function lampOp(draft: WorldState, floorId: string, p: Point2, ids: IdFactory = randomIds): { op: EditOp; id: string } {
+/**
+ * Switchable lamp at `p`. `ceiling`: a pendant hanging from the ceiling (visual spans the floor height so the
+ * origin stays on the floor and dragging keeps it hung); otherwise a floor lamp.
+ */
+export function lampOp(draft: WorldState, floorId: string, p: Point2, ids: IdFactory = randomIds, opts: { ceiling?: boolean } = {}): { op: EditOp; id: string } {
   const id = ids('lamp');
   const regionId = regionAt(draft, floorId, p);
+  const ceilingHeight = draft.floors.find((f) => f.id === floorId)?.height ?? 3;
+  const ceiling = opts.ceiling
+    ? {
+        visual: { kind: 'procedural', shape: 'pendant', size: [0.45, ceilingHeight, 0.45], color: '#2b2824' } satisfies Entity['visual'] as Entity['visual'],
+        light: { color: '#ffd9a0', intensity: 7, range: 8, height: Math.max(0, ceilingHeight - 0.6) },
+      }
+    : null;
   const entity: Entity = {
     id,
     kind: 'prop',
-    name: 'Luminária',
+    name: ceiling ? 'Lâmpada de teto' : 'Luminária',
     floorId,
     parentId: null,
     transform: { position: [p[0], 0, p[1]], rotation: [0, 0, 0], scale: [1, 1, 1] },
-    visual: { kind: 'procedural', shape: 'lamp', size: [0.35, 1.7, 0.35], color: '#3a332b' },
-    components: { light: { color: '#ffb36b', intensity: 6, range: 7, height: 1.65 }, switchable: { on: true } },
+    visual: ceiling?.visual ?? { kind: 'procedural', shape: 'lamp', size: [0.35, 1.7, 0.35], color: '#3a332b' },
+    components: { light: ceiling?.light ?? { color: '#ffb36b', intensity: 6, range: 7, height: 1.65 }, switchable: { on: true } },
     gm: { hidden: false },
     ...(regionId ? { regionId } : {}),
   };

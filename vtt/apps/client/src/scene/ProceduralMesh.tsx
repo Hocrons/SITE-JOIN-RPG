@@ -121,6 +121,22 @@ export function ProceduralMesh({ visual, look, glow = null }: { visual: Procedur
         </>
       );
       break;
+    case 'pendant': // ceiling lamp: cord from the top (ceiling) down to a metal shade; bulb glows when on
+      body = (
+        <>
+          <Panel pos={[0, h - 0.02, 0]} size={[0.12, 0.04, 0.12]} look={look} />
+          <Panel pos={[0, h - 0.25, 0]} size={[0.015, 0.46, 0.015]} look={look} />
+          <mesh position={[0, h - 0.55, 0]} castShadow>
+            <cylinderGeometry args={[0.05, w * 0.5, 0.18, 14, 1, true]} />
+            <meshStandardMaterial onBeforeCompile={applyRoomMask} color={look.color} side={2} roughness={0.5} metalness={0.6} />
+          </mesh>
+          <mesh position={[0, h - 0.6, 0]}>
+            <sphereGeometry args={[0.06, 10, 8]} />
+            <meshStandardMaterial onBeforeCompile={applyRoomMask} color={glow ?? '#555048'} emissive={glow ?? '#000000'} emissiveIntensity={glow ? 2.5 : 0} />
+          </mesh>
+        </>
+      );
+      break;
     default: // box, paper
       body = <Panel pos={[0, h / 2, 0]} size={[w, h, d]} look={look} />;
   }
