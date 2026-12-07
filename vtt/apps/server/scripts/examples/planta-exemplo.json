@@ -1,0 +1,32 @@
+{
+  "name": "Casa de exemplo",
+  "lighting": "night",
+  "floors": [
+    {
+      "name": "Térreo",
+      "height": 3,
+      "rooms": [
+        { "name": "Sala", "rect": [0, 0, 6, 6], "hidden": false },
+        { "name": "Cozinha", "rect": [6, 0, 10.5, 6] }
+      ],
+      "walls": [
+        { "points": [[0, 0], [10.5, 0], [10.5, 6], [0, 6]], "closed": true, "exterior": true },
+        { "points": [[6, 0], [6, 6]] }
+      ],
+      "doors": [[3, 6], [6, 3]],
+      "windows": [[8, 0]],
+      "stairs": [{ "from": [1, 1], "to": [1, 4.5] }],
+      "lights": [[3, 3], [8.5, 3]],
+      "difficultTerrain": [{ "rect": [7, 4, 9, 5.5] }],
+      "props": [{ "name": "Mesa", "at": [3.5, 2], "size": [1.6, 0.75, 0.9], "rotationDeg": 0 }],
+      "characters": [{ "at": [4.5, 4.5], "name": "Agente" }],
+      "creatures": [{ "at": [9.5, 1.5], "name": "Vulto" }]
+    },
+    {
+      "name": "Andar superior",
+      "rooms": [{ "name": "Quarto", "rect": [0, 0, 6, 6] }],
+      "walls": [{ "points": [[0, 0], [6, 0], [6, 6], [0, 6]], "closed": true, "exterior": true }],
+      "windows": [[3, 0]]
+    }
+  ]
+}

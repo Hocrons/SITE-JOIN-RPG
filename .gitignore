@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 !.env.example
 __pycache__/
+
+# Cenários gerados a partir de imagens (skill cenario-de-imagem): podem conter mapas privados
+vtt/cenarios/

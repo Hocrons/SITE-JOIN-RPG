@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "assets:reference": "tsx scripts/build-reference-assets.ts",
     "asset": "tsx scripts/asset-cli.ts",
-    "package:local": "tsx scripts/package-local.ts"
+    "package:local": "tsx scripts/package-local.ts",
+    "scene:plan": "tsx scripts/scene-from-plan.ts"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.9",
@@ -28,6 +29,7 @@
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }

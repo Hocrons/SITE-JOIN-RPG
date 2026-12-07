@@ -2,6 +2,12 @@
 
 Verified changes only, grouped by milestone/date.
 
+## Paratus — scene from an image (2026-12-06)
+
+- Skill `cenario-de-imagem` (repo `.claude/skills/`): image → plan JSON → `pnpm --filter @vtt/server scene:plan`
+  (editor builders, centered, hidden rooms by default) → editor "Importar JSON"; optional Blender props (GLB +
+  asset.json). Unit tests + e2e `scene-from-plan.spec.ts` PASS. Blender part NOT RUN (Blender not installed).
+
 ## Paratus — map rules on screen and combat (2026-12-06)
 
 - MAP-2: "Regras do mapa" panel (movement squares with the sheet's deslocamento, range rings, target report with

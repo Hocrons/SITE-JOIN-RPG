@@ -1,0 +1,239 @@
+/**
+ * Scene from a floor plan (skill "cenario-de-imagem"): reads a small plan JSON written from an image (meters, x to
+ * the right, z down = top view) and builds a scene manifest with the editor's own builders, so walls block movement
+ * and give cover, doors open and rooms start hidden. The output is imported in the editor ("Importar JSON") and
+ * published by the GM.
+ *
+ *   pnpm --filter @vtt/server scene:plan <plan.json> <out.scene.json>
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { z } from 'zod';
+import { applyEdit, nextFloor, validateWorld, worldToManifest, type EditOp, type Entity, type Point2, type WorldState } from '@vtt/world-core';
+import { parseSceneManifest } from '@vtt/protocol';
+import { lampOp, mapPieceOp, openingOp, roomOp, stairsOp, wallOp, type IdFactory } from '../../client/src/editor/build-tools.js';
+
+const n = z.number().finite();
+const pt = z.tuple([n, n]);
+const rect = z.tuple([n, n, n, n]);
+const planSchema = z
+  .object({
+    name: z.string().min(1).max(200),
+    lighting: z.enum(['outdoor', 'indoor', 'night']).default('indoor'),
+    structureConfidential: z.boolean().default(true),
+    /** Move the drawing so the rooms/walls are centered on the origin (the camera starts there). */
+    center: z.boolean().default(true),
+    floors: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1).max(200),
+            height: n.min(2.2).max(10).default(3),
+            rooms: z.array(z.object({ name: z.string().min(1).max(200), rect, hidden: z.boolean().default(true) }).strict()).default([]),
+            walls: z.array(z.object({ points: z.array(pt).min(2), closed: z.boolean().default(false), exterior: z.boolean().default(false) }).strict()).default([]),
+            doors: z.array(pt).default([]),
+            windows: z.array(pt).default([]),
+            stairs: z.array(z.object({ from: pt, to: pt }).strict()).default([]),
+            lights: z.array(pt).default([]),
+            difficultTerrain: z.array(z.object({ rect }).strict()).default([]),
+            props: z
+              .array(
+                z
+                  .object({
+                    name: z.string().min(1).max(200),
+                    at: pt,
+                    size: z.tuple([n.positive(), n.positive(), n.positive()]),
+                    rotationDeg: n.default(0),
+                    color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#5b4a3a'),
+                    hidden: z.boolean().default(false),
+                  })
+                  .strict(),
+              )
+              .default([]),
+            characters: z.array(z.object({ at: pt, name: z.string().max(200).optional() }).strict()).default([]),
+            creatures: z.array(z.object({ at: pt, name: z.string().max(200).optional() }).strict()).default([]),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(16),
+  })
+  .strict();
+export type ScenePlan = z.input<typeof planSchema>;
+
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+
+/** Builds the world; throws with a pt-BR message naming the plan item that failed. */
+export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada'): WorldState {
+  const plan = centered(planSchema.parse(input));
+  let seq = 0;
+  const ids: IdFactory = (prefix) => `${prefix}-${(++seq).toString(36)}`;
+  let state: WorldState = {
+    id: sceneId,
+    revision: 1,
+    floors: [{ id: 'floor-0', name: plan.floors[0]!.name, index: 0, elevation: 0, height: plan.floors[0]!.height }],
+    entities: {},
+    regions: {},
+    settings: { structureConfidential: plan.structureConfidential, lighting: plan.lighting },
+  };
+  const apply = (op: EditOp | string, what: string) => {
+    if (typeof op === 'string') throw new Error(`${what}: ${op}`);
+    const r = applyEdit(state, op);
+    if (!r.ok) throw new Error(`${what}: ${r.message}`);
+    state = r.state;
+  };
+
+  plan.floors.forEach((f, fi) => {
+    if (fi > 0) {
+      const floor = { ...nextFloor(state, `floor-${fi}`, f.height), name: f.name };
+      apply({ type: 'addFloor', floor }, `Andar "${f.name}"`);
+    }
+    const floorId = state.floors[fi]!.id;
+    for (const room of f.rooms) {
+      const regionId = ids('r');
+      apply({ type: 'addRegion', region: { id: regionId, floorId, name: room.name, revealedTo: room.hidden ? [] : 'all' } }, `Cômodo "${room.name}"`);
+      const [x0, z0, x1, z1] = room.rect;
+      apply(roomOp(state, floorId, [x0, z0], [x1, z1], regionId, ids), `Piso de "${room.name}"`);
+    }
+    for (const [wi, w] of f.walls.entries()) {
+      const pts = w.closed ? [...w.points, w.points[0]!] : w.points;
+      for (let i = 0; i + 1 < pts.length; i++) apply(wallOp(state, floorId, pts[i]!, pts[i + 1]!, w.exterior, ids), `Parede ${wi + 1}, trecho ${i + 1}`);
+    }
+    const cut = (p: Point2, kind: 'door' | 'window', what: string) => {
+      const wall = wallAt(state, floorId, p);
+      if (!wall) throw new Error(`${what} em [${p.join(', ')}]: nenhuma parede inteira a menos de 0,3 m.`);
+      apply(openingOp(state, wall.id, p, kind, null, ids), what);
+    };
+    f.doors.forEach((p, i) => cut(p, 'door', `Porta ${i + 1}`));
+    f.windows.forEach((p, i) => cut(p, 'window', `Janela ${i + 1}`));
+    f.stairs.forEach((s, i) => apply(stairsOp(state, floorId, s.from, s.to, ids), `Escada ${i + 1}`));
+    f.lights.forEach((p, i) => apply(lampOp(state, floorId, p, ids).op, `Luz ${i + 1}`));
+    f.difficultTerrain.forEach((t, i) => {
+      const [x0, z0, x1, z1] = t.rect;
+      const { op, id } = mapPieceOp(state, floorId, [(x0 + x1) / 2, (z0 + z1) / 2], 'terrain', ids);
+      apply(op, `Terreno difícil ${i + 1}`);
+      const e = state.entities[id]!;
+      apply({ type: 'updateEntity', id, patch: { visual: { ...e.visual, size: [r3(Math.abs(x1 - x0)), 0.02, r3(Math.abs(z1 - z0))] } as Entity['visual'] } }, `Terreno difícil ${i + 1}`);
+    });
+    f.props.forEach((p, i) => {
+      const { op, id } = mapPieceOp(state, floorId, p.at, 'terrain', ids); // reuse region lookup, then turn into a prop
+      apply(op, `Objeto "${p.name}"`);
+      const { terrain: _t, ...components } = state.entities[id]!.components;
+      apply(
+        {
+          type: 'updateEntity',
+          id,
+          patch: {
+            name: p.name,
+            components,
+            visual: { kind: 'procedural', shape: 'box', size: p.size, color: p.color },
+            transform: { position: [p.at[0], 0, p.at[1]], rotation: [0, r3((-p.rotationDeg * Math.PI) / 180), 0], scale: [1, 1, 1] },
+            gm: { hidden: p.hidden },
+          },
+        },
+        `Objeto "${p.name}"`,
+      );
+    });
+    const piece = (list: Array<{ at: Point2; name?: string | undefined }>, kind: 'character' | 'creature', label: string) =>
+      list.forEach((c, i) => {
+        const { op, id } = mapPieceOp(state, floorId, c.at, kind, ids);
+        apply(op, `${label} ${i + 1}`);
+        if (c.name) apply({ type: 'updateEntity', id, patch: { name: c.name } }, `${label} ${i + 1}`);
+      });
+    piece(f.characters, 'character', 'Personagem');
+    piece(f.creatures, 'creature', 'Criatura');
+  });
+
+  const issues = validateWorld(state);
+  if (issues.length) throw new Error(`Cena inválida: ${issues.slice(0, 5).map((i) => i.message).join(' · ')}`);
+  return state;
+}
+
+type Plan = z.output<typeof planSchema>;
+
+/** Shifts every coordinate so the rooms' and walls' bounding box is centered on the origin (rounded to 0.25 m). */
+function centered(plan: Plan): Plan {
+  if (!plan.center) return plan;
+  const xs: number[] = [];
+  const zs: number[] = [];
+  for (const f of plan.floors) {
+    for (const r of f.rooms) xs.push(r.rect[0], r.rect[2]), zs.push(r.rect[1], r.rect[3]);
+    for (const w of f.walls) for (const p of w.points) xs.push(p[0]), zs.push(p[1]);
+  }
+  if (!xs.length) return plan;
+  const q = (v: number) => Math.round(v * 4) / 4;
+  const dx = -q((Math.min(...xs) + Math.max(...xs)) / 2);
+  const dz = -q((Math.min(...zs) + Math.max(...zs)) / 2);
+  const P = (p: [number, number]): [number, number] => [r3(p[0] + dx), r3(p[1] + dz)];
+  const R = (r: [number, number, number, number]): [number, number, number, number] => [r3(r[0] + dx), r3(r[1] + dz), r3(r[2] + dx), r3(r[3] + dz)];
+  return {
+    ...plan,
+    floors: plan.floors.map((f) => ({
+      ...f,
+      rooms: f.rooms.map((r) => ({ ...r, rect: R(r.rect) })),
+      walls: f.walls.map((w) => ({ ...w, points: w.points.map(P) })),
+      doors: f.doors.map(P),
+      windows: f.windows.map(P),
+      stairs: f.stairs.map((s) => ({ from: P(s.from), to: P(s.to) })),
+      lights: f.lights.map(P),
+      difficultTerrain: f.difficultTerrain.map((t) => ({ rect: R(t.rect) })),
+      props: f.props.map((p) => ({ ...p, at: P(p.at) })),
+      characters: f.characters.map((c) => ({ ...c, at: P(c.at) })),
+      creatures: f.creatures.map((c) => ({ ...c, at: P(c.at) })),
+    })),
+  };
+}
+
+/** Full-height wall piece whose segment passes within 0.3 m of `p`, with room for a 0.9 m opening. */
+function wallAt(state: WorldState, floorId: string, p: Point2): Entity | undefined {
+  const height = state.floors.find((f) => f.id === floorId)!.height;
+  let best: { e: Entity; d: number } | undefined;
+  for (const e of Object.values(state.entities)) {
+    const v = e.visual;
+    if (e.floorId !== floorId || e.structure?.role !== 'wall' || v?.kind !== 'procedural') continue;
+    if (e.transform.position[1] > 0.01 || Math.abs(v.size[1] - height) > 0.01) continue;
+    const a = -e.transform.rotation[1];
+    const dx = p[0] - e.transform.position[0];
+    const dz = p[1] - e.transform.position[2];
+    const along = dx * Math.cos(a) + dz * Math.sin(a);
+    const across = Math.abs(-dx * Math.sin(a) + dz * Math.cos(a));
+    if (across > 0.3 || Math.abs(along) > v.size[0] / 2 - 0.5) continue;
+    if (!best || across < best.d) best = { e, d: across };
+  }
+  return best?.e;
+}
+
+function main(): void {
+  const [planPath, outPath] = process.argv.slice(2);
+  if (!planPath || !outPath) {
+    console.error('Uso: pnpm --filter @vtt/server scene:plan <planta.json> <saida.scene.json>');
+    process.exit(2);
+  }
+  let state: WorldState;
+  try {
+    state = buildSceneFromPlan(JSON.parse(readFileSync(planPath, 'utf8')));
+  } catch (e) {
+    const msg = e instanceof z.ZodError ? e.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('\n') : (e as Error).message;
+    console.error(`ERRO na planta:\n${msg}`);
+    process.exit(1);
+  }
+  const plan = JSON.parse(readFileSync(planPath, 'utf8')) as { name: string };
+  const manifest = worldToManifest(state, plan.name);
+  const check = parseSceneManifest(manifest);
+  if (!check.ok) {
+    console.error(`ERRO: o manifesto gerado não passou na validação:\n${check.issues.map((i) => `${i.path} ${i.message}`).join('\n')}`);
+    process.exit(1);
+  }
+  writeFileSync(outPath, JSON.stringify(manifest, null, 2));
+  const all = Object.values(state.entities);
+  const count = (pred: (e: Entity) => boolean) => all.filter(pred).length;
+  const xs = all.map((e) => e.transform.position[0]);
+  const zs = all.map((e) => e.transform.position[2]);
+  console.log(
+    `OK: ${outPath}\n` +
+      `andares ${state.floors.length} · cômodos ${Object.keys(state.regions).length} · paredes ${count((e) => e.structure?.role === 'wall')} · ` +
+      `recortes de porta/janela ${new Set(all.map((e) => e.structure?.opening?.cut).filter(Boolean)).size} · entidades ${all.length}\n` +
+      `área aproximada: x ${Math.min(...xs).toFixed(1)}..${Math.max(...xs).toFixed(1)} m · z ${Math.min(...zs).toFixed(1)}..${Math.max(...zs).toFixed(1)} m`,
+  );
+}
+
+if (process.argv[1] && /scene-from-plan\.ts$/.test(process.argv[1])) main();
