@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { enterEditor, openAs, resetScene, setViewAndSettle } from './helpers';
+import { enterEditor, openAs, resetScene, setViewAndSettle, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -33,6 +33,7 @@ test('a scene generated from a floor plan imports in the editor (skill cenario-d
   }
   await enterEditor(gm);
   const chooser = gm.waitForEvent('filechooser');
+  await openTab(gm, 'Cena');
   await gm.getByRole('button', { name: 'Importar JSON' }).click();
   await (await chooser).setFiles(out);
   await expect(gm.locator('.log li').first()).toContainText('Importado');

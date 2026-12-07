@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 /** Shared E2E helpers. Uses the dev-only `window.__vttDebug` / `__vttProbe` / `__vttGizmo` hooks. */
 type Vec3 = [number, number, number];
@@ -8,9 +8,21 @@ export async function resetScene(page: Page): Promise<void> {
   expect(res.ok()).toBe(true);
 }
 
+// Contexts of the previous test are closed when a new test opens one: the worker's browser is shared, and live
+// 3D views left behind would keep rendering and slow the following tests down.
+let openContexts: BrowserContext[] = [];
+let contextsOfTest = '';
+
 /** Opens the client as `user` in its own browser context (separate storage) and waits for the first snapshot. */
 export async function openAs(browser: Browser, user: string): Promise<Page> {
+  const testId = test.info().testId;
+  if (testId !== contextsOfTest) {
+    await Promise.all(openContexts.map((c) => c.close().catch(() => undefined)));
+    openContexts = [];
+    contextsOfTest = testId;
+  }
   const context = await browser.newContext();
+  openContexts.push(context);
   const page = await context.newPage();
   // Chromium answers an unfilled prompt with '' (Firefox keeps the default): accept prompts with their default value.
   page.on('dialog', (d) => void (d.type() === 'prompt' ? d.accept(d.defaultValue()) : d.accept()));
@@ -26,6 +38,12 @@ export const revision = async (page: Page) => Number(/revisão (\d+)/.exec((awai
 export async function enterEditor(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Editar cena' }).click();
   await expect(page.locator('.editor-toolbar')).toBeVisible();
+}
+
+/** Opens a tab of the side panel (UI-1: Seleção, Regras, Mesa, Personagem, Registro / Propriedades, Cena, Biblioteca). */
+export async function openTab(page: Page, name: string): Promise<void> {
+  await page.getByRole('tab', { name, exact: true }).click();
+  await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('data-state', 'active');
 }
 
 export const draft = (page: Page) =>

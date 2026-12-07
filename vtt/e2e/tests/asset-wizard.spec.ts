@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { clickWorld, draft, enterEditor, openAs, resetScene, thumbHasContent } from './helpers';
+import { clickWorld, draft, enterEditor, openAs, resetScene, thumbHasContent, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -9,6 +9,7 @@ const GLB = readFileSync(new URL('../../assets/reference/gaveteiro-antigo/model.
 test('import wizard: GLB only → parts guessed, edited, test-opened, validated, stored and placed (VTT-043)', async ({ browser }) => {
   const gm = await openAs(browser, 'gm-1');
   await enterEditor(gm);
+  await openTab(gm, 'Biblioteca');
   await gm.getByRole('button', { name: 'Assistente de importação (só o GLB)' }).click();
   const dlg = gm.getByRole('dialog', { name: 'Importar modelo 3D' });
   await dlg.getByLabel('Modelo (.glb)').setInputFiles({ name: 'Gaveteiro Teste.glb', mimeType: 'model/gltf-binary', buffer: GLB });

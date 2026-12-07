@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickWorld, draft, enterEditor, openAs, resetScene, select, setViewAndSettle } from './helpers';
+import { clickWorld, draft, enterEditor, openAs, resetScene, select, setViewAndSettle, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -9,6 +9,7 @@ test('save an edited copy as a new prefab version and update the older copies (V
   await select(gm, 'cabinet-1');
   await gm.getByRole('button', { name: 'Salvar como prefab' }).click(); // default name accepted
   const item = gm.locator('.prefab-list li', { hasText: 'Armário antigo' }).first();
+  await openTab(gm, 'Biblioteca');
   await expect(item).toBeVisible();
   // Top view: the first copy must not hide the floor point of the second.
   await setViewAndSettle(gm, 'top');
@@ -24,8 +25,10 @@ test('save an edited copy as a new prefab version and update the older copies (V
   await gm.evaluate(([id, d]) => (window as any).__vttDebug.editor.getState().apply({ type: 'removeEntity', id: d }), [edited.id, drawerOf(edited.id)]);
   await gm.keyboard.press('Escape');
   await select(gm, edited.id);
+  await openTab(gm, 'Propriedades');
   await gm.getByRole('button', { name: 'Salvar como prefab' }).click();
   await expect(item).toContainText('v2');
+  await openTab(gm, 'Biblioteca');
   await item.getByRole('button', { name: 'Atualizar cópias (1)' }).click();
   await expect.poll(async () => !!(await draft(gm)).entities[drawerOf(older.id)]).toBe(false);
   const d = await draft(gm);

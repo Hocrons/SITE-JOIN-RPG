@@ -23,6 +23,7 @@ Versions/licenses below were checked on npm 2026-12-06; re-check when adopting. 
 | Transform gizmos (VTT-031) | drei `TransformControls` / `PivotControls` | Snapping rules, command emission |
 | Undo/redo (VTT-030, adopted) | `zustand` + `zundo` (MIT) for editor draft | Edit ops in world-core |
 | Editor panels/layout (VTT-036) | `react-arborist` (MIT) hierarchy tree + drag — **adopted**; `dockview` docking — **not adopted in M3** (fixed panels suffice; revisit M5); Radix UI primitives | Inspector forms per component |
+| Map UI shell (UI-1, adopted 2026-12-07) | Radix primitives `@radix-ui/react-{tooltip,tabs,dropdown-menu,context-menu,dialog,toggle-group}` (MIT), `react-resizable-panels` (MIT) side panel, `lucide-react` (ISC) icons, `cmdk` (MIT) command palette, `@fontsource-variable/inter` (OFL-1.1) self-hosted font. Versions pinned to releases older than pnpm's minimum release age (no exclusions). | Shell layout, theme tokens, panels |
 | Quick dev/debug inspector | `leva` (MIT) — dev only | — |
 | Keyboard shortcuts (adopted M3) | `tinykeys` (MIT) | Shortcut map |
 | Picking/raycast perf (VTT-061) | `three-mesh-bvh` (MIT), drei `Bvh`, `Instances`, `Detailed` (LOD) | — |

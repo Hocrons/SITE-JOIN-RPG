@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickWorld, draft, enterEditor, historyLength, openAs, publish, resetScene, revision } from './helpers';
+import { clickWorld, draft, enterEditor, historyLength, openAs, publish, resetScene, revision, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -39,6 +39,7 @@ test('room (hidden region), exterior wall, door: one undo step each; player gets
 test('add floor, build stairs, remove top floor (VTT-032b)', async ({ browser }) => {
   const gm = await openAs(browser, 'gm-1');
   await enterEditor(gm);
+  await openTab(gm, 'Cena');
   await gm.getByRole('button', { name: '+ Andar' }).click();
   await expect.poll(async () => (await draft(gm)).floors.length).toBe(3);
   await expect(gm.getByRole('button', { name: 'Andar 3' })).toHaveAttribute('aria-pressed', 'true');

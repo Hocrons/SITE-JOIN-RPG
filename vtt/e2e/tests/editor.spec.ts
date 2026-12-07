@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { draft, enterEditor, entityCount, historyLength, openAs, publish, resetScene, select } from './helpers';
+import { draft, enterEditor, entityCount, historyLength, openAs, publish, resetScene, select, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -34,6 +34,7 @@ test('outliner chunk loads on demand; draft autosave survives reload and clears 
   gm.on('request', (r) => r.url().includes('SceneOutliner') && chunks.push(r.url()));
   expect(chunks).toHaveLength(0);
   await enterEditor(gm);
+  await openTab(gm, 'Cena');
   await expect(gm.locator('.outliner')).toBeVisible();
   expect(chunks.length).toBeGreaterThan(0);
   await gm.evaluate(() => (window as any).__vttDebug.editor.getState().apply({ type: 'updateEntity', id: 'cabinet-1', patch: { name: 'Armário salvo' } }));

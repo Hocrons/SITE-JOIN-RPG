@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickWorld, openAs, resetScene, select, setViewAndSettle } from './helpers';
+import { clickWorld, openAs, resetScene, select, setViewAndSettle, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -15,6 +15,7 @@ test('combat: the server lets a player move only on its turn and within deslocam
   await sync('sheet-002', 1);
   await setViewAndSettle(a, 'top');
   await select(a, 'pc-a');
+  await openTab(a, 'Regras');
   const panel = a.getByRole('region', { name: 'Regras do mapa' });
   await expect(panel.getByRole('status')).toContainText('vez de Agente Bruno');
   await clickWorld(a, [-0.75, 0, 1.2]);

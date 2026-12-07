@@ -2,6 +2,21 @@
 
 Verified changes only, grouped by milestone/date.
 
+## Map interface, slice 1 (UI-1a/b/c, 2026-12-07)
+
+- Canvas-first "dark glass" shell: tool rail (play: select/ruler/focus/edit; editor: tools 1–9), view dock
+  (floors, camera, walls, roof, options), tabbed collapsible/resizable side panel (play: Seleção, Regras, Mesa,
+  Personagem, Registro; editor: Propriedades, Cena, Biblioteca, Registro), focus mode (`\`), toasts, combat
+  banner, contextual tool chip; "Efeito vidro" can be switched off; layout remembered per browser.
+- Ruler: clicking a character/object measures from it (the old e2e only passed because of the target report).
+- Dev reset now clears the live combat (it leaked from combat-turn into later e2e tests); e2e `openAs` closes the
+  previous test's browser contexts (suite 13.8 → 4.3 min); new `openTab` helper.
+- Libraries (ADR-0007): Radix primitives, react-resizable-panels, lucide-react, cmdk, Inter (versions older than
+  pnpm's minimum release age).
+- Tests: unit PASS (world-core 68, protocol 6, client 39, server 36), typecheck PASS, build PASS; e2e Firefox +
+  Chromium 41 PASS, 1 FAIL once (`gizmo` chromium, page navigated mid-test; 3/3 PASS when repeated alone) —
+  recorded as flaky.
+
 ## Paratus — GM program self-update (2026-12-07)
 
 - Fixed starter `sistema/iniciar.mjs` updates the app from this repo's `mapa3d-vN` releases (checksum, safe

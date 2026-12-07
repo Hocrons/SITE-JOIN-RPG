@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { draft, enterEditor, openAs, resetScene, setViewAndSettle } from './helpers';
+import { draft, enterEditor, openAs, resetScene, setViewAndSettle, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -35,6 +35,7 @@ test('scene folder: one import uploads every model and places them (skill cenari
   const gm = await openAs(browser, 'gm-1');
   await enterEditor(gm);
   const chooser = gm.waitForEvent('filechooser');
+  await openTab(gm, 'Cena');
   await gm.getByRole('button', { name: 'Importar pasta do cenário' }).click();
   await (await chooser).setFiles(dir);
   await expect(gm.locator('.log li').filter({ hasText: 'Pasta importada' })).toContainText('1 de 1 modelos 3D enviados');

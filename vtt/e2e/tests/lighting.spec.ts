@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickWorld, draft, enterEditor, openAs, publish, resetScene, select } from './helpers';
+import { clickWorld, draft, enterEditor, openAs, publish, resetScene, select, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -32,6 +32,7 @@ test('player toggles a lamp live; GM places a light, edits it and sets night lig
   await pitch.fill('60');
   await pitch.press('Enter');
   await expect.poll(async () => (await draft(gm)).entities[lamp.id].components.light.pitch).toBe(60);
+  await openTab(gm, 'Cena');
   await gm.getByLabel('Iluminação da cena').selectOption('night');
   await publish(gm);
   await expect.poll(async () => (await world(b)).settings.lighting).toBe('night');

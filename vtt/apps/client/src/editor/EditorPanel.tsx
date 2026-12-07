@@ -9,40 +9,23 @@ import { groupSceneFolder } from './scene-folder';
 import type { EditorTool } from './actions';
 import { editorStore, redo, undo, useEditor, useEditorHistory } from './editor-store';
 import { duplicateEntity, removeEntity } from './actions';
+import { IconButton } from '../ui/kit/IconButton';
+import { Download, FileUp, FolderOpen, LogOut, Redo2, Undo2, Upload } from 'lucide-react';
 
 const RAD = Math.PI / 180;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 
-const TRANSFORM_TOOLS = ['translate', 'rotate'] as const;
-const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window', 'stairs', 'light', 'character', 'creature', 'terrain'];
+export const TRANSFORM_TOOLS = ['translate', 'rotate'] as const;
+export const BUILD_TOOLS: BuildTool[] = ['wall', 'room', 'door', 'window', 'stairs', 'light', 'character', 'creature', 'terrain'];
 
-interface ToolbarProps {
-  tool: EditorTool;
-  onTool(tool: EditorTool): void;
-  snapOn: boolean;
-  onSnap(on: boolean): void;
-  wallExterior: boolean;
-  onWallExterior(on: boolean): void;
-  roomRegion: string;
-  onRoomRegion(id: string): void;
-  /** Regions of the active floor (for room assignment). */
-  floorRegions: Array<{ id: string; name: string }>;
-  backend: EditorBackend;
-  onLog(ok: boolean, text: string): void;
-  onExit(): void;
-}
-
-/** Draft status, history, publish/export/import (docs/specs/EDITOR.md). */
-export function EditorToolbar(props: ToolbarProps) {
-  const { tool, onTool, snapOn, onSnap, backend, onLog, onExit } = props;
+/**
+ * Publish, export and import of the draft (docs/specs/EDITOR.md). Shared by the editor bar (publish) and the scene
+ * tab (files); each user keeps its own busy/progress state.
+ */
+function useEditorFile(backend: EditorBackend, onLog: (ok: boolean, text: string) => void) {
   const baseRevision = useEditor((s) => s.baseRevision);
-  const lighting = useEditor((s) => s.draft?.settings.lighting ?? 'outdoor');
-  const dirty = useEditor((s) => s.dirty);
-  const { canUndo, canRedo } = useEditorHistory();
   const [busy, setBusy] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const folderRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState('');
 
   const publish = async () => {
@@ -154,45 +137,56 @@ export function EditorToolbar(props: ToolbarProps) {
     if (unknown.length) onLog(false, `A cena usa modelos que não estão na pasta nem na biblioteca: ${unknown.join(', ')} (aparecem como caixa).`);
   };
 
+  return { busy, progress, publish, exportJson, importJson, importFolder };
+}
+
+/** Editor status and main actions, in the top bar (undo, redo, publish, exit). */
+export function EditorBar({ backend, onLog, onExit }: { backend: EditorBackend; onLog(ok: boolean, text: string): void; onExit(): void }) {
+  const baseRevision = useEditor((s) => s.baseRevision);
+  const dirty = useEditor((s) => s.dirty);
+  const { canUndo, canRedo } = useEditorHistory();
+  const { busy, publish } = useEditorFile(backend, onLog);
   const exit = () => {
     if (editorStore.getState().dirty && !confirm(t.editor.exitDirty)) return;
     editorStore.getState().end();
     onExit();
   };
-
   return (
-    <section className="editor-toolbar">
-      <h2>{t.editor.title}</h2>
-      <p className="hint" role="status">
-        {t.editor.draftInfo(baseRevision, dirty)}
-      </p>
-      <div className="btn-row">
-        <button onClick={undo} disabled={!canUndo}>
-          {t.editor.undo}
-        </button>
-        <button onClick={redo} disabled={!canRedo}>
-          {t.editor.redo}
-        </button>
-        <button className="primary" onClick={publish} disabled={busy || !dirty}>
-          {busy ? t.editor.publishing : t.editor.publish}
-        </button>
-      </div>
-      <h3>{t.editor.tool}</h3>
-      <div className="btn-row">
-        {TRANSFORM_TOOLS.map((k) => (
-          <button key={k} aria-pressed={tool === k} onClick={() => onTool(k)}>
-            {t.editor.tools[k]}
-          </button>
-        ))}
-      </div>
-      <h3>{t.editor.build}</h3>
-      <div className="btn-row">
-        {BUILD_TOOLS.map((k) => (
-          <button key={k} aria-pressed={tool === k} onClick={() => onTool(k)}>
-            {t.editor.tools[k]}
-          </button>
-        ))}
-      </div>
+    <div className="editor-toolbar" role="group" aria-label={t.editor.title}>
+      <span className="hint" role="status" title={t.editor.draftInfo(baseRevision, dirty)}>
+        {dirty && <span className="dirty-dot" aria-hidden />}
+        {dirty ? t.ui.unpublished : t.ui.noChanges}
+        <span className="sr-only">{t.editor.draftInfo(baseRevision, dirty)}</span>
+      </span>
+      <IconButton label={t.editor.undo} icon={<Undo2 size={18} />} onClick={undo} disabled={!canUndo} side="bottom" />
+      <IconButton label={t.editor.redo} icon={<Redo2 size={18} />} onClick={redo} disabled={!canRedo} side="bottom" />
+      <button className="primary" onClick={publish} disabled={busy || !dirty}>
+        <Upload size={16} aria-hidden />
+        {busy ? t.editor.publishing : t.editor.publish}
+      </button>
+      <button onClick={exit}>
+        <LogOut size={16} aria-hidden />
+        {t.editor.exit}
+      </button>
+    </div>
+  );
+}
+
+/** Contextual options of the active build tool (floating next to the tool rail). */
+export function EditorToolOptions(props: {
+  tool: EditorTool;
+  wallExterior: boolean;
+  onWallExterior(on: boolean): void;
+  roomRegion: string;
+  onRoomRegion(id: string): void;
+  floorRegions: Array<{ id: string; name: string }>;
+}) {
+  const { tool } = props;
+  if (!(BUILD_TOOLS as EditorTool[]).includes(tool)) return null;
+  return (
+    <>
+      <strong>{t.editor.tools[tool as BuildTool]}</strong>
+      <p className="hint">{t.editor.buildHints[tool as BuildTool]}</p>
       {tool === 'wall' && (
         <label className="check">
           <input type="checkbox" checked={props.wallExterior} onChange={(e) => props.onWallExterior(e.target.checked)} /> {t.editor.wallExterior}
@@ -211,67 +205,91 @@ export function EditorToolbar(props: ToolbarProps) {
           </select>
         </label>
       )}
-      {(BUILD_TOOLS as EditorTool[]).includes(tool) && <p className="hint">{t.editor.buildHints[tool as BuildTool]}</p>}
-      <label className="text-field">
-        {t.editor.sceneLighting}
-        <select
-          value={lighting}
-          onChange={(e) => {
-            const r = editorStore.getState().apply({ type: 'updateSettings', patch: { lighting: e.target.value as LightingPreset } });
-            if (!r.ok) onLog(false, r.message);
-          }}
-        >
-          {(['outdoor', 'indoor', 'night'] as const).map((k) => (
-            <option key={k} value={k}>
-              {t.editor.lightingPresets[k]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={snapOn} onChange={(e) => onSnap(e.target.checked)} /> {t.editor.snap}
-      </label>
-      <div className="btn-row">
-        <button onClick={exportJson}>{t.editor.export}</button>
-        <button onClick={() => fileRef.current?.click()}>{t.editor.import}</button>
-        <button onClick={() => folderRef.current?.click()} disabled={busy} title={t.editor.importFolderHint}>
-          {t.editor.importFolder}
-        </button>
-        <input
-          ref={(el) => {
-            folderRef.current = el;
-            el?.setAttribute('webkitdirectory', '');
-          }}
-          type="file"
-          multiple
-          hidden
-          aria-label={t.editor.importFolder}
-          onChange={(e) => {
-            const list = e.target.files ? [...e.target.files] : [];
-            e.target.value = '';
-            if (list.length) void importFolder(list);
-          }}
-        />
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/json,.json"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (f) void importJson(f);
-          }}
-        />
-        <button onClick={exit}>{t.editor.exit}</button>
-      </div>
-      {progress && (
-        <p className="hint" role="status">
-          {progress}
-        </p>
-      )}
-      <p className="hint">{t.editor.hint}</p>
-    </section>
+    </>
+  );
+}
+
+/** Scene-wide settings and files (scene tab): lighting, grid snap, export/import JSON, scene folder. */
+export function EditorSceneSettings({ snapOn, onSnap, backend, onLog }: { snapOn: boolean; onSnap(on: boolean): void; backend: EditorBackend; onLog(ok: boolean, text: string): void }) {
+  const lighting = useEditor((s) => s.draft?.settings.lighting ?? 'outdoor');
+  const { busy, progress, exportJson, importJson, importFolder } = useEditorFile(backend, onLog);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <section>
+        <h2>{t.ui.sceneSettings}</h2>
+        <label className="text-field">
+          {t.editor.sceneLighting}
+          <select
+            value={lighting}
+            onChange={(e) => {
+              const r = editorStore.getState().apply({ type: 'updateSettings', patch: { lighting: e.target.value as LightingPreset } });
+              if (!r.ok) onLog(false, r.message);
+            }}
+          >
+            {(['outdoor', 'indoor', 'night'] as const).map((k) => (
+              <option key={k} value={k}>
+                {t.editor.lightingPresets[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={snapOn} onChange={(e) => onSnap(e.target.checked)} /> {t.editor.snap}
+        </label>
+      </section>
+      <section>
+        <h2>{t.ui.files}</h2>
+        <div className="btn-row">
+          <button onClick={() => folderRef.current?.click()} disabled={busy} title={t.editor.importFolderHint}>
+            <FolderOpen size={16} aria-hidden />
+            {t.editor.importFolder}
+          </button>
+          <button onClick={exportJson}>
+            <Download size={16} aria-hidden />
+            {t.editor.export}
+          </button>
+          <button onClick={() => fileRef.current?.click()}>
+            <FileUp size={16} aria-hidden />
+            {t.editor.import}
+          </button>
+          <input
+            ref={(el) => {
+              folderRef.current = el;
+              el?.setAttribute('webkitdirectory', '');
+            }}
+            type="file"
+            multiple
+            hidden
+            aria-label={t.editor.importFolder}
+            onChange={(e) => {
+              const list = e.target.files ? [...e.target.files] : [];
+              e.target.value = '';
+              if (list.length) void importFolder(list);
+            }}
+          />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            aria-label={t.editor.import}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void importJson(f);
+            }}
+          />
+        </div>
+        {progress && (
+          <p className="hint" role="status">
+            {progress}
+          </p>
+        )}
+        <p className="hint">{t.editor.hint}</p>
+      </section>
+    </>
   );
 }
 

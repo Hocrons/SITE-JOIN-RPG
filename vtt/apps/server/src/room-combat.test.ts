@@ -16,5 +16,8 @@ describe('SceneRoom keeps the live combat (MAP-3)', () => {
     expect(r).toMatchObject({ type: 'ack' });
     expect(room.publishState(SAMPLE_USERS.gm, createSampleHouse(), room.revision, false).ok).toBe(true);
     expect(room.fullState.combat?.round).toBe(3);
+    // the dev reset (browser tests) starts without a combat
+    expect(room.publishState(SAMPLE_USERS.gm, createSampleHouse(), room.revision, true, { resetCombat: true }).ok).toBe(true);
+    expect(room.fullState.combat).toBeUndefined();
   });
 });

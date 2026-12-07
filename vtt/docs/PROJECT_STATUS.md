@@ -31,6 +31,9 @@ Missing / prototype only:
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
+- UI-1 new map interface (owner request 2026-12-07, docs/specs/UI.md). Slice 1 (UI-1a/b/c) DONE: dark-glass
+  theme, tool rail, view dock, tabbed collapsible side panel, focus mode, toasts, editor reorganized. Next:
+  UI-1d Ctrl+K palette, then UI-1e GM menus (live `placeToken`/`removeToken`, context menu, "Na mesa" list).
 - Paratus integration (2026-12-06): Supabase identity bridge (`/api/auth/paratus`, mesa = campaign, VTT ids
   `paratus-gm:<mesa>` / `paratus-pc:<personagem>`), campaign scenes + scene switcher, iframe hand-off
   (site `/mapa3d`, `src/components/Mapa3D.tsx`), book map rules module (docs/specs/MAP_RULES.md), Docker image +
@@ -75,6 +78,7 @@ Missing / prototype only:
 - Owner: run migration 0041 in Supabase; merge `vtt-3d` into `main` (production has no `/mapa3d` yet, 404); test on the GM's Windows PC.
 
 ## Next session
+0. UI-1d (command palette) then UI-1e (GM menus + server commands), screenshots to the owner each slice.
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
 2. VTT-064: Postgres (Supabase) `WorldRepository` (interface is sync today → async refactor) + assets in Storage.
 4. Checks: `pnpm test && pnpm typecheck && pnpm build && pnpm e2e` (e2e ports 8797/5183 + 8798/5184).

@@ -1,4 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as Tooltip from '@radix-ui/react-tooltip';
+import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels';
+import { Backpack, Crosshair, Library, ListTree, Map as MapIcon, MousePointer2, PanelRightOpen, Plus, ScrollText, SlidersHorizontal, Swords, Users } from 'lucide-react';
 import type { ProjectedEntity, Vec3 } from '@vtt/world-core';
 import type { ProjectedWorld, Viewer } from '@vtt/world-core';
 import { extractPrefab, instantiatePrefab, projectWorld, regionAt, SAMPLE_USERS, updatePrefabInstances, type PrefabV1 } from '@vtt/world-core';
@@ -9,7 +12,7 @@ import { duplicateEntity, newEntityId, removeEntity, type EditorTool } from './e
 import { groupRemoveOp, groupTransformOp } from './editor/group';
 import { clearDraft, draftKey, loadDraft, startAutosave } from './editor/autosave';
 
-import { EditorToolbar, EntityInspector, LayerToggles, NumberField, type LayerKind } from './editor/EditorPanel';
+import { BUILD_TOOLS, EditorBar, EditorSceneSettings, EditorToolOptions, EntityInspector, LayerToggles, NumberField, type LayerKind } from './editor/EditorPanel';
 import { PrefabPanel } from './editor/PrefabPanel';
 import { AssetPanel } from './editor/AssetPanel';
 import { viewportCapture } from './scene/capture';
@@ -28,7 +31,17 @@ import { approxWorldPosition, type CameraPreset, type ViewSettings, type WallMod
 import { t } from './ui/strings';
 import { useCombatSync } from './rules/combat-sync';
 import { MapRulesPanel, type RulerState } from './ui/MapRulesPanel';
-import type { RulesOverlay } from './rules/overlay';
+import { combatStatus, DEFAULT_DESLOCAMENTO_M, rulerText, type RulesOverlay } from './rules/overlay';
+import { IconButton, Tip } from './ui/kit/IconButton';
+import { ToolRail } from './ui/shell/ToolRail';
+import { ViewDock } from './ui/shell/ViewDock';
+import { SidePanel, type PanelTab } from './ui/shell/SidePanel';
+import { Toasts } from './ui/shell/Toasts';
+import { initials, loadPrefs, pickTab, savePrefs, type LayoutPrefs } from './ui/shell/layout-prefs';
+import { SelectionPanel } from './ui/panels/SelectionPanel';
+import { RegionsPanel } from './ui/panels/RegionsPanel';
+import { LogPanel } from './ui/panels/LogPanel';
+import { InventoryPanel } from './ui/panels/InventoryPanel';
 
 const WALL_CYCLE: WallMode[] = ['cutaway', 'down', 'up'];
 
@@ -276,6 +289,26 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
     ? Object.values(world.entities).filter((e) => e.parentId === myCharacter.id && e.slot === 'inventory')
     : [];
 
+  const rulesCharacter = selected?.kind === 'character' && (isGm || selected.controlledBy?.includes(viewer.userId)) ? selected : myCharacter;
+
+  // Shell layout (UI-1): side panel, focus mode and tabs, remembered per browser.
+  const [prefs, setPrefs] = useState<LayoutPrefs>(() => loadPrefs(window.localStorage));
+  useEffect(() => savePrefs(window.localStorage, prefs), [prefs]);
+  const sideRef = usePanelRef();
+  const focusRef = useRef(prefs.focus);
+  const setPanelOpen = (open: boolean) => {
+    setPrefs((p) => ({ ...p, panelOpen: open }));
+    if (open) sideRef.current?.expand();
+    else sideRef.current?.collapse();
+  };
+  const toggleFocus = () => setPrefs((p) => ({ ...p, focus: !p.focus }));
+  useEffect(() => {
+    focusRef.current = prefs.focus;
+    if (prefs.focus) sideRef.current?.collapse();
+    else if (prefs.panelOpen) sideRef.current?.expand();
+  }, [prefs.focus]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Entering the editor shows the properties tab; leaving goes back to the play tabs (each mode remembers its own).
+
   // Dev-only automation hook for visual/E2E checks (stripped from production builds).
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -324,6 +357,15 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
     [selected, isGm, viewer.userId, world.floors, dispatch, editing, draft, addUiLog, snapOn, ruler.active],
   );
 
+  /** Ruler on: clicking a character or object measures from/to where it stands (instead of selecting it). */
+  const rulerAtEntity = (id: string | null) => {
+    const e = id ? world.entities[id] : undefined;
+    const pos = id ? approxWorldPosition(world.entities, world.floors, id) : undefined;
+    if (!e || !pos) return;
+    const p: [number, number] = [pos[0], pos[2]];
+    setRuler((r) => (!r.from || r.to || r.floorId !== e.floorId ? { active: true, from: p, floorId: e.floorId } : { ...r, to: p }));
+  };
+
   useEffect(() => {
     const guard = (fn: () => void) => (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
@@ -342,6 +384,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       PageDown: guard(() => setView((v) => ({ ...v, floorIndex: Math.max(v.floorIndex - 1, 0) }))),
       Escape: guard(() => (pending ? setPending(null) : tool === 'place' ? chooseTool('translate') : (setSelected(null), setExtra([])))),
       f: guard(() => focusOn(selectedRaw ?? undefined)),
+      '\\': guard(toggleFocus),
       g: editorOnly(() => chooseTool('translate')),
       e: editorOnly(() => chooseTool('rotate')),
       '1': editorOnly(() => chooseTool('wall')),
@@ -376,316 +419,334 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
     });
   });
 
-  return (
-    <div className="app">
-      <header className="topbar">
-        <strong>{t.appTitle}</strong>
-        <span className="badge">{session.mode === 'local' ? t.localBadge : t.networkBadge}</span>
-        <span className={`conn conn-${session.status}`} role="status" title={session.statusDetail}>
-          {t.status[session.status]}
-        </span>
-        {session.presence.length > 0 && (
-          <span className="presence" aria-label={t.online}>
-            {t.online}: {session.presence.map((p) => p.name).join(', ')}
-          </span>
-        )}
-        {session.scenes && (
-          <label className="viewer-select">
-            Cena{' '}
-            <select value={session.sceneId ?? ''} onChange={(e) => session.selectScene?.(e.target.value)}>
-              {session.scenes.map((s) => (
-                <option key={s.sceneId} value={s.sceneId}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {session.createScene && (
-          <button
-            onClick={() => {
-              const name = prompt('Nome da nova cena 3D:')?.trim();
-              if (name) session.createScene!(name).catch((err: unknown) => alert(err instanceof Error ? err.message : String(err)));
-            }}
-          >
-            Nova cena
+  const tabContent = (
+    <>
+      {isGm && editing && !draft && <p className="hint">{t.editor.loading}</p>}
+    </>
+  );
+  const selectionTab = (
+    <section>
+      {editing && extraRoots.length > 0 && <p className="hint" role="status">{t.editor.multi(extraRoots.length)}</p>}
+      {editing && selected && draft?.entities[selected.id] ? (
+        <EntityInspector entity={draft.entities[selected.id]!} onLog={addUiLog} onSelect={setSelected} onSavePrefab={(id) => void savePrefab(id)} />
+      ) : selected ? (
+        <>
+          <SelectionPanel entity={selected} isGm={isGm} myCharacterId={myCharacter?.id} dispatch={dispatch} />
+          <button className="focus-btn" onClick={() => focusOn(selected.id)}>
+            <Crosshair size={16} aria-hidden />
+            {t.focus}
           </button>
-        )}
-        <label className="viewer-select" hidden={!!session.scenes}>
-          {t.viewer}{' '}
-          <select value={viewer.userId} onChange={(e) => session.selectUser(e.target.value)}>
-            {session.userOptions.map((o) => (
-              <option key={o.userId} value={o.userId}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {session.reset && <button onClick={session.reset}>{t.reset}</button>}
-      </header>
-
-      <aside className="panel left">
-        <section>
-          <h2>{t.floors}</h2>
-          <div className="btn-row">
-            {floors.map((f) => (
-              <button key={f.id} aria-pressed={view.floorIndex === f.index} onClick={() => patchView({ floorIndex: f.index })}>
-                {f.name}
-              </button>
-            ))}
-          </div>
-          {editing && draft && (
-            <div className="btn-row">
-              <button
-                onClick={() => {
-                  const { op, floorIndex } = addFloorOp(draft);
-                  const r = editorStore.getState().apply(op);
-                  addUiLog(r.ok, r.ok && op.type === 'addFloor' ? t.editor.floorAdded(op.floor.name) : r.ok ? '' : r.message);
-                  if (r.ok) patchView({ floorIndex });
-                }}
-              >
-                {t.editor.addFloor}
-              </button>
-              {floors.length > 1 && (
-                <button
-                  className="danger"
-                  onClick={() => {
-                    const top = floors[floors.length - 1]!;
-                    if (!confirm(t.editor.removeFloorConfirm(top.name))) return;
-                    const r = editorStore.getState().apply({ type: 'removeFloor', id: top.id });
-                    if (!r.ok) return addUiLog(false, r.message);
-                    setSelected(null);
-                    patchView({ floorIndex: Math.min(view.floorIndex, top.index - 1) });
-                  }}
-                >
-                  {t.editor.removeFloor}
-                </button>
-              )}
-            </div>
-          )}
-          {editing && draft && activeFloor && (
-            <NumberField
-              key={activeFloor.id}
-              label={t.editor.floorHeight(activeFloor.name)}
-              value={activeFloor.height}
-              onCommit={(height) => {
-                const r = editorStore.getState().apply({ type: 'updateFloor', id: activeFloor.id, patch: { height } });
-                if (!r.ok) addUiLog(false, r.message);
-              }}
-            />
-          )}
-        </section>
-        <section>
-          <h2>{t.camera}</h2>
-          <div className="btn-row">
-            {(Object.keys(t.presets) as CameraPreset[]).map((p) => (
-              <button key={p} aria-pressed={view.preset === p} onClick={() => patchView({ preset: p })}>
-                {t.presets[p]}
-              </button>
-            ))}
-          </div>
-          <h3>{t.walls}</h3>
-          <div className="btn-row">
-            {(Object.keys(t.wallModes) as WallMode[]).map((m) => (
-              <button key={m} aria-pressed={view.wallMode === m} onClick={() => patchView({ wallMode: m })}>
-                {t.wallModes[m]}
-              </button>
-            ))}
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={view.showRoof} onChange={(e) => patchView({ showRoof: e.target.checked })} /> {t.roof}
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={view.reducedMotion} onChange={(e) => patchView({ reducedMotion: e.target.checked })} />{' '}
-            {t.reducedMotion}
-          </label>
-          <p className="hint">{t.shortcuts}</p>
-        </section>
-        {isGm && !editing && (
-          <section>
-            <button className="primary" onClick={() => void enterEditor()}>
-              {t.editor.enter}
-            </button>
-          </section>
-        )}
-        {isGm && editing && !draft && <p className="hint">{t.editor.loading}</p>}
-        {isGm && editing && draft && (
-          <>
-            <EditorToolbar
-              tool={tool}
-              onTool={chooseTool}
-              snapOn={snapOn}
-              onSnap={setSnapOn}
-              wallExterior={wallExterior}
-              onWallExterior={setWallExterior}
-              roomRegion={roomRegion}
-              onRoomRegion={setRoomRegion}
-              floorRegions={floorRegions}
-              backend={session.editor}
-              onLog={addUiLog}
-              onExit={() => {
-                if (draft) clearDraft(localStorage, draftKey(draft.id, viewer.userId));
-                setEditing(false);
-              }}
-            />
-            <LayerToggles hidden={hiddenLayers} onChange={setHiddenLayers} />
-            <PrefabPanel
-              backend={session.editor}
-              refreshKey={prefabRefresh}
-              placingId={tool === 'place' ? (placing?.id ?? null) : null}
-              onPlace={(p) => {
-                setPlacing(p);
-                setTool('place');
-                setPending(null);
-              }}
-              onLog={addUiLog}
-              draft={draft}
-              onUpdateInstances={(prefab) => {
-                const cur = editorStore.getState().draft;
-                if (!cur) return;
-                const { state, updated } = updatePrefabInstances(cur, prefab);
-                if (updated.length === 0) return;
-                const r = editorStore.getState().apply({ type: 'replaceWorld', state });
-                addUiLog(r.ok, r.ok ? t.editor.prefabInstancesUpdated(prefab.name, updated.length, prefab.version) : r.message);
-              }}
-            />
-            {tool === 'place' && placing && <p className="hint">{t.editor.placeHint(placing.name)}</p>}
-            <AssetPanel
-              backend={session.editor}
-              onLog={addUiLog}
-              onPrefabSaved={() => setPrefabRefresh((n) => n + 1)}
-              onPlace={(p) => {
-                setPlacing(p);
-                setTool('place');
-                setPending(null);
-              }}
-            />
-          </>
-        )}
-        {isGm && !editing && (
-          <section>
-            <h2>{t.regions}</h2>
-            <ul className="regions">
-              {Object.values(world.regions).map((r) => {
-                const status = r.revealedTo === 'all' ? t.regionVisibleAll : r.revealedTo?.length ? t.regionPartial : t.regionHidden;
-                return (
-                  <li key={r.id}>
-                    <span>
-                      {r.name} <em>({status})</em>
-                    </span>
-                    <span className="btn-row">
-                      <button onClick={() => dispatch({ type: 'setRegionRevealed', regionId: r.id, revealedTo: 'all' }, `${r.name} revelada.`)}>
-                        {t.revealAll}
-                      </button>
-                      <button
-                        onClick={() => dispatch({ type: 'setRegionRevealed', regionId: r.id, revealedTo: ['player-a'] }, `${r.name} revelada ao Jogador A.`)}
-                      >
-                        {t.revealOnlyA}
-                      </button>
-                      <button onClick={() => dispatch({ type: 'setRegionRevealed', regionId: r.id, revealedTo: [] }, `${r.name} ocultada.`)}>
-                        {t.hideRegion}
-                      </button>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-      </aside>
-
-      <main className="viewport" aria-label="Visualização 3D da cena">
-        <WorldViewport
-          world={shownWorld}
-          view={view}
-          selectedId={selected?.id ?? null}
-          onSelect={selectEntity}
-          extraSelected={extraSet}
-          onFloorClick={onFloorClick}
-          gizmo={gizmo}
-          onStructureClick={editing ? (isBuildTool ? onStructureClick : (entity) => selectEntity(entity.id)) : onPlayStructureClick}
-          buildPlane={editing && draft && isBuildTool ? { onClick: onBuildPoint } : null}
-          markers={pending ? [pending] : []}
-          rulesOverlay={editing ? null : rulesOverlay}
-          onStats={setStats}
-          focus={focus}
-        />
-        <div className="overlay-stats" aria-live="off">
-          {stats ? `${stats.fps} FPS · ${stats.frameMs} ms` : '—'}
+        </>
+      ) : (
+        <div className="empty">
+          <MousePointer2 size={28} aria-hidden />
+          <strong>{t.ui.emptySelection}</strong>
+          <p className="hint">{t.nothingSelected}</p>
         </div>
-      </main>
-
-      <aside className="panel right">
-        {!editing && (
-          <MapRulesPanel
-            world={world}
-            viewer={viewer}
-            character={selected?.kind === 'character' && (isGm || selected.controlledBy?.includes(viewer.userId)) ? selected : myCharacter}
-            ruler={ruler}
-            onRuler={setRuler}
-            onOverlay={setRulesOverlay}
-          />
-        )}
+      )}
+    </section>
+  );
+  const logTab = (
+    <>
+      <LogPanel log={log} />
+      {import.meta.env.DEV && stats && (
         <section>
-          <h2>{t.selection}</h2>
-          {editing && extraRoots.length > 0 && <p className="hint" role="status">{t.editor.multi(extraRoots.length)}</p>}
-          {editing && selected && draft?.entities[selected.id] ? (
-            <EntityInspector entity={draft.entities[selected.id]!} onLog={addUiLog} onSelect={setSelected} onSavePrefab={(id) => void savePrefab(id)} />
-          ) : selected ? (
-            <>
-              <SelectionPanel entity={selected} isGm={isGm} myCharacterId={myCharacter?.id} dispatch={dispatch} />
-              <button className="focus-btn" onClick={() => focusOn(selected.id)}>
-                {t.focus}
-              </button>
-            </>
-          ) : (
-            <p className="hint">{t.nothingSelected}</p>
-          )}
-        </section>
-        {editing && draft && (
-          <Suspense fallback={null}>
-            <SceneOutliner draft={draft} selectedId={selectedRaw} onSelect={selectEntity} onLog={addUiLog} />
-          </Suspense>
-        )}
-        {myCharacter && (
-          <section>
-            <h2>
-              {t.inventory} — {myCharacter.name}
-            </h2>
-            {inventory.length === 0 ? (
-              <p className="hint">{t.inventoryEmpty}</p>
-            ) : (
-              <ul className="inventory">
-                {inventory.map((i) => (
-                  <li key={i.id}>
-                    <button className="link" onClick={() => setSelected(i.id)}>
-                      {i.name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-        <section>
-          <h2>{t.log}</h2>
-          <ul className="log">
-            {log.map((l) => (
-              <li key={l.id} className={l.ok ? 'ok' : 'err'}>
-                {l.text}
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section>
-          <h2>{t.debug}</h2>
-          <p className="mono">
-            revisão {world.revision} · {Object.keys(world.entities).length} entidades · {Object.keys(world.regions).length} regiões ·{' '}
-            {(session.payloadBytes / 1024).toFixed(1)} KB
+          <h2>{t.ui.stats}</h2>
+          <p className="hint">
+            {stats.fps} FPS · {stats.frameMs} ms · {(session.payloadBytes / 1024).toFixed(1)} KB
           </p>
         </section>
-      </aside>
-    </div>
+      )}
+    </>
+  );
+  const tabs: PanelTab[] = editing
+    ? [
+        { id: 'props', label: t.ui.tabs.props, icon: <SlidersHorizontal size={15} />, content: selectionTab },
+        {
+          id: 'scene',
+          label: t.ui.tabs.scene,
+          icon: <ListTree size={15} />,
+          content: draft ? (
+            <>
+              <section>
+                <h2>{t.ui.floorsSection}</h2>
+                <div className="btn-row">
+                  <button
+                    onClick={() => {
+                      const { op, floorIndex } = addFloorOp(draft);
+                      const r = editorStore.getState().apply(op);
+                      addUiLog(r.ok, r.ok && op.type === 'addFloor' ? t.editor.floorAdded(op.floor.name) : r.ok ? '' : r.message);
+                      if (r.ok) patchView({ floorIndex });
+                    }}
+                  >
+                    {t.editor.addFloor}
+                  </button>
+                  {floors.length > 1 && (
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        const top = floors[floors.length - 1]!;
+                        if (!confirm(t.editor.removeFloorConfirm(top.name))) return;
+                        const r = editorStore.getState().apply({ type: 'removeFloor', id: top.id });
+                        if (!r.ok) return addUiLog(false, r.message);
+                        setSelected(null);
+                        patchView({ floorIndex: Math.min(view.floorIndex, top.index - 1) });
+                      }}
+                    >
+                      {t.editor.removeFloor}
+                    </button>
+                  )}
+                </div>
+                {activeFloor && (
+                  <NumberField
+                    key={activeFloor.id}
+                    label={t.editor.floorHeight(activeFloor.name)}
+                    value={activeFloor.height}
+                    onCommit={(height) => {
+                      const r = editorStore.getState().apply({ type: 'updateFloor', id: activeFloor.id, patch: { height } });
+                      if (!r.ok) addUiLog(false, r.message);
+                    }}
+                  />
+                )}
+              </section>
+              <Suspense fallback={null}>
+                <SceneOutliner draft={draft} selectedId={selectedRaw} onSelect={selectEntity} onLog={addUiLog} />
+              </Suspense>
+              <section>
+                <LayerToggles hidden={hiddenLayers} onChange={setHiddenLayers} />
+              </section>
+              <EditorSceneSettings snapOn={snapOn} onSnap={setSnapOn} backend={session.editor} onLog={addUiLog} />
+            </>
+          ) : (
+            tabContent
+          ),
+        },
+        {
+          id: 'library',
+          label: t.ui.tabs.library,
+          icon: <Library size={15} />,
+          content: draft ? (
+            <>
+              <PrefabPanel
+                backend={session.editor}
+                refreshKey={prefabRefresh}
+                placingId={tool === 'place' ? (placing?.id ?? null) : null}
+                onPlace={(p) => {
+                  setPlacing(p);
+                  setTool('place');
+                  setPending(null);
+                }}
+                onLog={addUiLog}
+                draft={draft}
+                onUpdateInstances={(prefab) => {
+                  const cur = editorStore.getState().draft;
+                  if (!cur) return;
+                  const { state, updated } = updatePrefabInstances(cur, prefab);
+                  if (updated.length === 0) return;
+                  const r = editorStore.getState().apply({ type: 'replaceWorld', state });
+                  addUiLog(r.ok, r.ok ? t.editor.prefabInstancesUpdated(prefab.name, updated.length, prefab.version) : r.message);
+                }}
+              />
+              <AssetPanel
+                backend={session.editor}
+                onLog={addUiLog}
+                onPrefabSaved={() => setPrefabRefresh((n) => n + 1)}
+                onPlace={(p) => {
+                  setPlacing(p);
+                  setTool('place');
+                  setPending(null);
+                }}
+              />
+            </>
+          ) : (
+            tabContent
+          ),
+        },
+        { id: 'log', label: t.ui.tabs.log, icon: <ScrollText size={15} />, content: logTab },
+      ]
+    : [
+        { id: 'selection', label: t.ui.tabs.selection, icon: <MousePointer2 size={15} />, content: selectionTab },
+        { id: 'rules', label: t.ui.tabs.rules, icon: <Swords size={15} />, content: <MapRulesPanel world={world} viewer={viewer} character={rulesCharacter} ruler={ruler} onOverlay={setRulesOverlay} /> },
+        ...(isGm ? [{ id: 'table', label: t.ui.tabs.table, icon: <Users size={15} />, content: <RegionsPanel world={world} dispatch={dispatch} /> }] : []),
+        ...(myCharacter
+          ? [{ id: 'character', label: t.ui.tabs.character, icon: <Backpack size={15} />, count: inventory.length, content: <InventoryPanel character={myCharacter} items={inventory} onSelect={setSelected} /> }]
+          : []),
+        { id: 'log', label: t.ui.tabs.log, icon: <ScrollText size={15} />, content: logTab },
+      ];
+  const tabKey = editing ? 'editTab' : 'playTab';
+  const activeTab = pickTab(prefs[tabKey], tabs.map((x) => x.id));
+  const combat = !editing ? combatStatus(liveWorld, rulesCharacter, DEFAULT_DESLOCAMENTO_M) : null;
+  const rulerText_ = ruler.active ? (ruler.from && ruler.to ? rulerText(ruler.from, ruler.to) : t.ui.rulerHint) : null;
+  const showToolOptions = editing ? (tool === 'place' && placing) || (BUILD_TOOLS as EditorTool[]).includes(tool) : !!rulerText_;
+
+  return (
+    <Tooltip.Provider delayDuration={350} skipDelayDuration={150}>
+      <div className={`app ${prefs.focus ? 'focus' : ''} ${prefs.glass ? '' : 'no-glass'}`}>
+        <Group className="app-split" orientation="horizontal">
+          <Panel id="stage" minSize="40%">
+            <div className="stage">
+              <main className="viewport" aria-label="Visualização 3D da cena">
+                <WorldViewport
+                  world={shownWorld}
+                  view={view}
+                  selectedId={selected?.id ?? null}
+                  onSelect={!editing && ruler.active ? rulerAtEntity : selectEntity}
+                  extraSelected={extraSet}
+                  onFloorClick={onFloorClick}
+                  gizmo={gizmo}
+                  onStructureClick={editing ? (isBuildTool ? onStructureClick : (entity) => selectEntity(entity.id)) : onPlayStructureClick}
+                  buildPlane={editing && draft && isBuildTool ? { onClick: onBuildPoint } : null}
+                  markers={pending ? [pending] : []}
+                  rulesOverlay={editing ? null : rulesOverlay}
+                  onStats={setStats}
+                  focus={focus}
+                />
+              </main>
+
+              <header className="topbar glass">
+                <div className="brand">
+                  <MapIcon size={18} aria-hidden />
+                  <span>{t.appTitle}</span>
+                </div>
+                {(LOCAL_MODE || import.meta.env.DEV) && <span className="badge">{session.mode === 'local' ? t.localBadge : t.networkBadge}</span>}
+                {session.scenes && (
+                  <label className="viewer-select">
+                    <span>{t.ui.scene}</span>
+                    <select value={session.sceneId ?? ''} onChange={(e) => session.selectScene?.(e.target.value)}>
+                      {session.scenes.map((s) => (
+                        <option key={s.sceneId} value={s.sceneId}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {session.createScene && !editing && (
+                  <IconButton
+                    label={t.ui.newScene}
+                    side="bottom"
+                    icon={<Plus size={18} />}
+                    onClick={() => {
+                      const name = prompt(t.ui.newScenePrompt)?.trim();
+                      if (name) session.createScene!(name).catch((err: unknown) => alert(err instanceof Error ? err.message : String(err)));
+                    }}
+                  />
+                )}
+                {isGm && editing && draft && <EditorBar backend={session.editor} onLog={addUiLog} onExit={() => { if (draft) clearDraft(localStorage, draftKey(draft.id, viewer.userId)); setEditing(false); }} />}
+                {isGm && editing && !draft && <span className="hint">{t.editor.loading}</span>}
+                <span className="spacer" />
+                {import.meta.env.DEV && (
+                  <span className="mono dev-chip" title={t.debug}>
+                    revisão {world.revision} · {Object.keys(world.entities).length} entidades · {Object.keys(world.regions).length} regiões · {(session.payloadBytes / 1024).toFixed(1)} KB
+                  </span>
+                )}
+                <span className={`conn conn-${session.status}`} role="status" title={session.statusDetail}>
+                  {t.status[session.status]}
+                </span>
+                {session.presence.length > 0 && (
+                  <Tip label={t.ui.playersOnline(session.presence.map((p) => p.name))} side="bottom">
+                    <span className="presence" aria-label={t.ui.playersOnline(session.presence.map((p) => p.name))} tabIndex={0}>
+                      {session.presence.slice(0, 5).map((p) => (
+                        <span key={p.userId} className="avatar" aria-hidden>
+                          {initials(p.name)}
+                        </span>
+                      ))}
+                    </span>
+                  </Tip>
+                )}
+                <label className="viewer-select" hidden={!!session.scenes}>
+                  <span>{t.viewer}</span>
+                  <select value={viewer.userId} onChange={(e) => session.selectUser(e.target.value)}>
+                    {session.userOptions.map((o) => (
+                      <option key={o.userId} value={o.userId}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {session.reset && <button onClick={session.reset}>{t.reset}</button>}
+              </header>
+
+              <ToolRail
+                editing={editing && !!draft}
+                isGm={isGm}
+                tool={tool}
+                onTool={chooseTool}
+                ruler={ruler.active}
+                onRuler={() => setRuler((r) => (r.active ? { active: false } : { active: true }))}
+                onFocusSelection={() => focusOn(selectedRaw ?? undefined)}
+                canFocusSelection={!!selectedRaw}
+                onEnterEditor={() => void enterEditor()}
+                focusMode={prefs.focus}
+                onFocusMode={toggleFocus}
+              />
+
+              {showToolOptions && (
+                <div className="tool-options glass" role="note">
+                  {editing ? (
+                    tool === 'place' && placing ? (
+                      <p className="hint">{t.editor.placeHint(placing.name)}</p>
+                    ) : (
+                      <EditorToolOptions
+                        tool={tool}
+                        wallExterior={wallExterior}
+                        onWallExterior={setWallExterior}
+                        roomRegion={roomRegion}
+                        onRoomRegion={setRoomRegion}
+                        floorRegions={floorRegions}
+                      />
+                    )
+                  ) : (
+                    <>
+                      <strong>{t.ui.ruler}</strong>
+                      <p className="hint" aria-live="polite">{rulerText_}</p>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {combat && (
+                <div className={`combat-banner glass ${combat.myTurn ? 'my-turn' : ''}`} aria-live="polite">
+                  <Swords size={16} aria-hidden />
+                  {combat.text}
+                </div>
+              )}
+
+              <ViewDock floors={floors} view={view} onView={patchView} glass={prefs.glass} onGlass={(glass) => setPrefs((p) => ({ ...p, glass }))} />
+              <Toasts log={log} />
+              {!prefs.panelOpen && !prefs.focus && (
+                <div className="panel-open-btn glass">
+                  <IconButton label={t.ui.showPanel} side="left" icon={<PanelRightOpen size={18} />} onClick={() => setPanelOpen(true)} />
+                </div>
+              )}
+              {import.meta.env.DEV && (
+                <div className="overlay-stats" aria-live="off">
+                  {stats ? `${stats.fps} FPS · ${stats.frameMs} ms` : '—'}
+                </div>
+              )}
+            </div>
+          </Panel>
+          <Separator className="side-separator" />
+          <Panel
+            id="side"
+            panelRef={sideRef}
+            collapsible
+            collapsedSize={0}
+            defaultSize={prefs.panelOpen && !prefs.focus ? 360 : 0}
+            minSize={300}
+            maxSize={620}
+            onResize={(size) => {
+              const open = size.inPixels > 0;
+              if (!focusRef.current) setPrefs((p) => (p.panelOpen === open ? p : { ...p, panelOpen: open }));
+            }}
+          >
+            <aside className="sidepanel">
+              <SidePanel tabs={tabs} value={activeTab} onValue={(id) => setPrefs((p) => ({ ...p, [tabKey]: id }))} onCollapse={() => setPanelOpen(false)} />
+            </aside>
+          </Panel>
+        </Group>
+      </div>
+    </Tooltip.Provider>
   );
 }
 
@@ -695,78 +756,4 @@ function round3(n: number): number {
 
 function round(n: number): number {
   return Math.round(n * 10) / 10;
-}
-
-interface SelectionPanelProps {
-  entity: ProjectedEntity;
-  isGm: boolean;
-  myCharacterId: string | undefined;
-  dispatch: Session['dispatch'];
-}
-
-function SelectionPanel({ entity, isGm, myCharacterId, dispatch }: SelectionPanelProps) {
-  const { openable, lockable, inspectable, collectible, switchable } = entity.components;
-  const inInventory = entity.slot === 'inventory';
-  return (
-    <div className="selection">
-      <h3>{inspectable?.title ?? entity.name}</h3>
-      {inspectable && <p>{inspectable.description}</p>}
-      <p className="tags">
-        {openable && <span>{openable.isOpen ? t.stateOpen : t.stateClosed}</span>}
-        {lockable?.locked && <span>{t.stateLocked}</span>}
-        {switchable && <span>{switchable.on ? t.stateOn : t.stateOff}</span>}
-      </p>
-      <div className="btn-row">
-        {openable && !openable.isOpen && (
-          <button
-            onClick={() =>
-              dispatch(
-                myCharacterId ? { type: 'open', entityId: entity.id, characterId: myCharacterId } : { type: 'open', entityId: entity.id },
-                `${entity.name}: aberto.`,
-              )
-            }
-          >
-            {t.open}
-          </button>
-        )}
-        {switchable && (
-          <button onClick={() => dispatch({ type: 'toggle', entityId: entity.id, on: !switchable.on }, `${entity.name}: ${switchable.on ? t.stateOff : t.stateOn}.`)}>
-            {switchable.on ? t.turnOff : t.turnOn}
-          </button>
-        )}
-        {openable?.isOpen && <button onClick={() => dispatch({ type: 'close', entityId: entity.id }, `${entity.name}: fechado.`)}>{t.close}</button>}
-        {collectible && myCharacterId && !inInventory && (
-          <button onClick={() => dispatch({ type: 'collect', itemId: entity.id, characterId: myCharacterId }, `Você pegou: ${entity.name}.`)}>
-            {t.collect}
-          </button>
-        )}
-        {isGm && !entity.structure && (
-          <button
-            onClick={() =>
-              dispatch(
-                { type: 'setHidden', entityId: entity.id, hidden: !entity.gm?.hidden },
-                entity.gm?.hidden ? `${entity.name} revelado.` : `${entity.name} ocultado.`,
-              )
-            }
-          >
-            {entity.gm?.hidden ? t.reveal : t.hide}
-          </button>
-        )}
-        {isGm && lockable && (
-          <button
-            onClick={() =>
-              dispatch({ type: 'setLocked', entityId: entity.id, locked: !lockable.locked }, lockable.locked ? 'Destrancado.' : 'Trancado.')
-            }
-          >
-            {lockable.locked ? t.unlock : t.lock}
-          </button>
-        )}
-      </div>
-      {isGm && entity.gm?.notes && (
-        <p className="gm-notes">
-          <strong>{t.gmNotes}:</strong> {entity.gm.notes}
-        </p>
-      )}
-    </div>
-  );
 }

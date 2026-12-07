@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickWorld, draft, enterEditor, openAs, resetScene, select } from './helpers';
+import { clickWorld, draft, enterEditor, openAs, resetScene, select, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -10,6 +10,7 @@ test('floor height, room region, close opening, and layers (VTT-038/032c/036b)',
   const f1 = d0.floors.find((f: any) => f.id === 'floor-1');
 
   // Floor height: floors above shift
+  await openTab(gm, 'Cena');
   const height = gm.getByLabel(/Pé-direito — Térreo/);
   await height.fill('3.5');
   await height.press('Enter');
@@ -17,6 +18,7 @@ test('floor height, room region, close opening, and layers (VTT-038/032c/036b)',
 
   // Room region: the living room becomes a new hidden region, with what stands on it
   await select(gm, 'slab-sala');
+  await openTab(gm, 'Propriedades');
   await gm.getByLabel(/Região do cômodo/).selectOption({ label: 'Nova região (oculta dos jogadores)' });
   await expect.poll(async () => (await draft(gm)).entities['slab-sala'].regionId).not.toBe('r-sala');
   const d1 = await draft(gm);
@@ -37,10 +39,12 @@ test('floor height, room region, close opening, and layers (VTT-038/032c/036b)',
   expect(piece).toBeTruthy();
   await gm.keyboard.press('g');
   await select(gm, piece.id);
+  await openTab(gm, 'Propriedades');
   await gm.getByRole('button', { name: /Fechar abertura/ }).click();
   await expect.poll(async () => Object.values((await draft(gm)).entities).filter((e: any) => e.structure?.opening).length).toBe(0);
 
   // Layers: hiding furniture removes it from the 3D view (editor only)
+  await openTab(gm, 'Cena');
   await gm.getByLabel('Móveis').uncheck();
   await expect.poll(() => gm.evaluate(() => (window as any).__vttProbe.handle('table-sala', [0, 0, 0]))).toBeNull();
   await gm.getByLabel('Móveis').check();

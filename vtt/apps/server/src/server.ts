@@ -362,7 +362,7 @@ export function createVttServer(opts: ServerOptions): VttServer {
         for (const p of repo.listPrefabs(userId)) repo.deletePrefab(userId, p.id);
         for (const a of repo.listAssets(userId)) repo.deleteAsset(userId, a.id);
       }
-      const result = room.publishState('dev-reset', createSampleHouse(), room.revision, true);
+      const result = room.publishState('dev-reset', createSampleHouse(), room.revision, true, { resetCombat: true });
       return result.ok ? { revision: result.revision } : reply.code(500).send({ error: result.message });
     });
     app.post<{ Body: { userId?: unknown } }>('/api/dev/login', async (req, reply) => {

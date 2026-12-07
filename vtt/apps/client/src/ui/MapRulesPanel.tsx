@@ -29,14 +29,12 @@ export function MapRulesPanel({
   viewer,
   character,
   ruler,
-  onRuler,
   onOverlay,
 }: {
   world: ProjectedWorld;
   viewer: Viewer;
   character: ProjectedEntity | undefined;
   ruler: RulerState;
-  onRuler(next: RulerState): void;
   onOverlay(o: RulesOverlay | null): void;
 }) {
   const sheets = useSheets();
@@ -73,7 +71,6 @@ export function MapRulesPanel({
 
   return (
     <section className="map-rules" aria-label="Regras do mapa">
-      <h2>Regras do mapa</h2>
       {combat && (
         <p className={`combat-status ${combat.myTurn ? 'my-turn' : ''}`} role="status">
           {combat.text}
@@ -138,12 +135,6 @@ export function MapRulesPanel({
           )}
         </>
       )}
-      <div className="btn-row">
-        <button aria-pressed={ruler.active} onClick={() => onRuler(ruler.active ? { active: false } : { active: true })}>
-          {ruler.active ? 'Fechar régua' : 'Régua'}
-        </button>
-        {ruler.active && <span className="hint">{ruler.from && ruler.to ? rulerText(ruler.from, ruler.to) : 'Clique em dois pontos do chão.'}</span>}
-      </div>
     </section>
   );
 }

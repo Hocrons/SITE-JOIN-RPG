@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { clickWorld, draft, enterEditor, openAs, publish, resetScene, setViewAndSettle } from './helpers';
+import { clickWorld, draft, enterEditor, openAs, publish, resetScene, setViewAndSettle, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -14,6 +14,7 @@ test('scenario 4: import GLB + asset.json, validate, prefab, two independent ins
   const gm = await openAs(browser, 'gm-1');
   const b = await openAs(browser, 'player-b');
   await enterEditor(gm);
+  await openTab(gm, 'Biblioteca');
   const panel = gm.locator('section.assets');
   await panel.getByText('Importar asset').click();
 
@@ -72,5 +73,6 @@ test('scenario 4: import GLB + asset.json, validate, prefab, two independent ins
   expect(w.entities[roots[1].id].visual.assetId).toBe('gaveteiro-antigo');
   expect(w.entities[d1].components.openable.isOpen).toBe(true);
   await enterEditor(gm);
+  await openTab(gm, 'Biblioteca');
   await expect(gm.locator('section.assets .prefab-list li', { hasText: 'Gaveteiro antigo' })).toBeVisible();
 });

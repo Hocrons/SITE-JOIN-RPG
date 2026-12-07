@@ -114,14 +114,17 @@ export class SceneRoom {
     next: WorldState,
     baseRevision: number,
     force: boolean,
+    opts: { resetCombat?: boolean } = {},
   ): { ok: true; revision: number } | { ok: false; code: 'CONFLICT' | 'INTERNAL'; message: string } {
     if (!force && baseRevision !== this.state.revision) {
       this.audit(userId, 'publishScene', false, 'CONFLICT');
       return { ok: false, code: 'CONFLICT', message: 'A cena mudou desde que o rascunho foi carregado.' };
     }
-    // Combat is live session data (synced from the site), not authored: keep it across editor publishes.
+    // Combat is live session data (synced from the site), not authored: keep it across editor publishes
+    // (the dev reset clears it so browser tests start without a combat).
     const { combat: _ignored, ...authored } = next;
-    const state: WorldState = { ...authored, id: this.state.id, revision: this.state.revision + 1, ...(this.state.combat ? { combat: this.state.combat } : {}) };
+    const keep = !opts.resetCombat && this.state.combat;
+    const state: WorldState = { ...authored, id: this.state.id, revision: this.state.revision + 1, ...(keep ? { combat: this.state.combat } : {}) };
     try {
       this.repo.saveState(this.sceneId, state);
     } catch {

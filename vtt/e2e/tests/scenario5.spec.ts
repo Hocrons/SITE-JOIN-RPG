@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { clickWorld, draft, enterEditor, openAs, publish, resetScene } from './helpers';
+import { clickWorld, draft, enterEditor, openAs, publish, resetScene, openTab } from './helpers';
 
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -13,6 +13,7 @@ test('scenario 5: editor round trip', async ({ browser }) => {
   await enterEditor(gm);
 
   // Second (new) floor with two rooms
+  await openTab(gm, 'Cena');
   await gm.getByRole('button', { name: '+ Andar' }).click();
   await gm.waitForTimeout(800);
   const newFloor = (await draft(gm)).floors.find((f: any) => f.index === 2);
@@ -34,7 +35,9 @@ test('scenario 5: editor round trip', async ({ browser }) => {
   // Furniture: prefab from the sample cabinet (behaviors: door/drawer/lock), placed in room 2
   await gm.getByRole('button', { name: 'Térreo' }).click();
   await gm.evaluate(() => (window as any).__vttDebug.select('cabinet-1'));
+  await openTab(gm, 'Propriedades');
   await gm.getByRole('button', { name: 'Salvar como prefab' }).click();
+  await openTab(gm, 'Biblioteca');
   await expect(gm.locator('.prefab-list li').first()).toBeVisible();
   await gm.getByRole('button', { name: 'Andar 3' }).click();
   await gm.locator('.prefab-list li').first().getByRole('button', { name: 'Colocar' }).click();
@@ -67,12 +70,13 @@ test('scenario 5: editor round trip', async ({ browser }) => {
 
   // Export → file → reimport
   const downloadPromise = gm.waitForEvent('download');
+  await openTab(gm, 'Cena');
   await gm.getByRole('button', { name: 'Exportar JSON' }).click();
   const file = await (await downloadPromise).path();
   const manifest = JSON.parse(await readFile(file!, 'utf8'));
   expect(manifest.format).toBe('scene.v1');
   await gm.evaluate(() => (window as any).__vttDebug.editor.getState().apply({ type: 'removeEntity', id: 'cabinet-1' }));
-  await gm.locator('input[type="file"][hidden]').setInputFiles({ name: 'scene.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(manifest)) });
+  await gm.locator('input[type="file"][aria-label="Importar JSON"]').setInputFiles({ name: 'scene.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(manifest)) });
   await expect.poll(async () => !!(await draft(gm)).entities['cabinet-1']).toBe(true);
   const reimported = await draft(gm);
   for (const id of Object.keys(before.entities)) expect(reimported.entities[id], id).toEqual(before.entities[id]);
