@@ -71,6 +71,7 @@ Missing / prototype only:
 - Identity decided by the owner: use the Paratus site (Supabase) identity.
 - Owner: run VTT-012 checklist (docs/TESTING.md) and report FPS/issues; confirm A-02 (group size) and A-03 (map layout non-confidential by default).
 - 2026-12-07: repo variables set; tag `mapa3d-v1` built the packages (pre-release https://github.com/Hocrons/SITE-JOIN-RPG/releases/tag/mapa3d-v1; config.json checked: production site URL, Supabase base URL, publishable key).
+- 2026-12-07: `mapa3d-v2` published (self-update). Real update test PASS on Linux: a v1-tagged package found v2 on GitHub, verified and installed it, and started the tunnel. Windows: NOT RUN.
 - Owner: run migration 0041 in Supabase; merge `vtt-3d` into `main` (production has no `/mapa3d` yet, 404); test on the GM's Windows PC.
 
 ## Next session
