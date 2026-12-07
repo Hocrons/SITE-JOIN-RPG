@@ -19,6 +19,9 @@ Works today:
   move/rotate gizmos with grid snap (G/E), structure builder (walls, rooms + regions, doors, windows; keys 1–4), scene outliner (react-arborist) with region rename, prefab library (save/place/delete,
   server-stored per GM; placed/moved objects take the room's region), snapped floor-click placement, duplicate/delete, undo/redo (zustand + zundo), export/import JSON, draft autosave + recovery, publish (GM-only HTTP,
   409 on conflict with confirm-to-force). Players receive projected snapshots after publish.
+- Ceiling pendant lamps (2026-12-06): procedural shape `pendant`, `lampOp(..., { ceiling: true })` (light at floor
+  height − 0.6 m, switchable); floor-plan generator `ceilingLights`. Not yet a button in the editor UI (only
+  via `scene:plan` / imported JSON). Tests: build-tools unit PASS, full `pnpm test` PASS, typecheck PASS.
 
 Missing / prototype only:
 - Auth is a dev stub (pick a user, no password) — never expose publicly. No campaigns/invites/lobby (VTT-050).
