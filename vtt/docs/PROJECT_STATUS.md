@@ -70,7 +70,8 @@ Missing / prototype only:
 ## Blockers / open questions
 - Identity decided by the owner: use the Paratus site (Supabase) identity.
 - Owner: run VTT-012 checklist (docs/TESTING.md) and report FPS/issues; confirm A-02 (group size) and A-03 (map layout non-confidential by default).
-- Owner: run migration 0041 in Supabase; set GitHub Actions variables and build the packages (docs/LOCAL_HOST.md); test on the GM's Windows PC.
+- 2026-12-07: repo variables set; tag `mapa3d-v1` built the packages (pre-release https://github.com/Hocrons/SITE-JOIN-RPG/releases/tag/mapa3d-v1; config.json checked: production site URL, Supabase base URL, publishable key).
+- Owner: run migration 0041 in Supabase; merge `vtt-3d` into `main` (production has no `/mapa3d` yet, 404); test on the GM's Windows PC.
 
 ## Next session
 1. Record VTT-012 results if provided (ADR-0001 → Accepted or superseded).
