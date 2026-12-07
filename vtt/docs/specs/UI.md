@@ -1,6 +1,6 @@
 # Map interface (UI-1) — spec
 
-Status: slice 1 (a–c) done 2026-12-07; d (Ctrl+K) and e (GM menus) next. Owner decisions: "dark glass" look, live GM-only token commands,
+Status: slices a–d done 2026-12-07; e (GM menus) next. Owner decisions: "dark glass" look, live GM-only token commands,
 delivery in slices with screenshots. Research basis: canvas-first editors (Figma/Spline, Lucid "fixed /
 contextual / modal" UI layers), Roll20 left toolbar after its redesign research, Foundry "hide UI", Unity
 selection-driven actions menu.
@@ -26,6 +26,9 @@ selection-driven actions menu.
     (prefabs, assets) · Registro.
   - Narrow panel (< 470 px, container query): inactive tabs show only the icon (text kept for screen readers).
 - **Ruler**: rail button; points on the floor or on a character/object (measures from where it stands).
+- **Command palette** (Ctrl+K anywhere, or "Buscar ação" in the top bar, `ui/shell/CommandPalette.tsx`, `cmdk`):
+  actions from `ui/actions.ts` `buildActions` (pure; GM/editor actions only for the GM; characters from the
+  projected state only). Filter `matchAction`: every typed word must appear, accents ignored.
 - **Focus mode** (`\` or the rail button): hides top bar, dock, chip and side panel; rail and combat banner stay.
 - Panel open/closed, focus mode and the active tab per mode persist in `localStorage`
   (`ui/shell/layout-prefs.ts`, key `vtt.ui.layout.v1`).
@@ -44,7 +47,8 @@ danger, purple for GM secrets, green for "your turn". Inter (self-hosted). Trans
 
 ## Tests
 
-- Unit: `ui/shell/layout-prefs.test.ts`.
+- Unit: `ui/shell/layout-prefs.test.ts`, `ui/actions.test.ts`.
+- E2E: `ui-shell.spec.ts` (collapse/expand, focus mode, persistence, palette, player sees no GM actions).
 - `ui-perf.spec.ts` (`UI_PERF=1`) prints the frame rate with glass on/off (2026-12-07: 22 vs 23 fps, headless).
 - E2E: tabs are opened with `openTab(page, name)` (e2e/tests/helpers.ts); `ui-screens.spec.ts` captures
   screenshots for review (`UI_SHOTS=<label>`).

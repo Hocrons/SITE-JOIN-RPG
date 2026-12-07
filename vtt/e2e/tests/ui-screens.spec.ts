@@ -19,6 +19,11 @@ for (const [w, h] of [
       await p.waitForTimeout(800);
       await p.screenshot({ path: `test-results/ui-${label}-${who}-${w}x${h}.png` });
       if (who === 'gm-1') {
+        await p.keyboard.press('Control+k');
+        await p.getByRole('dialog', { name: 'Buscar ação' }).getByRole('combobox').fill('revelar');
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: `test-results/ui-${label}-gm-palette-${w}x${h}.png` });
+        await p.keyboard.press('Escape');
         await enterEditor(p);
         await p.waitForTimeout(800);
         await p.screenshot({ path: `test-results/ui-${label}-gm-editor-${w}x${h}.png` });

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels';
-import { Backpack, Crosshair, Library, ListTree, Map as MapIcon, MousePointer2, PanelRightOpen, Plus, ScrollText, SlidersHorizontal, Swords, Users } from 'lucide-react';
+import { Backpack, Crosshair, Library, ListTree, Map as MapIcon, MousePointer2, PanelRightOpen, Plus, ScrollText, Search, SlidersHorizontal, Swords, Users } from 'lucide-react';
 import type { ProjectedEntity, Vec3 } from '@vtt/world-core';
 import type { ProjectedWorld, Viewer } from '@vtt/world-core';
 import { extractPrefab, instantiatePrefab, projectWorld, regionAt, SAMPLE_USERS, updatePrefabInstances, type PrefabV1 } from '@vtt/world-core';
@@ -12,7 +12,7 @@ import { duplicateEntity, newEntityId, removeEntity, type EditorTool } from './e
 import { groupRemoveOp, groupTransformOp } from './editor/group';
 import { clearDraft, draftKey, loadDraft, startAutosave } from './editor/autosave';
 
-import { BUILD_TOOLS, EditorBar, EditorSceneSettings, EditorToolOptions, EntityInspector, LayerToggles, NumberField, type LayerKind } from './editor/EditorPanel';
+import { BUILD_TOOLS, TRANSFORM_TOOLS, EditorBar, EditorSceneSettings, EditorToolOptions, EntityInspector, LayerToggles, NumberField, type LayerKind } from './editor/EditorPanel';
 import { PrefabPanel } from './editor/PrefabPanel';
 import { AssetPanel } from './editor/AssetPanel';
 import { viewportCapture } from './scene/capture';
@@ -37,6 +37,8 @@ import { ToolRail } from './ui/shell/ToolRail';
 import { ViewDock } from './ui/shell/ViewDock';
 import { SidePanel, type PanelTab } from './ui/shell/SidePanel';
 import { Toasts } from './ui/shell/Toasts';
+import { CommandPalette } from './ui/shell/CommandPalette';
+import { buildActions } from './ui/actions';
 import { initials, loadPrefs, pickTab, savePrefs, type LayoutPrefs } from './ui/shell/layout-prefs';
 import { SelectionPanel } from './ui/panels/SelectionPanel';
 import { RegionsPanel } from './ui/panels/RegionsPanel';
@@ -302,6 +304,9 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
     else sideRef.current?.collapse();
   };
   const toggleFocus = () => setPrefs((p) => ({ ...p, focus: !p.focus }));
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  // Ctrl+K works everywhere, also while typing in a field (it is not a character anyone types).
+  useEffect(() => tinykeys(window, { '$mod+KeyK': (e) => (e.preventDefault(), setPaletteOpen((o) => !o)) }), []);
   useEffect(() => {
     focusRef.current = prefs.focus;
     if (prefs.focus) sideRef.current?.collapse();
@@ -574,6 +579,56 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
         { id: 'log', label: t.ui.tabs.log, icon: <ScrollText size={15} />, content: logTab },
       ];
   const tabKey = editing ? 'editTab' : 'playTab';
+  const goToEntity = (id: string) => {
+    const e = world.entities[id];
+    const f = e && world.floors.find((x) => x.id === e.floorId);
+    if (f) patchView({ floorIndex: f.index });
+    setSelected(id);
+    focusOn(id);
+  };
+  const paletteActions = paletteOpen
+    ? buildActions({
+        isGm,
+        editing: editing && !!draft,
+        floors,
+        view,
+        tabs: tabs.map(({ id, label }) => ({ id, label })),
+        panelOpen: prefs.panelOpen,
+        focusMode: prefs.focus,
+        glass: prefs.glass,
+        rulerOn: ruler.active,
+        hasSelection: !!selectedRaw,
+        characters: Object.values(world.entities)
+          .filter((e) => e.kind === 'character' && e.parentId === null)
+          .map((e) => ({ id: e.id, name: e.name, hidden: !!e.gm?.hidden }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+        regions: isGm
+          ? Object.values(world.regions).map((r) => ({ id: r.id, name: r.name, revealed: r.revealedTo === 'all' ? ('all' as const) : r.revealedTo?.length ? ('some' as const) : ('none' as const) }))
+          : [],
+        editorTools: [...TRANSFORM_TOOLS, ...BUILD_TOOLS].map((tool) => ({ tool, label: t.editor.tools[tool] })),
+        do: {
+          view: patchView,
+          tab: (id) => {
+            setPrefs((p) => ({ ...p, [tabKey]: id }));
+            setPanelOpen(true);
+          },
+          panel: setPanelOpen,
+          toggleFocusMode: toggleFocus,
+          glass: (glass) => setPrefs((p) => ({ ...p, glass })),
+          toggleRuler: () => setRuler((r) => (r.active ? { active: false } : { active: true })),
+          focusSelection: () => focusOn(selectedRaw ?? undefined),
+          goTo: goToEntity,
+          enterEditor: () => void enterEditor(),
+          tool: chooseTool,
+          undo,
+          redo,
+          revealRegion: (regionId, to) => {
+            const r = world.regions[regionId];
+            if (r) dispatch({ type: 'setRegionRevealed', regionId, revealedTo: to === 'all' ? 'all' : [] }, to === 'all' ? `${r.name} revelada.` : `${r.name} ocultada.`);
+          },
+        },
+      })
+    : [];
   const activeTab = pickTab(prefs[tabKey], tabs.map((x) => x.id));
   const combat = !editing ? combatStatus(liveWorld, rulesCharacter, DEFAULT_DESLOCAMENTO_M) : null;
   const rulerText_ = ruler.active ? (ruler.from && ruler.to ? rulerText(ruler.from, ruler.to) : t.ui.rulerHint) : null;
@@ -635,6 +690,11 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
                 {isGm && editing && draft && <EditorBar backend={session.editor} onLog={addUiLog} onExit={() => { if (draft) clearDraft(localStorage, draftKey(draft.id, viewer.userId)); setEditing(false); }} />}
                 {isGm && editing && !draft && <span className="hint">{t.editor.loading}</span>}
                 <span className="spacer" />
+                <button type="button" className="search-btn ghost" onClick={() => setPaletteOpen(true)} aria-label={t.palette.open}>
+                  <Search size={16} aria-hidden />
+                  <span>{t.palette.open}</span>
+                  <kbd aria-hidden>Ctrl K</kbd>
+                </button>
                 {import.meta.env.DEV && (
                   <span className="mono dev-chip" title={t.debug}>
                     revisão {world.revision} · {Object.keys(world.entities).length} entidades · {Object.keys(world.regions).length} regiões · {(session.payloadBytes / 1024).toFixed(1)} KB
@@ -714,6 +774,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
 
               <ViewDock floors={floors} view={view} onView={patchView} glass={prefs.glass} onGlass={(glass) => setPrefs((p) => ({ ...p, glass }))} />
               <Toasts log={log} />
+              <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} actions={paletteActions} />
               {!prefs.panelOpen && !prefs.focus && (
                 <div className="panel-open-btn glass">
                   <IconButton label={t.ui.showPanel} side="left" icon={<PanelRightOpen size={18} />} onClick={() => setPanelOpen(true)} />
@@ -740,7 +801,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
               if (!focusRef.current) setPrefs((p) => (p.panelOpen === open ? p : { ...p, panelOpen: open }));
             }}
           >
-            <aside className="sidepanel">
+            <aside className="sidepanel" hidden={!prefs.panelOpen || prefs.focus}>
               <SidePanel tabs={tabs} value={activeTab} onValue={(id) => setPrefs((p) => ({ ...p, [tabKey]: id }))} onCollapse={() => setPanelOpen(false)} />
             </aside>
           </Panel>

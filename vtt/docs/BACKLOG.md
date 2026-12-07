@@ -79,7 +79,7 @@ Tasks listed without an explicit status are **TODO**.
 - **MAP-3b** Investida/corrida as explicit move actions (straight line, 2× / Atletismo) — P2
 - **UI-1** New map interface (docs/specs/UI.md), owner request 2026-12-07, delivered in slices with screenshots:
   - **UI-1a/b/c** Theme + kit, canvas-first shell (tool rail, view dock, tabbed collapsible side panel, focus mode, toasts), editor reorganized — DONE 2026-12-07
-  - **UI-1d** Command palette Ctrl+K (`cmdk`) over one action registry shared with shortcuts and menus — TODO
+  - **UI-1d** Command palette Ctrl+K (`cmdk`) over one action registry shared with shortcuts and menus — DONE 2026-12-07 (`ui/actions.ts`; tinykeys keeps the key handling, the registry shows the same keys)
   - **UI-1e** GM menus: map context menu, "Na mesa" token list, live GM-only `placeToken`/`removeToken`, regions revealed to real players — TODO
 - **MAP-4** Sync with 2D board (blocked squares, tokens) where a scene has both — P2
 - **VTT-064** Postgres (Supabase) `WorldRepository` + Blob/Storage assets → stateless server (Container Apps) — P1

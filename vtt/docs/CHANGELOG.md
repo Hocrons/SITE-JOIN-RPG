@@ -2,6 +2,13 @@
 
 Verified changes only, grouped by milestone/date.
 
+## Map interface, command palette (UI-1d, 2026-12-07)
+
+- Ctrl+K / "Buscar ação": every map action by name (camera, walls, floors, panel tabs, focus mode, ruler, go to a
+  character, GM: edit scene, reveal/hide regions; editor: tools, undo/redo). Word filter ignoring accents.
+- Collapsed side panel hides its content (stays mounted for the rules overlay).
+- Tests: client unit 45 PASS; e2e `ui-shell.spec.ts` 2/2 PASS (chromium).
+
 ## Map interface, slice 1 (UI-1a/b/c, 2026-12-07)
 
 - Canvas-first "dark glass" shell: tool rail (play: select/ruler/focus/edit; editor: tools 1–9), view dock
