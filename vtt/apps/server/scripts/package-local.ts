@@ -8,6 +8,7 @@
  *
  * Output: vtt/dist-local/. Without the env vars, config.json is written with placeholders to fill in.
  */
+import { parseLocalConfig } from '../src/local-host.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -69,12 +70,17 @@ async function main() {
   cpSync(join(vttDir, 'apps', 'client', 'dist'), join(appDir, 'cliente'), { recursive: true });
 
   const config = {
-    siteUrl: process.env.PARATUS_SITE_URL ?? 'https://SEU-SITE.vercel.app',
-    supabaseUrl: process.env.SUPABASE_URL ?? 'https://SEU-PROJETO.supabase.co',
-    supabaseKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_COLE_A_CHAVE_PUBLICA',
+    siteUrl: (process.env.PARATUS_SITE_URL ?? 'https://SEU-SITE.vercel.app').trim().replace(/\/+$/, ''),
+    supabaseUrl: (process.env.SUPABASE_URL ?? 'https://SEU-PROJETO.supabase.co').trim().replace(/\/+$/, ''),
+    supabaseKey: (process.env.SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_COLE_A_CHAVE_PUBLICA').trim(),
   };
   if (/service_role|sb_secret_/.test(config.supabaseKey)) throw new Error('Use the publishable/anon key, never a secret key.');
-  if (!process.env.PARATUS_SITE_URL) console.warn('config.json gets placeholders: fill it before sharing.');
+  const missing = ['PARATUS_SITE_URL', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY'].filter((k) => !process.env[k]?.trim());
+  // In CI a package with placeholders would be published to the GM: refuse.
+  if (missing.length && process.env.CI) throw new Error(`Missing repository variables: ${missing.join(', ')}.`);
+  if (missing.length) console.warn('config.json gets placeholders: fill it before sharing.');
+  const check = parseLocalConfig(config);
+  if (!missing.length && typeof check === 'string') throw new Error(check);
 
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
