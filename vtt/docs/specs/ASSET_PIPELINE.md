@@ -17,7 +17,8 @@ external tool (Blender, Meshy, Tripo, Kenney…) → local cleanup/conversion to
 - Articulated parts are **separate named nodes**; a node's origin is its pivot (hinge line or slide start).
   Names: ASCII `[A-Za-z0-9_.-]`, unique in the file.
 - Allowed required extensions: `KHR_materials_emissive_strength`, `KHR_texture_transform`, `KHR_materials_unlit`,
-  `KHR_mesh_quantization`. Others (e.g. Draco/meshopt) are rejected until their decoders ship (warn when only used).
+  `KHR_mesh_quantization`, `EXT_meshopt_compression` (client decodes with three's MeshoptDecoder, 2026-12-07).
+  Others (e.g. Draco) are rejected (warn when only used).
 
 ## `asset.v1` manifest
 
@@ -78,8 +79,14 @@ they follow the book map rules and can be linked to a site sheet in the inspecto
 
 - `pnpm asset validate <folder> [--json]`: the server's upload checks on a local package (asset.json + GLB); the
   GLB must resolve inside the folder (symlinks included). Exit 0 valid, 1 invalid, 2 usage.
-- `pnpm asset optimize <folder> <new-folder> [--dry-run]`: lossless dedup/weld/prune into a new folder; refuses
-  in-place or existing output; fails if a part node would disappear. Sources are never modified.
+- `pnpm asset optimize <folder> <new-folder> [--dry-run] [--texturas=<px>|--sem-limite-textura] [--sem-meshopt]`:
+  dedup/weld/prune into a new folder; textures larger than the category cap are shrunk (item 512, architecture
+  2048, everything else 1024; `TEXTURE_CAP_PX`; textures within the cap are never re-encoded), then lossless meshopt
+  geometry compression (vertex reorder + `EXT_meshopt_compression`, no quantization). Node transforms are never
+  changed (part pivots stay exact). Refuses in-place or existing output; fails if a part node would disappear.
+  Why: every texture is uploaded uncompressed (2048² ≈ 22 MB of GPU memory with mipmaps, 4096² ≈ 90 MB); on an
+  integrated GPU that is system RAM. Necroterio HD: 52 → 34 MB. KTX2/Basis (GPU-compressed textures) needs
+  KTX-Software `toktx` on the authoring machine: NOT adopted yet.
 - `blender -b -P tools/blender/convert_to_glb.py -- in.fbx out.glb [--dry-run] [--scale 0.01] [--origin-floor]`.
 - Prompts, style guide and generator survey: docs/specs/AI_ASSET_GUIDE.md.
 

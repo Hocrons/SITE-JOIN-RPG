@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { validateAssetDir } from './asset-validate.js';
 import { optimizeAssetDir } from './asset-optimize.js';
+import { createGltfIO } from './gltf-io.js';
+import { readGlbJson } from '@vtt/world-core';
 
 const REF = fileURLToPath(new URL('../../../assets/reference/gaveteiro-antigo/', import.meta.url));
 const tmp: string[] = [];
@@ -42,6 +44,35 @@ describe('asset CLI checks (VTT-044)', () => {
     expect((await optimizeAssetDir(src, src, true)).ok).toBe(false); // in place
     const dry = await optimizeAssetDir(src, join(src, '..', 'never-written'), true);
     expect(dry).toMatchObject({ ok: true, dryRun: true });
+  });
+
+  it('caps oversized textures, compresses geometry with meshopt and keeps every node transform (phase 3)', async () => {
+    const src = copy();
+    const glb = join(src, JSON.parse(readFileSync(join(src, 'asset.json'), 'utf8')).file as string);
+    const io = await createGltfIO();
+    const doc = await io.readBinary(new Uint8Array(readFileSync(glb)));
+    const sharp = (await import('sharp')).default;
+    // noise, not a flat color: prune drops single-color textures
+    const noise = Buffer.from(Array.from({ length: 64 * 32 * 3 }, (_, i) => (i * 7919) % 251));
+    const png = await sharp(noise, { raw: { width: 64, height: 32, channels: 3 } }).png().toBuffer();
+    const big = doc.createTexture('big').setImage(new Uint8Array(png)).setMimeType('image/png');
+    const small = doc.createTexture('small').setImage(new Uint8Array(await sharp(png).resize(8, 4).png().toBuffer())).setMimeType('image/png');
+    const used = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives().map((p) => p.getMaterial()!));
+    used[0]!.setBaseColorTexture(big).setEmissiveTexture(small);
+    writeFileSync(glb, await io.writeBinary(doc));
+    const pose = (d: typeof doc) => d.getRoot().listNodes().map((n) => `${n.getName()}:${n.getWorldMatrix().map((x) => x.toFixed(6))}`);
+    const before = pose(doc);
+
+    const out = join(src, '..', `${src.split('/').pop()}-opt`);
+    tmp.push(out);
+    const r = await optimizeAssetDir(src, out, false, { maxTexture: 16 });
+    expect(r).toMatchObject({ ok: true, resized: ['big 64→16'] }); // 'small' is within the cap: untouched
+    expect(await validateAssetDir(out)).toMatchObject({ ok: true });
+    const bytes = new Uint8Array(readFileSync(join(out, 'model.glb')));
+    expect(readGlbJson(bytes)?.extensionsRequired).toContain('EXT_meshopt_compression');
+    const opt = await io.readBinary(bytes);
+    expect(pose(opt)).toEqual(before);
+    expect(opt.getRoot().listTextures().map((t) => t.getSize())).toEqual(expect.arrayContaining([[16, 8], [8, 4]]));
   });
 });
 

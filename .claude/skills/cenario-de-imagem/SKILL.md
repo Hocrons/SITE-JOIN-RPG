@@ -151,6 +151,9 @@ Só quando o usuário pedir modelos 3D. Verifique `blender --version`; se não h
 4. Ao lado do GLB, escreva `asset.json` (`format: "asset.v1"`, `id` em `[a-z0-9-]`, `dimensions` = `size` do
    prop, `license: { "id": "LicenseRef-own", "author": "<pergunte ou deixe 'Mesa Paratus'>", "generator": "Blender" }`,
    `parts` para portas/gavetas). Valide: `cd vtt && pnpm asset validate "$D/assets/<id>"`.
+   Depois **otimize** (texturas no limite da categoria + geometria comprimida; o mapa fica mais leve em placa
+   integrada): `pnpm asset optimize "$D/assets/<id>" /tmp/<id>-opt && rm -rf "$D/assets/<id>" && mv /tmp/<id>-opt "$D/assets/<id>"`.
+   Exporte do Blender com texturas grandes à vontade: o optimize reduz só o que passa do limite.
 5. **Sempre já posicionados na cena**: no `props` da planta, troque `size`/`color` por `"asset": "assets/<id>"`
    (pasta relativa à planta) e um `rotationDeg` que vire a frente (+Z do modelo = para baixo na imagem; 90 = frente
    para a esquerda, -90 = direita, 180 = para cima) para dentro do cômodo. Encoste pelo fundo: centro a meia

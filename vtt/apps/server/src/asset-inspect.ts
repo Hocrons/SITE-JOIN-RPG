@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { getBounds, NodeIO, type Node as GNode } from '@gltf-transform/core';
+import { getBounds, type Node as GNode } from '@gltf-transform/core';
+import { createGltfIO } from './gltf-io.js';
 import { glbHasExternalRefs, readGlbJson, type AssetReport, type Vec3 } from '@vtt/world-core';
 
 /** Required glTF extensions the client can render (docs/specs/ASSET_PIPELINE.md). */
@@ -8,6 +9,7 @@ export const ALLOWED_REQUIRED_EXTENSIONS = new Set([
   'KHR_texture_transform',
   'KHR_materials_unlit',
   'KHR_mesh_quantization',
+  'EXT_meshopt_compression',
 ]);
 export const MAX_ASSET_NODES = 512;
 export const MAX_TEXTURE_PX = 4096;
@@ -49,7 +51,7 @@ export async function inspectGlb(bytes: Uint8Array): Promise<InspectResult> {
   if (errors.length) return { ok: false, errors };
 
   try {
-    const doc = await new NodeIO().readBinary(bytes);
+    const doc = await (await createGltfIO()).readBinary(bytes);
     const root = doc.getRoot();
     const scene = root.getDefaultScene() ?? root.listScenes()[0];
     if (!scene) return { ok: false, errors: ['O GLB não tem cena.'] };

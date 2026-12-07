@@ -56,7 +56,8 @@ function buildObject(scene: Object3D, visual: AssetVisual): { obj: Object3D; mat
 }
 
 function LoadedAsset({ visual, look }: { visual: AssetVisual; look: MaterialLook }) {
-  const gltf = useGLTF(assetUrl(visual), false, false, (loader) => {
+  // meshopt decoder on (EXT_meshopt_compression from `pnpm asset optimize`); Draco is not accepted by the server.
+  const gltf = useGLTF(assetUrl(visual), false, true, (loader) => {
     if (assetToken) loader.setRequestHeader({ authorization: `Bearer ${assetToken}` });
   });
   const exclude = (visual.exclude ?? []).join('|');

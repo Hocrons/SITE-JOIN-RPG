@@ -47,7 +47,15 @@ Missing / prototype only:
   **Phase 2a DONE** (render on demand + shadow maps only when casters change + room mask O(L) in view space):
   idle 0 frames rendered (was 43–224/s), idle frame 165 calls/1.0 M tris, orbiting Iris Xe 48, RTX 289.
   e2e Chromium 25/25 PASS; Firefox 24/25 (gm-table failed once under load, PASSES alone ×2 and without the change).
-  Next: Phase 2b (shared materials/instancing, BVH picking, React memo, adaptive dpr, GLB cache, bundle split).
+  Then: shadows redrawn once a lowered wall settles (orbit RTX 316). Bottleneck on the Iris Xe found with
+  `PERF_EXPERIMENTS` (JS run in the page): per-pixel lighting (half resolution 185 FPS, no point lights 303), not
+  textures. Lights that do not reach a fragment (other room / out of range) now skip shadow lookup + BRDF: Iris
+  orbit 50 → 61. **Phase 3 DONE (partial)**: `pnpm asset optimize` caps textures by category + lossless meshopt
+  (necroterio HD 52 → 34 MB, now the scenario's assets; originals in `hd/assets-original`, gitignored); server
+  accepts `EXT_meshopt_compression`, client decodes it. KTX2 NOT done (needs `toktx` installed: owner approval).
+  Full e2e 50/50 PASS (Chromium + Firefox), unit + typecheck PASS.
+  Next: Phase 2b (shared materials/instancing, BVH picking, React memo, GLB cache, bundle split); adaptive dpr
+  must not use drei PerformanceMonitor (on-demand frames look like low FPS).
 - UI-1 new map interface (owner request 2026-12-07, docs/specs/UI.md). Slice 1 (UI-1a/b/c) DONE: dark-glass
   theme, tool rail, view dock, tabbed collapsible side panel, focus mode, toasts, editor reorganized. UI-1d Ctrl+K palette DONE. UI-1e GM menus DONE (live `placeToken`/`removeToken`, context menu, "Na mesa" list).
 - Paratus integration (2026-12-06): Supabase identity bridge (`/api/auth/paratus`, mesa = campaign, VTT ids
