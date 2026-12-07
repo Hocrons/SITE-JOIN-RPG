@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { Bounds, OrbitControls } from '@react-three/drei';
-import { Box3, Quaternion, Vector3, type Object3D } from 'three';
+import { Box3, Quaternion, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { ktx2Loader } from '../scene/ktx2';
 import { ASSET_CATEGORIES, glbHasExternalRefs, readGlbJson, type AssetCategory, type Vec3 } from '@vtt/world-core';
 import type { AssetUploadResult, EditorBackend } from '../session/types';
 import { t } from '../ui/strings';
@@ -29,7 +30,15 @@ async function loadLocalGlb(file: File): Promise<Loaded | string> {
   if (!json) return t.wizard.notGlb;
   if (glbHasExternalRefs(json)) return t.wizard.externalRefs;
   try {
-    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, '');
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    if (json.extensionsUsed?.includes('KHR_texture_basisu')) {
+      // KTX2 needs a renderer to pick the GPU format once; this one is only for that.
+      const probe = new WebGLRenderer();
+      loader.setKTX2Loader(ktx2Loader(probe));
+      probe.dispose();
+      probe.forceContextLoss();
+    }
+    const gltf = await loader.parseAsync(buf, '');
     const scene = gltf.scene;
     scene.updateMatrixWorld(true);
     const nodes: WizardNode[] = [];

@@ -6,6 +6,7 @@ import { compressTexture, dedup, prune, reorder, weld } from '@gltf-transform/fu
 import { MeshoptEncoder } from 'meshoptimizer';
 import type { AssetCategory } from '@vtt/world-core';
 import { createGltfIO } from './gltf-io.js';
+import { findToktx, texturesToKtx2 } from './ktx2.js';
 import { validateAssetDir } from './asset-validate.js';
 import { inspectGlb } from './asset-inspect.js';
 
@@ -18,6 +19,8 @@ export type OptimizeResult =
       after: { bytes: number; triangles: number };
       /** Textures shrunk to the cap (name and new size). */
       resized: string[];
+      /** Textures converted to KTX2. */
+      ktx2: number;
     }
   | { ok: false; errors: string[] };
 
@@ -40,6 +43,8 @@ export interface OptimizeOptions {
   maxTexture?: number | false;
   /** Lossless meshopt geometry compression (EXT_meshopt_compression); default true. */
   meshopt?: boolean;
+  /** GPU-compressed KTX2 textures (needs KTX-Software `toktx`, see ktx2.ts); default false. */
+  ktx2?: boolean;
 }
 
 async function shrinkTextures(doc: Document, cap: number): Promise<string[]> {
@@ -72,6 +77,12 @@ export async function optimizeAssetDir(src: string, out: string, dryRun: boolean
   await doc.transform(dedup(), weld(), prune({ keepLeaves: true, keepAttributes: false }));
   const cap = opts.maxTexture ?? TEXTURE_CAP_PX[v.manifest.category as AssetCategory] ?? 2048;
   const resized = cap === false ? [] : await shrinkTextures(doc, cap);
+  let ktx2 = 0;
+  if (opts.ktx2) {
+    const tool = findToktx();
+    if (!tool) return { ok: false, errors: ['KTX2 pedido, mas o toktx (KTX-Software) não foi encontrado. Instale ou defina VTT_TOKTX.'] };
+    ktx2 = await texturesToKtx2(doc, tool);
+  }
   if (opts.meshopt !== false) {
     await doc.transform(reorder({ encoder: MeshoptEncoder }));
     doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
@@ -93,5 +104,6 @@ export async function optimizeAssetDir(src: string, out: string, dryRun: boolean
     before: { bytes: v.report.bytes, triangles: v.report.triangles },
     after: { bytes: bytes.byteLength, triangles: after.report.triangles },
     resized,
+    ktx2,
   };
 }

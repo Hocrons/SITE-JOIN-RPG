@@ -1,5 +1,7 @@
 import { Component, Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import { useGLTF } from '@react-three/drei';
+import { useThree } from '@react-three/fiber';
+import { ktx2Loader } from './ktx2';
 import { Color, Matrix4, Mesh, MeshStandardMaterial, type Material, type Object3D } from 'three';
 import type { AssetVisual } from '@vtt/world-core';
 import type { MaterialLook } from './ProceduralMesh';
@@ -57,8 +59,10 @@ function buildObject(scene: Object3D, visual: AssetVisual): { obj: Object3D; mat
 }
 
 function LoadedAsset({ visual, look }: { visual: AssetVisual; look: MaterialLook }) {
-  // meshopt decoder on (EXT_meshopt_compression from `pnpm asset optimize`); Draco is not accepted by the server.
+  const gl = useThree((s) => s.gl);
+  // meshopt decoder on (EXT_meshopt_compression from `pnpm asset optimize`) and KTX2 textures; no Draco (server).
   const gltf = useGLTF(assetUrl(visual), false, true, (loader) => {
+    loader.setKTX2Loader(ktx2Loader(gl) as never); // three-stdlib GLTFLoader (drei): same KTX2Loader API
     if (assetToken) loader.setRequestHeader({ authorization: `Bearer ${assetToken}` });
   });
   const exclude = (visual.exclude ?? []).join('|');

@@ -10,6 +10,7 @@ export const ALLOWED_REQUIRED_EXTENSIONS = new Set([
   'KHR_materials_unlit',
   'KHR_mesh_quantization',
   'EXT_meshopt_compression',
+  'KHR_texture_basisu',
 ]);
 export const MAX_ASSET_NODES = 512;
 export const MAX_TEXTURE_PX = 4096;
@@ -41,7 +42,7 @@ export async function inspectGlb(bytes: Uint8Array): Promise<InspectResult> {
   if (glbHasExternalRefs(json)) {
     errors.push('O GLB referencia arquivos externos ou URIs; exporte com tudo embutido (buffers e texturas).');
   }
-  if ((json.images ?? []).some((i) => i.mimeType !== 'image/png' && i.mimeType !== 'image/jpeg')) errors.push('Texturas devem ser PNG ou JPEG.');
+  if ((json.images ?? []).some((i) => !['image/png', 'image/jpeg', 'image/ktx2'].includes(i.mimeType ?? ''))) errors.push('Texturas devem ser PNG, JPEG ou KTX2.');
   const unsupported = (json.extensionsRequired ?? []).filter((e) => !ALLOWED_REQUIRED_EXTENSIONS.has(e));
   if (unsupported.length) errors.push(`Extensões obrigatórias não suportadas: ${unsupported.join(', ')}.`);
   if ((json.nodes?.length ?? 0) > MAX_ASSET_NODES) errors.push(`Nós demais (${json.nodes!.length} > ${MAX_ASSET_NODES}).`);

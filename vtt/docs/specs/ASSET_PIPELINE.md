@@ -17,7 +17,8 @@ external tool (Blender, Meshy, Tripo, Kenney…) → local cleanup/conversion to
 - Articulated parts are **separate named nodes**; a node's origin is its pivot (hinge line or slide start).
   Names: ASCII `[A-Za-z0-9_.-]`, unique in the file.
 - Allowed required extensions: `KHR_materials_emissive_strength`, `KHR_texture_transform`, `KHR_materials_unlit`,
-  `KHR_mesh_quantization`, `EXT_meshopt_compression` (client decodes with three's MeshoptDecoder, 2026-12-07).
+  `KHR_mesh_quantization`, `EXT_meshopt_compression` (client decodes with three's MeshoptDecoder, 2026-12-07),
+  `KHR_texture_basisu` (KTX2 images, `image/ktx2`; client KTX2Loader with the Basis transcoder Vite ships).
   Others (e.g. Draco) are rejected (warn when only used).
 
 ## `asset.v1` manifest
@@ -79,14 +80,17 @@ they follow the book map rules and can be linked to a site sheet in the inspecto
 
 - `pnpm asset validate <folder> [--json]`: the server's upload checks on a local package (asset.json + GLB); the
   GLB must resolve inside the folder (symlinks included). Exit 0 valid, 1 invalid, 2 usage.
-- `pnpm asset optimize <folder> <new-folder> [--dry-run] [--texturas=<px>|--sem-limite-textura] [--sem-meshopt]`:
+- `pnpm asset optimize <folder> <new-folder> [--dry-run] [--texturas=<px>|--sem-limite-textura] [--sem-meshopt] [--ktx2]`:
   dedup/weld/prune into a new folder; textures larger than the category cap are shrunk (item 512, architecture
   2048, everything else 1024; `TEXTURE_CAP_PX`; textures within the cap are never re-encoded), then lossless meshopt
   geometry compression (vertex reorder + `EXT_meshopt_compression`, no quantization). Node transforms are never
   changed (part pivots stay exact). Refuses in-place or existing output; fails if a part node would disappear.
   Why: every texture is uploaded uncompressed (2048² ≈ 22 MB of GPU memory with mipmaps, 4096² ≈ 90 MB); on an
-  integrated GPU that is system RAM. Necroterio HD: 52 → 34 MB. KTX2/Basis (GPU-compressed textures) needs
-  KTX-Software `toktx` on the authoring machine: NOT adopted yet.
+  integrated GPU that is system RAM. Necroterio HD: 52 → 34 MB.
+  `--ktx2` (opt-in): GPU-compressed textures via KTX-Software `toktx` (PATH, `VTT_TOKTX` or
+  `~/.local/opt/ktx-software-*`): normal maps UASTC+zstd, everything else ETC1S. Measured on necroterio HD
+  (2026-12-07): same FPS on Iris Xe and RTX 3060, but 49 vs 33 MB, load ~4× slower (transcoding) and +300 MB JS
+  heap, so it is **not the default**; use it only when GPU memory is the limit (very large scenes).
 - `blender -b -P tools/blender/convert_to_glb.py -- in.fbx out.glb [--dry-run] [--scale 0.01] [--origin-floor]`.
 - Prompts, style guide and generator survey: docs/specs/AI_ASSET_GUIDE.md.
 

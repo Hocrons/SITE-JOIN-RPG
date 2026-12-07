@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { validateAssetDir } from './asset-validate.js';
 import { optimizeAssetDir } from './asset-optimize.js';
 import { createGltfIO } from './gltf-io.js';
+import { findToktx } from './ktx2.js';
 import { readGlbJson } from '@vtt/world-core';
 
 const REF = fileURLToPath(new URL('../../../assets/reference/gaveteiro-antigo/', import.meta.url));
@@ -73,6 +74,28 @@ describe('asset CLI checks (VTT-044)', () => {
     const opt = await io.readBinary(bytes);
     expect(pose(opt)).toEqual(before);
     expect(opt.getRoot().listTextures().map((t) => t.getSize())).toEqual(expect.arrayContaining([[16, 8], [8, 4]]));
+  });
+
+  it.skipIf(!findToktx())('converts textures to KTX2 when asked (needs KTX-Software toktx)', async () => {
+    const src = copy();
+    const glb = join(src, 'model.glb');
+    const io = await createGltfIO();
+    const doc = await io.readBinary(new Uint8Array(readFileSync(glb)));
+    const sharp = (await import('sharp')).default;
+    const noise = Buffer.from(Array.from({ length: 64 * 64 * 3 }, (_, i) => (i * 7919) % 251));
+    const png = new Uint8Array(await sharp(noise, { raw: { width: 64, height: 64, channels: 3 } }).png().toBuffer());
+    const used = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives().map((p) => p.getMaterial()!));
+    used[0]!.setBaseColorTexture(doc.createTexture('col').setImage(png).setMimeType('image/png'));
+    const png2 = new Uint8Array(await sharp(png).negate().png().toBuffer()); // different pixels: dedup keeps both
+    used[0]!.setNormalTexture(doc.createTexture('nrm').setImage(png2).setMimeType('image/png'));
+    writeFileSync(glb, await io.writeBinary(doc));
+    const out = join(src, '..', `${src.split('/').pop()}-ktx2`);
+    tmp.push(out);
+    expect(await optimizeAssetDir(src, out, false, { ktx2: true })).toMatchObject({ ok: true, ktx2: 2 });
+    expect(await validateAssetDir(out)).toMatchObject({ ok: true });
+    const json = readGlbJson(new Uint8Array(readFileSync(join(out, 'model.glb'))));
+    expect(json?.extensionsRequired).toContain('KHR_texture_basisu');
+    expect(json?.images?.map((i) => i.mimeType)).toEqual(['image/ktx2', 'image/ktx2']);
   });
 });
 

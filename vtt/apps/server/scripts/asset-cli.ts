@@ -1,6 +1,6 @@
 // Asset package CLI (VTT-044, docs/specs/ASSET_PIPELINE.md). Same checks as the server upload. Never edits sources.
 //   pnpm asset validate <pasta> [--json]
-//   pnpm asset optimize <pasta> <pasta-de-saída> [--dry-run] [--texturas=<px>|--sem-limite-textura] [--sem-meshopt]
+//   pnpm asset optimize <pasta> <pasta-de-saída> [--dry-run] [--texturas=<px>|--sem-limite-textura] [--sem-meshopt] [--ktx2]
 import { resolve } from 'node:path';
 import { validateAssetDir } from '../src/asset-validate.js';
 import { optimizeAssetDir } from '../src/asset-optimize.js';
@@ -15,7 +15,7 @@ const path = (p: string | undefined) => (p ? resolve(base, p) : undefined);
 const kb = (n: number) => `${(n / 1024).toFixed(1)} KB`;
 
 function usage(): never {
-  console.error('Uso:\n  pnpm asset validate <pasta> [--json]\n  pnpm asset optimize <pasta> <saída> [--dry-run] [--texturas=<px>|--sem-limite-textura] [--sem-meshopt]');
+  console.error('Uso:\n  pnpm asset validate <pasta> [--json]\n  pnpm asset optimize <pasta> <saída> [--dry-run] [--texturas=<px>|--sem-limite-textura] [--sem-meshopt] [--ktx2]');
   process.exit(2);
 }
 
@@ -40,6 +40,7 @@ if (cmd === 'validate') {
   const r = await optimizeAssetDir(src, out, flags.has('--dry-run'), {
     maxTexture: flags.has('--sem-limite-textura') ? false : texPx,
     meshopt: !flags.has('--sem-meshopt'),
+    ktx2: flags.has('--ktx2'),
   });
   if (!r.ok) {
     for (const e of r.errors) console.error(`✘ ${e}`);
@@ -47,5 +48,6 @@ if (cmd === 'validate') {
   }
   console.log(`${r.dryRun ? '(simulação) ' : ''}${kb(r.before.bytes)} → ${kb(r.after.bytes)} · triângulos ${r.before.triangles} → ${r.after.triangles}`);
   if (r.resized.length) console.log(`  texturas reduzidas: ${r.resized.join(', ')}`);
+  if (r.ktx2) console.log(`  ${r.ktx2} textura(s) em KTX2 (compressão de GPU)`);
   console.log(r.dryRun ? 'Nada foi escrito.' : `Gravado em ${r.out} (origem intocada).`);
 } else usage();

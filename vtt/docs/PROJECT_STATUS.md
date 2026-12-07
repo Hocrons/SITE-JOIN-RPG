@@ -54,8 +54,13 @@ Missing / prototype only:
   (necroterio HD 52 → 34 MB, now the scenario's assets; originals in `hd/assets-original`, gitignored); server
   accepts `EXT_meshopt_compression`, client decodes it. KTX2 NOT done (needs `toktx` installed: owner approval).
   Full e2e 50/50 PASS (Chromium + Firefox), unit + typecheck PASS.
-  Next: Phase 2b (shared materials/instancing, BVH picking, React memo, GLB cache, bundle split); adaptive dpr
-  must not use drei PerformanceMonitor (on-demand frames look like low FPS).
+  **Phase 2b DONE**: BVH picking (raycast 0.97 → 0.12 ms), adaptive pixel ratio (Iris on a 2× screen orbiting
+  25 → 38 FPS; `PERF_DPR=2`), stats store + stable ctx + memo EntityNode. Measured and NOT done: shared
+  materials/instancing (165 calls/frame, fill-rate bound, no gain), bundle split (client comes from the per-session
+  tunnel origin: no cross-session cache; editor ~60 KB), browser GLB cache (same reason: per-origin storage) →
+  the desktop app will serve client + models locally (phase 4). KTX2 `--ktx2` opt-in (numbers in ASSET_PIPELINE).
+  KTX-Software 4.4.2 tools installed in `~/.local/opt/ktx-software-4.4.2` (owner approved, sha1 checked).
+  Next: Phase 4 (full app).
 - UI-1 new map interface (owner request 2026-12-07, docs/specs/UI.md). Slice 1 (UI-1a/b/c) DONE: dark-glass
   theme, tool rail, view dock, tabbed collapsible side panel, focus mode, toasts, editor reorganized. UI-1d Ctrl+K palette DONE. UI-1e GM menus DONE (live `placeToken`/`removeToken`, context menu, "Na mesa" list).
 - Paratus integration (2026-12-06): Supabase identity bridge (`/api/auth/paratus`, mesa = campaign, VTT ids
