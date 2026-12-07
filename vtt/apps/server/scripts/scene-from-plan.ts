@@ -5,11 +5,16 @@
  * published by the GM.
  *
  *   pnpm --filter @vtt/server scene:plan <plan.json> <out.scene.json>
+ *
+ * A prop with `asset` (an asset package folder, relative to the plan) is placed as that asset's prefab, exactly as
+ * the editor places an imported asset; the GM must have uploaded that asset (`assetVersion`, default 1) first.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { z } from 'zod';
-import { applyEdit, nextFloor, validateWorld, worldToManifest, type EditOp, type Entity, type Point2, type WorldState } from '@vtt/world-core';
+import { applyEdit, instantiatePrefab, nextFloor, prefabFromAsset, regionAt, validateWorld, type PrefabV1, worldToManifest, type EditOp, type Entity, type Point2, type WorldState } from '@vtt/world-core';
 import { parseSceneManifest } from '@vtt/protocol';
+import { validateAssetDir } from '../src/asset-validate.js';
 import { lampOp, mapPieceOp, openingOp, roomOp, stairsOp, wallOp, type IdFactory } from '../../client/src/editor/build-tools.js';
 
 const n = z.number().finite();
@@ -68,12 +73,16 @@ const planSchema = z
                   .object({
                     name: z.string().min(1).max(200),
                     at: pt,
-                    size: z.tuple([n.positive(), n.positive(), n.positive()]),
+                    size: z.tuple([n.positive(), n.positive(), n.positive()]).optional(),
                     rotationDeg: n.default(0),
                     color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#5b4a3a'),
                     hidden: z.boolean().default(false),
+                    /** Asset package folder (asset.json + model.glb), relative to the plan file. */
+                    asset: z.string().min(1).optional(),
+                    assetVersion: z.number().int().positive().default(1),
                   })
-                  .strict(),
+                  .strict()
+                  .refine((p) => p.size || p.asset, { message: 'informe "size" (caixa) ou "asset" (modelo 3D)' }),
               )
               .default([]),
             characters: z.array(token(false)).default([]),
@@ -90,7 +99,7 @@ export type ScenePlan = z.input<typeof planSchema>;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** Builds the world; throws with a pt-BR message naming the plan item that failed. */
-export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada'): WorldState {
+export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada', prefabs: ReadonlyMap<string, PrefabV1> = new Map()): WorldState {
   const plan = centered(planSchema.parse(input));
   let seq = 0;
   const ids: IdFactory = (prefix) => `${prefix}-${(++seq).toString(36)}`;
@@ -143,6 +152,19 @@ export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada'): 
       apply({ type: 'updateEntity', id, patch: { visual: { ...e.visual, size: [r3(Math.abs(x1 - x0)), 0.02, r3(Math.abs(z1 - z0))] } as Entity['visual'] } }, `Terreno difícil ${i + 1}`);
     });
     f.props.forEach((p, i) => {
+      if (p.asset) {
+        const prefab = prefabs.get(p.asset);
+        if (!prefab) throw new Error(`Objeto "${p.name}": asset "${p.asset}" não foi carregado.`);
+        const rootId = ids('asset');
+        const regionId = regionAt(state, floorId, p.at);
+        const entities = instantiatePrefab(prefab, { rootId, floorId, position: [p.at[0], 0, p.at[1]], ...(regionId ? { regionId } : {}) });
+        const root = entities[0]!;
+        root.name = p.name;
+        root.transform.rotation = [0, r3((-p.rotationDeg * Math.PI) / 180), 0];
+        root.gm = { ...root.gm, hidden: p.hidden };
+        apply({ type: 'batch', ops: entities.map((entity) => ({ type: 'addEntity' as const, entity })) }, `Objeto "${p.name}"`);
+        return;
+      }
       const { op, id } = mapPieceOp(state, floorId, p.at, 'terrain', ids); // reuse region lookup, then turn into a prop
       apply(op, `Objeto "${p.name}"`);
       const { terrain: _t, ...components } = state.entities[id]!.components;
@@ -153,7 +175,7 @@ export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada'): 
           patch: {
             name: p.name,
             components,
-            visual: { kind: 'procedural', shape: 'box', size: p.size, color: p.color },
+            visual: { kind: 'procedural', shape: 'box', size: p.size!, color: p.color },
             transform: { position: [p.at[0], 0, p.at[1]], rotation: [0, r3((-p.rotationDeg * Math.PI) / 180), 0], scale: [1, 1, 1] },
             gm: { hidden: p.hidden },
           },
@@ -249,7 +271,21 @@ function wallAt(state: WorldState, floorId: string, p: Point2): Entity | undefin
   return best?.e;
 }
 
-function main(): void {
+/** Loads every asset folder the plan references (validated like an upload) as the prefab the editor would place. */
+async function loadPrefabs(plan: unknown, planDir: string): Promise<Map<string, PrefabV1>> {
+  const out = new Map<string, PrefabV1>();
+  const parsed = planSchema.safeParse(plan);
+  if (!parsed.success) return out; // buildSceneFromPlan reports the schema errors
+  for (const p of parsed.data.floors.flatMap((f) => f.props)) {
+    if (!p.asset || out.has(p.asset)) continue;
+    const r = await validateAssetDir(resolve(planDir, p.asset));
+    if (!r.ok) throw new Error(`Asset "${p.asset}" inválido: ${r.errors.join(' · ')}`);
+    out.set(p.asset, prefabFromAsset(r.manifest, p.assetVersion, r.report));
+  }
+  return out;
+}
+
+async function main(): Promise<void> {
   const [planPath, outPath] = process.argv.slice(2);
   if (!planPath || !outPath) {
     console.error('Uso: pnpm --filter @vtt/server scene:plan <planta.json> <saida.scene.json>');
@@ -257,7 +293,8 @@ function main(): void {
   }
   let state: WorldState;
   try {
-    state = buildSceneFromPlan(JSON.parse(readFileSync(planPath, 'utf8')));
+    const input: unknown = JSON.parse(readFileSync(planPath, 'utf8'));
+    state = buildSceneFromPlan(input, undefined, await loadPrefabs(input, dirname(resolve(planPath))));
   } catch (e) {
     const msg = e instanceof z.ZodError ? e.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('\n') : (e as Error).message;
     console.error(`ERRO na planta:\n${msg}`);
@@ -283,4 +320,4 @@ function main(): void {
   );
 }
 
-if (process.argv[1] && /scene-from-plan\.ts$/.test(process.argv[1])) main();
+if (process.argv[1] && /scene-from-plan\.ts$/.test(process.argv[1])) void main();

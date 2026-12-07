@@ -137,8 +137,14 @@ Só quando o usuário pedir modelos 3D. Verifique `blender --version`; se não h
 4. Ao lado do GLB, escreva `asset.json` (`format: "asset.v1"`, `id` em `[a-z0-9-]`, `dimensions` = `size` do
    prop, `license: { "id": "LicenseRef-own", "author": "<pergunte ou deixe 'Mesa Paratus'>", "generator": "Blender" }`,
    `parts` para portas/gavetas). Valide: `cd vtt && pnpm asset validate "$D/assets/<id>"`.
-5. Para o usuário: no editor, **Assets 3D → Importar asset (GLB + asset.json)**, colocar o objeto e apagar a
-   caixa provisória de mesmo nome.
+5. Para o usuário: no editor, **Assets 3D → Importar asset (GLB + asset.json)** de cada pasta (uma vez; vira a
+   versão 1 no servidor dele).
+6. **Já posicionados na cena**: no `props` da planta, troque `size`/`color` por `"asset": "assets/<id>"` (pasta
+   relativa à planta; `"assetVersion"` padrão 1) e um `rotationDeg` que vire a frente (+Z do modelo = para baixo
+   na imagem; 90 = frente para a esquerda, -90 = direita, 180 = para cima) para dentro do cômodo. Encoste pelo
+   fundo: centro a meia profundidade da face interna da parede. Gere de novo e confira com os modelos na captura:
+   `SCENE_ASSETS=<pasta assets> SCENE_PLAN=<planta> npx playwright test scene-from-plan --project=chromium`.
+   O usuário importa o novo `.scene.json` numa cena nova (ou por cima, se ainda não editou à mão).
 
 ## Etapa 6 (opcional) — Personagens, animais e monstros no Blender
 
