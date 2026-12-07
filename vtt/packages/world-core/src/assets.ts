@@ -11,8 +11,14 @@ export interface AssetPart {
   name: string;
   openable?: Omit<NonNullable<Components['openable']>, 'isOpen'>;
   lockable?: { locked: boolean };
-  container?: { slots: string[] };
+  container?: AssetContainer;
   inspectable?: { title: string; description: string };
+}
+
+/** A container in an asset; `coveredBy` names the part nodes (doors) that must be open to reach its contents. */
+export interface AssetContainer {
+  slots: string[];
+  coveredBy?: string[];
 }
 
 export interface AssetManifestV1 {
@@ -24,7 +30,7 @@ export interface AssetManifestV1 {
   dimensions: Vec3;
   license: { id: string; author: string; source?: string; generator?: string; notes?: string };
   parts?: AssetPart[];
-  root?: { container?: { slots: string[] }; inspectable?: { title: string; description: string }; lockable?: { locked: boolean } };
+  root?: { container?: AssetContainer; inspectable?: { title: string; description: string }; lockable?: { locked: boolean } };
 }
 
 /** Server inspection of a GLB (stored with each asset version). Positions in the asset frame (m, +Y up). */
@@ -66,6 +72,13 @@ export function checkAssetAgainstReport(m: AssetManifestV1, r: AssetReport): { e
   for (const p of m.parts ?? []) {
     for (let n = byName.get(p.node)?.parent ?? null; n; n = byName.get(n)?.parent ?? null) {
       if (partNodes.has(n)) errors.push(`A parte "${p.node}" está dentro da parte "${n}"; partes não podem ser aninhadas.`);
+    }
+  }
+  const openableNodes = new Set((m.parts ?? []).filter((p) => p.openable).map((p) => p.node));
+  const holders: [string, AssetContainer | undefined][] = [['raiz', m.root?.container], ...(m.parts ?? []).map((p): [string, AssetContainer | undefined] => [`parte "${p.name}"`, p.container])];
+  for (const [who, c] of holders) {
+    for (const node of c?.coveredBy ?? []) {
+      if (!openableNodes.has(node)) errors.push(`Recipiente da ${who}: "${node}" não é uma parte que abre (porta/gaveta).`);
     }
   }
   const size = r.bounds.max.map((v, i) => v - r.bounds.min[i]!);
@@ -115,8 +128,13 @@ export function prefabFromAsset(m: AssetManifestV1, version: number, r: AssetRep
   const parts = m.parts ?? [];
   const nodes = new Map(r.nodes.map((n) => [n.name, n]));
   const base = { floorId: 'f', transform: { position: [0, 0, 0] as Vec3, rotation: [0, 0, 0] as Vec3, scale: [1, 1, 1] as Vec3 }, gm: { hidden: false } };
+  const partId = new Map(parts.map((p, i) => [p.node, `part-${i + 1}`]));
+  const container = (c: AssetContainer): NonNullable<Components['container']> => {
+    const cover = (c.coveredBy ?? []).flatMap((node) => partId.get(node) ?? []);
+    return { slots: [...c.slots], ...(cover.length ? { coveredBy: cover } : {}) };
+  };
   const rootComponents: Components = {};
-  if (m.root?.container) rootComponents.container = { slots: [...m.root.container.slots] };
+  if (m.root?.container) rootComponents.container = container(m.root.container);
   if (m.root?.inspectable) rootComponents.inspectable = { ...m.root.inspectable };
   if (m.root?.lockable) rootComponents.lockable = { locked: m.root.lockable.locked };
   if (m.category === 'item') rootComponents.collectible = {};
@@ -142,7 +160,7 @@ export function prefabFromAsset(m: AssetManifestV1, version: number, r: AssetRep
     const components: Components = {};
     if (p.openable) components.openable = { ...p.openable, axis: [...p.openable.axis], isOpen: false };
     if (p.lockable) components.lockable = { locked: p.lockable.locked };
-    if (p.container) components.container = { slots: [...p.container.slots] };
+    if (p.container) components.container = container(p.container);
     if (p.inspectable) components.inspectable = { ...p.inspectable };
     return {
       ...base,

@@ -168,6 +168,17 @@
                   "minLength": 1,
                   "maxLength": 64
                 }
+              },
+              "coveredBy": {
+                "minItems": 1,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9_.-]+$"
+                }
               }
             },
             "required": [
@@ -215,6 +226,17 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 64
+              }
+            },
+            "coveredBy": {
+              "minItems": 1,
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_.-]+$"
               }
             }
           },

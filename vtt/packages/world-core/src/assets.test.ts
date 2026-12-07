@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkAssetAgainstReport, prefabFromAsset, sizeFromDimensions, type AssetManifestV1, type AssetReport } from './assets.js';
 import { instantiatePrefab } from './prefabs.js';
 import { validateWorld } from './validate.js';
+import { isContainerClosed } from './projection.js';
 import { createSampleHouse } from './fixtures/sample-house.js';
 
 const manifest: AssetManifestV1 = {
@@ -57,6 +58,23 @@ describe('asset.v1 (M4, VTT-040/042)', () => {
     }
     expect(validateWorld(s)).toEqual([]);
     expect(s.entities['a2--part-2']!.parentId).toBe('a2');
+  });
+
+  it('a container behind doors is closed until one of its doors opens (coveredBy by node name)', () => {
+    const cabinet: AssetManifestV1 = { ...manifest, root: { container: { slots: ['shelf'], coveredBy: ['Door'] } } };
+    expect(checkAssetAgainstReport(cabinet, report).errors).toEqual([]);
+    const prefab = prefabFromAsset(cabinet, 1, report);
+    expect(prefab.entities[0]!.components.container).toEqual({ slots: ['shelf'], coveredBy: ['part-1'] });
+    const placed = instantiatePrefab(prefab, { rootId: 'arm', floorId: 'floor-0', position: [0, 0, 0] });
+    expect(placed[0]!.components.container!.coveredBy).toEqual(['arm--part-1']);
+    const s = createSampleHouse();
+    for (const e of placed) s.entities[e.id] = e;
+    expect(validateWorld(s)).toEqual([]);
+    expect(isContainerClosed(s, s.entities['arm']!)).toBe(true);
+    s.entities['arm--part-1']!.components.openable!.isOpen = true;
+    expect(isContainerClosed(s, s.entities['arm']!)).toBe(false);
+    const wrong: AssetManifestV1 = { ...manifest, root: { container: { slots: ['shelf'], coveredBy: ['Body'] } } };
+    expect(checkAssetAgainstReport(wrong, report).errors).toEqual(['Recipiente da raiz: "Body" não é uma parte que abre (porta/gaveta).']);
   });
 
   it('character and creature models become tokens under the map rules (hidden monsters)', () => {

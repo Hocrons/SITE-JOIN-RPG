@@ -39,6 +39,11 @@ external tool (Blender, Meshy, Tripo, Kenney…) → local cleanup/conversion to
 }
 ```
 
+A container (root or part) may list `"coveredBy": ["Door", …]`: part nodes that must be openable parts; the placed
+container's `coveredBy` points at those part entities, so its contents stay hidden from players until one of them is
+open (a cabinet whose door is a separate part). A part may be only a container (e.g. a cabinet bay floor) with no
+motion of its own.
+
 Runtime state (open/locked, contents, region) never lives in the manifest. `license.id` is an SPDX id or
 `LicenseRef-own` / `LicenseRef-proprietary`; required. Unknown keys are rejected (no executable content).
 

@@ -8,7 +8,7 @@ export const MAX_ASSET_GLB_BYTES = 32 * 1024 * 1024;
 const finite = z.number().finite();
 const text = (max: number) => z.string().max(max);
 const nodeName = z.string().min(1).max(128).regex(/^[A-Za-z0-9_.-]+$/, 'Nome de nó: use letras, números, _ . -');
-const slots = z.object({ slots: z.array(text(64).min(1)).min(1).max(16) }).strict();
+const slots = z.object({ slots: z.array(text(64).min(1)).min(1).max(16), coveredBy: z.array(nodeName).min(1).max(16).optional() }).strict();
 const inspectable = z.object({ title: text(200), description: text(4000) }).strict();
 const lockable = z.object({ locked: z.boolean() }).strict();
 

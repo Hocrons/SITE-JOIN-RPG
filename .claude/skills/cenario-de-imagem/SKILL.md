@@ -157,7 +157,17 @@ Só quando o usuário pedir modelos 3D. Verifique `blender --version`; se não h
    profundidade da face interna da parede. Vários objetos podem usar o mesmo modelo (ex.: 6 cadeiras iguais = 1
    pasta em `assets/`). Gere de novo (etapa 3) e confira com os modelos na captura:
    `SCENE_ASSETS=<pasta assets> SCENE_PLAN=<planta> npx playwright test scene-from-plan --project=chromium`.
-6. **Nunca peça ao usuário para importar modelo por modelo**: a entrega é a pasta inteira (etapa 4). Antes de
+6. **Móveis que abrem e o que tem dentro.** Portas e gavetas são partes que abrem: em `parts`, `openable`
+   (`hinge`: `axis [0,1,0]`, `openAmount` −1,9 com a dobradiça à esquerda de quem olha a frente, +1,9 à direita;
+   `slide`: `axis [0,0,1]`, `openAmount` em m). Gaveta = parte oca com `container`. Armário com porta = o
+   recipiente (da raiz ou de uma parte "fundo" separada, ex.: `Bay_1`) declara `"coveredBy": ["Door"]`, assim os
+   jogadores só veem o conteúdo com a porta aberta (o servidor esconde). Itens = assets `"category": "item"` pequenos
+   (orçamento 5k triângulos, `root.inspectable` com título e descrição). Na planta, o móvel recebe
+   `"contents": [{ "asset": "assets/<item>", "in": "<nó da parte, ou omitido = o próprio móvel>", "at": [x, y, z],
+   "rotationDeg": 0, "name": "…", "id": "…" }]` com `at` no referencial do modelo (m; x direita, y altura do chão
+   até a base do item, z para a frente do móvel) e, para trancar, `"lock": { "part": "Door", "key": "<id de um
+   conteúdo>" }` (a chave pode estar em outro móvel). Confira com tudo aberto (copie a cena com `isOpen: true`).
+7. **Nunca peça ao usuário para importar modelo por modelo**: a entrega é a pasta inteira (etapa 4). Antes de
    entregar, confira que todo `"asset"` da planta tem `assets/<id>/asset.json` + `model.glb` válidos e que só há um
    `.scene.json` na raiz da pasta.
 

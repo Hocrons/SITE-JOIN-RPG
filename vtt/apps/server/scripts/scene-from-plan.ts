@@ -51,6 +51,32 @@ const TOKEN_SIZE: Record<z.infer<typeof SIZE>, [number, number]> = {
   colossal: [7.5, 10.0],
 };
 
+const n3 = z.tuple([n, n, n]);
+/** An item kept inside a model (drawer, cabinet, shelf): hidden from players while its doors/drawer are closed. */
+const content = z
+  .object({
+    /** Item asset package folder, relative to the plan file. */
+    asset: z.string().min(1),
+    assetVersion: z.number().int().positive().default(1),
+    name: z.string().min(1).max(200).optional(),
+    /** Part node that holds it (e.g. "Drawer_Top"); omitted = the model itself (shelf, inside the cabinet). */
+    in: z.string().min(1).optional(),
+    /** Position in the model's own frame, m: x right, y up from the floor, z toward the model's front. */
+    at: n3,
+    rotationDeg: n.default(0),
+    /** Name other props use to point at this item as their key (`lock.key`). */
+    id: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
+  })
+  .strict();
+const lock = z
+  .object({
+    /** Part node to lock (e.g. "Door"); omitted = the model itself. */
+    part: z.string().min(1).optional(),
+    /** `contents[].id` of the item that opens it, anywhere in the plan; omitted = no key (the GM unlocks it). */
+    key: z.string().min(1).optional(),
+  })
+  .strict();
+
 const planSchema = z
   .object({
     name: z.string().min(1).max(200),
@@ -91,9 +117,14 @@ const planSchema = z
                     /** Asset package folder (asset.json + model.glb), relative to the plan file. */
                     asset: z.string().min(1).optional(),
                     assetVersion: z.number().int().positive().default(1),
+                    /** Items inside (asset props only). */
+                    contents: z.array(content).max(64).default([]),
+                    /** Start locked (asset props only). */
+                    lock: lock.optional(),
                   })
                   .strict()
-                  .refine((p) => p.size || p.asset, { message: 'informe "size" (caixa) ou "asset" (modelo 3D)' }),
+                  .refine((p) => p.size || p.asset, { message: 'informe "size" (caixa) ou "asset" (modelo 3D)' })
+                  .refine((p) => p.asset || (!p.contents.length && !p.lock), { message: '"contents" e "lock" só valem para objetos com "asset"' }),
               )
               .default([]),
             characters: z.array(token(false)).default([]),
@@ -128,6 +159,9 @@ export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada', p
     if (!r.ok) throw new Error(`${what}: ${r.message}`);
     state = r.state;
   };
+
+  const keys = new Map<string, string>(); // contents[].id -> item entity id
+  const locks: { what: string; target: string; key?: string }[] = [];
 
   plan.floors.forEach((f, fi) => {
     if (fi > 0) {
@@ -174,6 +208,37 @@ export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada', p
         root.transform.rotation = [0, r3((-p.rotationDeg * Math.PI) / 180), 0];
         root.gm = { ...root.gm, hidden: p.hidden };
         apply({ type: 'batch', ops: entities.map((entity) => ({ type: 'addEntity' as const, entity })) }, `Objeto "${p.name}"`);
+        const partOf = (node: string | undefined, what: string) => {
+          if (!node) return root;
+          const part = entities.find((e) => e.parentId === root.id && e.visual?.kind === 'asset' && e.visual.node === node);
+          if (!part) throw new Error(`${what}: "${p.name}" não tem a parte "${node}".`);
+          return part;
+        };
+        p.contents.forEach((c, ci) => {
+          const what = `Objeto "${p.name}", conteúdo ${ci + 1}`;
+          const holder = partOf(c.in, what);
+          const slot = holder.components.container?.slots[0];
+          if (!slot) throw new Error(`${what}: "${holder.name}" não guarda objetos.`);
+          const itemPrefab = prefabs.get(c.asset);
+          if (!itemPrefab) throw new Error(`${what}: asset "${c.asset}" não foi carregado.`);
+          const placed = instantiatePrefab(itemPrefab, { rootId: ids('item'), floorId, position: [0, 0, 0] });
+          const item = placed[0]!;
+          const pivot = holder === root ? [0, 0, 0] : holder.transform.position;
+          item.parentId = holder.id;
+          item.slot = slot;
+          item.transform.position = [r3(c.at[0] - pivot[0]!), r3(c.at[1] - pivot[1]!), r3(c.at[2] - pivot[2]!)];
+          item.transform.rotation = [0, r3((-c.rotationDeg * Math.PI) / 180), 0];
+          if (c.name) item.name = c.name;
+          if (c.id) {
+            if (keys.has(c.id)) throw new Error(`${what}: id "${c.id}" repetido.`);
+            keys.set(c.id, item.id);
+          }
+          apply({ type: 'batch', ops: placed.map((entity) => ({ type: 'addEntity' as const, entity })) }, what);
+        });
+        if (p.lock) {
+          const target = partOf(p.lock.part, `Objeto "${p.name}", tranca`);
+          locks.push({ what: `Objeto "${p.name}", tranca`, target: target.id, ...(p.lock.key ? { key: p.lock.key } : {}) });
+        }
         return;
       }
       const { op, id } = mapPieceOp(state, floorId, p.at, 'terrain', ids); // reuse region lookup, then turn into a prop
@@ -227,6 +292,14 @@ export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada', p
     piece(f.characters, 'character', 'Personagem');
     piece(f.creatures, 'creature', 'Criatura');
   });
+
+  for (const l of locks) {
+    const keyItemId = l.key ? keys.get(l.key) : undefined;
+    if (l.key && !keyItemId) throw new Error(`${l.what}: nenhum conteúdo com id "${l.key}".`);
+    const e = state.entities[l.target]!;
+    const lockable = { ...e.components.lockable, locked: true, ...(keyItemId ? { keyItemId } : {}) };
+    apply({ type: 'updateEntity', id: e.id, patch: { components: { ...e.components, lockable } } }, l.what);
+  }
 
   const issues = validateWorld(state);
   if (issues.length) throw new Error(`Cena inválida: ${issues.slice(0, 5).map((i) => i.message).join(' · ')}`);
@@ -293,7 +366,8 @@ async function loadPrefabs(plan: unknown, planDir: string): Promise<Map<string, 
   const out = new Map<string, PrefabV1>();
   const parsed = planSchema.safeParse(plan);
   if (!parsed.success) return out; // buildSceneFromPlan reports the schema errors
-  for (const p of parsed.data.floors.flatMap((f) => [...f.props, ...f.characters, ...f.creatures])) {
+  const contents = parsed.data.floors.flatMap((f) => f.props.flatMap((p) => p.contents));
+  for (const p of [...parsed.data.floors.flatMap((f) => [...f.props, ...f.characters, ...f.creatures]), ...contents]) {
     if (!p.asset || out.has(p.asset)) continue;
     const r = await validateAssetDir(resolve(planDir, p.asset));
     if (!r.ok) throw new Error(`Asset "${p.asset}" inválido: ${r.errors.join(' · ')}`);
