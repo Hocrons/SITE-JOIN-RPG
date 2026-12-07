@@ -2,6 +2,12 @@
 
 Verified changes only, grouped by milestone/date.
 
+## Paratus — GM program self-update (2026-12-07)
+
+- Fixed starter `sistema/iniciar.mjs` updates the app from this repo's `mapa3d-vN` releases (checksum, safe
+  paths, Node minimum), keeps two updates, rolls back a version that does not start; offline keeps the installed
+  one. Unit tests PASS; Linux package run PASS (simulated v2 ran; broken v2 rolled back to the bundled app).
+
 ## Paratus — scene from an image (2026-12-06)
 
 - Editor "Importar pasta do cenário": one folder (scene + `assets/<id>/` packages) uploads every model and imports

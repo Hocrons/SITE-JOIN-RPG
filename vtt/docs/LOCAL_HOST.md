@@ -26,6 +26,20 @@ Supabase continuam iguais.
 Baixar `Mapa3D-Paratus-windows.zip` (ou `-linux.tar.gz`), **extrair** a pasta e seguir o `LEIA-ME.txt`:
 dois cliques em "Iniciar Mapa 3D", esperar "PRONTO!", deixar a janela aberta durante a sessão.
 
+## Atualização automática (desde mapa3d-v2)
+- O pacote tem um iniciador fixo (`sistema/iniciar.mjs`, `src/start-local.ts`) e o app (`sistema/app/`). Ao abrir,
+  o iniciador consulta as Releases **deste repositório** (`config.json` → `atualizacoes`), escolhe a maior
+  `mapa3d-vN` acima da instalada, baixa só `mapa3d-app.json.gz` (~2 MB) e confere com o
+  `mapa3d-app.json.gz.sha256` da mesma release; caminhos com `..`/absolutos e Node mais antigo que o exigido são
+  recusados (`src/updater.ts`). Instala em `sistema/atualizacoes/<tag>/` (guarda as duas últimas).
+- Falha de rede ou arquivo ruim → usa a versão que já tem. Versão nova que não abre → volta para a anterior
+  sozinha. Node e cloudflared não se atualizam (versão que precisar de Node novo pede o pacote completo).
+- Publicar uma atualização = criar a tag `mapa3d-vN` seguinte (o workflow anexa o arquivo de atualização).
+  Pacotes `dev` (montados sem tag) não se atualizam.
+- Confiança: quem consegue publicar Releases neste repositório consegue mandar código para o PC do mestre
+  (mesmo nível de confiança de baixar o pacote manualmente). Proteja a conta do GitHub com 2FA.
+- O pacote `mapa3d-v1` não tem o iniciador: baixe a v2 uma vez; daí em diante é automático.
+
 ## Limites conhecidos
 - O endereço muda a cada vez que o programa abre; o site atualiza sozinho pelo navegador do mestre.
 - Túnel rápido da Cloudflare: gratuito, sem garantia de disponibilidade (feito para testes/uso pessoal).

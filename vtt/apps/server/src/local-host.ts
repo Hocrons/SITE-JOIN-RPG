@@ -29,6 +29,7 @@ export function parseLocalConfig(raw: unknown): LocalConfig | string {
   if (!url(c.supabaseUrl)) return 'config.json: "supabaseUrl" precisa ser o endereço do Supabase.';
   if (typeof c.supabaseKey !== 'string' || c.supabaseKey.length < 20) return 'config.json: "supabaseKey" (chave pública) está faltando.';
   if (/service_role|sb_secret_/.test(c.supabaseKey)) return 'config.json: use a chave PÚBLICA (publishable/anon), nunca a secreta.';
+  if (c.atualizacoes !== undefined && (typeof c.atualizacoes !== 'string' || !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(c.atualizacoes))) return 'config.json: "atualizacoes" deve ser "dono/repositório".';
   return {
     siteUrl: (c.siteUrl as string).replace(/\/+$/, ''),
     supabaseUrl: (c.supabaseUrl as string).replace(/\/+$/, ''),
@@ -90,11 +91,11 @@ function startTunnel(bin: string, port: number): { child: ChildProcess; url: Pro
   return { child, url };
 }
 
-async function main(): Promise<void> {
-  const here = dirname(fileURLToPath(import.meta.url)); // <root>/sistema/app
-  const sistema = resolve(here, '..');
-  const root = resolve(sistema, '..');
-  say('=== Mapa 3D (Paratus) ===');
+/** Runs the program. `root` = package folder (config.json), `appDir` = folder of this app (servidor.mjs, cliente/). */
+export async function runLauncher(opts: { root: string; appDir: string; version: string }): Promise<void> {
+  const { root, appDir: here } = opts;
+  const sistema = join(root, 'sistema');
+  say(`=== Mapa 3D (Paratus) — versão ${opts.version} ===`);
   const cfgPath = join(root, 'config.json');
   if (!existsSync(cfgPath)) throw new Error(`Não achei ${cfgPath}.`);
   const cfg = parseLocalConfig(JSON.parse(readFileSync(cfgPath, 'utf8')));
@@ -163,6 +164,12 @@ async function main(): Promise<void> {
     say('Não consegui abrir o acesso pela internet. Confira a conexão e abra o programa de novo.');
     await stop();
   }
+}
+
+/** Old packages (before the starter) run `sistema/app/servidor.mjs` directly. */
+async function main(): Promise<void> {
+  const here = dirname(fileURLToPath(import.meta.url)); // <root>/sistema/app
+  await runLauncher({ root: resolve(here, '..', '..'), appDir: here, version: 'antiga' });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

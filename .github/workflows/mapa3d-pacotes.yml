@@ -31,20 +31,23 @@ jobs:
           PARATUS_SITE_URL: ${{ vars.PARATUS_SITE_URL }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          # Tag builds are versioned (self-update on); manual runs are "dev" (no self-update).
+          MAPA3D_VERSION: ${{ startsWith(github.ref, 'refs/tags/mapa3d-v') && github.ref_name || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: mapa3d-pacotes
           path: |
             vtt/dist-local/*.zip
             vtt/dist-local/*.tar.gz
+            vtt/dist-local/mapa3d-app.json.gz*
       - if: startsWith(github.ref, 'refs/tags/mapa3d-v')
         # The release may already exist when the tag was created from the GitHub page (Releases → Draft a new release).
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist-local/*.zip dist-local/*.tar.gz --clobber
+            gh release upload "$GITHUB_REF_NAME" dist-local/*.zip dist-local/*.tar.gz dist-local/mapa3d-app.json.gz* --clobber
             gh release edit "$GITHUB_REF_NAME" --prerelease
           else
-            gh release create "$GITHUB_REF_NAME" dist-local/*.zip dist-local/*.tar.gz --prerelease --title "Mapa 3D ($GITHUB_REF_NAME)" --notes "Baixe o arquivo do seu sistema, extraia e leia o LEIA-ME."
+            gh release create "$GITHUB_REF_NAME" dist-local/*.zip dist-local/*.tar.gz dist-local/mapa3d-app.json.gz* --prerelease --title "Mapa 3D ($GITHUB_REF_NAME)" --notes "Baixe o arquivo do seu sistema, extraia e leia o LEIA-ME."
           fi
         env:
           GH_TOKEN: ${{ github.token }}

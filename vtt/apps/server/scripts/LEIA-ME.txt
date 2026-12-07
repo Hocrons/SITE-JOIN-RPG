@@ -19,6 +19,13 @@ AVISOS DO WINDOWS
 - O antivírus pode perguntar sobre "cloudflared": é o programa que cria o acesso pela internet
   (gratuito, da Cloudflare). Permita.
 
+ATUALIZAÇÕES (automáticas)
+- Toda vez que abre, o programa procura uma versão nova do mapa e se atualiza sozinho
+  (alguns segundos). Não precisa baixar de novo.
+- Sem internet, ou se a atualização der problema, ele abre com a versão que já tem.
+- Só é preciso baixar o pacote inteiro de novo se a janela pedir ("baixe o pacote completo").
+- Para desligar: no config.json, troque  "atualizarSozinho": true  por  false.
+
 ONDE FICAM AS CENAS
 - Windows: %LOCALAPPDATA%\ParatusMapa3D   (copie essa pasta para fazer backup)
 - Linux:   ~/.local/share/paratus-mapa3d

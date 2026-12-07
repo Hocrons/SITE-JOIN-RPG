@@ -9,6 +9,8 @@
  * Output: vtt/dist-local/. Without the env vars, config.json is written with placeholders to fill in.
  */
 import { parseLocalConfig } from '../src/local-host.js';
+import { APP_ASSET, bundleFolder, SUM_ASSET, tagNumber } from '../src/updater.js';
+import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -68,11 +70,29 @@ async function main() {
     logLevel: 'warning',
   });
   cpSync(join(vttDir, 'apps', 'client', 'dist'), join(appDir, 'cliente'), { recursive: true });
+  // Version of this app: the release tag in CI (mapa3d-vN, enables self-update), "dev" for local builds.
+  const version = process.env.MAPA3D_VERSION?.trim() || 'dev';
+  if (version !== 'dev' && tagNumber(version) === null) throw new Error(`MAPA3D_VERSION must be mapa3d-vN, got ${version}`);
+  writeFileSync(join(appDir, 'versao.txt'), version);
+  // Fixed starter (never updated): self-update, then runs the newest app (src/start-local.ts, src/updater.ts).
+  const starterDir = mkdtempSync(join(tmpdir(), 'mapa3d-starter-'));
+  await build({
+    entryPoints: [join(serverDir, 'src', 'start-local.ts')],
+    outfile: join(starterDir, 'iniciar.mjs'),
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    legalComments: 'none',
+    logLevel: 'warning',
+  });
 
   const config = {
     siteUrl: (process.env.PARATUS_SITE_URL ?? 'https://SEU-SITE.vercel.app').trim().replace(/\/+$/, ''),
     supabaseUrl: (process.env.SUPABASE_URL ?? 'https://SEU-PROJETO.supabase.co').trim().replace(/\/+$/, ''),
     supabaseKey: (process.env.SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_COLE_A_CHAVE_PUBLICA').trim(),
+    // Releases of this repository are the only update source (GitHub Actions sets GITHUB_REPOSITORY).
+    ...(version !== 'dev' && process.env.GITHUB_REPOSITORY ? { atualizacoes: process.env.GITHUB_REPOSITORY, atualizarSozinho: true } : {}),
   };
   if (/service_role|sb_secret_/.test(config.supabaseKey)) throw new Error('Use the publishable/anon key, never a secret key.');
   const missing = ['PARATUS_SITE_URL', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY'].filter((k) => !process.env[k]?.trim());
@@ -84,6 +104,10 @@ async function main() {
 
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
+  // Update file for programs already installed: the app folder as one checked file (+ its SHA-256).
+  const appGz = gzipSync(bundleFolder(appDir, version, Number(nodeVersion.slice(1).split('.')[0])), { level: 9 });
+  writeFileSync(join(outDir, APP_ASSET), appGz);
+  writeFileSync(join(outDir, SUM_ASSET), `${sha256(appGz)}  ${APP_ASSET}\n`);
   const readme = readFileSync(join(serverDir, 'scripts', 'LEIA-ME.txt'), 'utf8')
     .replace('{NODE}', nodeVersion)
     .replace('{CLOUDFLARED}', cf.tag_name);
@@ -93,6 +117,7 @@ async function main() {
     const sistema = join(root, 'sistema');
     mkdirSync(join(sistema, 'node'), { recursive: true });
     cpSync(appDir, join(sistema, 'app'), { recursive: true });
+    cpSync(join(starterDir, 'iniciar.mjs'), join(sistema, 'iniciar.mjs'));
     writeFileSync(join(root, 'config.json'), JSON.stringify(config, null, 2) + '\n');
     const tmp = mkdtempSync(join(tmpdir(), 'mapa3d-node-'));
     if (target === 'windows') {
@@ -110,7 +135,7 @@ async function main() {
         'chcp 65001 >nul',
         'title Mapa 3D - Paratus (deixe esta janela aberta durante a sessao)',
         'cd /d "%~dp0"',
-        '"sistema\\node\\node.exe" --disable-warning=ExperimentalWarning "sistema\\app\\servidor.mjs"',
+        '"sistema\\node\\node.exe" --disable-warning=ExperimentalWarning "sistema\\iniciar.mjs"',
         'echo.',
         'pause',
         '',
@@ -132,7 +157,7 @@ async function main() {
       const sh = [
         '#!/bin/sh',
         'cd "$(dirname "$0")"',
-        './sistema/node/node --disable-warning=ExperimentalWarning ./sistema/app/servidor.mjs',
+        './sistema/node/node --disable-warning=ExperimentalWarning ./sistema/iniciar.mjs',
         'printf "\\nPressione Enter para fechar..."; read _',
         '',
       ].join('\n');
@@ -150,6 +175,7 @@ async function main() {
     console.log(`ok: ${root}`);
   }
   rmSync(appDir, { recursive: true, force: true });
+  rmSync(starterDir, { recursive: true, force: true });
 }
 
 await main();
