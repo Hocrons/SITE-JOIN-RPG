@@ -12,3 +12,4 @@ export * from './movement.js';
 export * from './assets.js';
 export * from './map-rules.js';
 export * from './map-grid.js';
+export * from './scene-pack.js';

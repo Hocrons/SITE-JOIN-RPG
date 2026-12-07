@@ -114,6 +114,8 @@ export const t = {
     export: 'Exportar JSON',
     exportWarning: 'O arquivo exportado contém segredos do mestre (itens ocultos, notas). Não compartilhe com jogadores. Continuar?',
     import: 'Importar JSON',
+    importFolder: 'Importar pasta do cenário',
+    importFolderHint: 'Pasta com a cena (.scene.json) e os modelos em assets/<id>/ (asset.json + model.glb). Envia todos os modelos e importa a cena de uma vez. Pasta só com modelos: envia para a biblioteca sem mexer na cena.',
     importInvalid: 'Arquivo inválido',
     exit: 'Sair do editor',
     exitDirty: 'Há alterações não publicadas. Sair e descartá-las?',

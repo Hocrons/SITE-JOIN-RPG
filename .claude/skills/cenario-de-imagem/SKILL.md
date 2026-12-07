@@ -38,7 +38,17 @@ Pedidos possíveis — escolha as etapas:
 ## Etapa 2 — Escrever a planta (`planta.json`)
 
 Pasta de trabalho: `vtt/cenarios/<nome-curto>/` (está no `.gitignore`: o repositório é público e o mapa pode ser
-privado; nunca faça commit dela). Copie a imagem para lá se ajudar.
+privado; nunca faça commit dela). Copie a imagem para lá se ajudar. **Essa pasta é o que o mestre importa de uma
+vez** no editor ("Importar pasta do cenário"), então mantenha sempre esta organização:
+
+```
+vtt/cenarios/<nome>/
+  planta.json               a planta (esta etapa)
+  <nome>.scene.json         a cena gerada (etapa 3) — UMA só na raiz da pasta
+  assets/<id>/asset.json    cada modelo 3D (etapas 5 e 6), com model.glb ao lado
+  assets/<id>/model.glb     (thumb.png opcional, PNG até 256 KiB)
+  blender/…                 scripts e prévias (o editor ignora)
+```
 
 Coordenadas em **metros**, vistas de cima, como na imagem: **x para a direita, z para baixo**. Pode usar a origem no
 canto superior esquerdo; o gerador centraliza tudo sozinho (`"center": false` desliga).
@@ -111,9 +121,12 @@ cd vtt && pnpm --filter @vtt/server scene:plan "$D/planta.json" "$D/<nome>.scene
 ## Etapa 4 — Entregar ao usuário
 
 Explique em poucas linhas:
-1. Onde está o arquivo `.scene.json`.
-2. Como usar: no mapa 3D, entrar como mestre → **Editar cena** → **Importar JSON** → conferir → **Publicar**.
-   (Importar substitui o rascunho da cena aberta: use uma cena nova — botão **Nova cena** — para não perder outra.)
+1. Onde está a pasta do cenário (`vtt/cenarios/<nome>`, caminho completo).
+2. Como usar: no mapa 3D, entrar como mestre → **Nova cena** → **Editar cena** → **Importar pasta do cenário** →
+   escolher a pasta `<nome>` → esperar "Pasta importada… N de N modelos 3D enviados" → conferir → **Publicar**.
+   Um clique envia todos os modelos 3D e coloca tudo no lugar; importar de novo a mesma pasta não duplica modelos.
+   (Importar substitui o rascunho da cena aberta: por isso a **Nova cena** antes.) Sem modelos 3D, também dá para
+   usar **Importar JSON** com o `.scene.json`.
 3. As suposições (escala, o que ficou oculto, o que foi interpretado) e o que revisar no editor (G move, E gira).
 4. Depois de publicar: vincular os tokens às fichas no inspetor (seção "Regras do mapa"), revelar cômodos
    conforme a investigação avança e mostrar cada monstro (desmarcar "oculto") quando ele aparecer.
@@ -137,14 +150,15 @@ Só quando o usuário pedir modelos 3D. Verifique `blender --version`; se não h
 4. Ao lado do GLB, escreva `asset.json` (`format: "asset.v1"`, `id` em `[a-z0-9-]`, `dimensions` = `size` do
    prop, `license: { "id": "LicenseRef-own", "author": "<pergunte ou deixe 'Mesa Paratus'>", "generator": "Blender" }`,
    `parts` para portas/gavetas). Valide: `cd vtt && pnpm asset validate "$D/assets/<id>"`.
-5. Para o usuário: no editor, **Assets 3D → Importar asset (GLB + asset.json)** de cada pasta (uma vez; vira a
-   versão 1 no servidor dele).
-6. **Já posicionados na cena**: no `props` da planta, troque `size`/`color` por `"asset": "assets/<id>"` (pasta
-   relativa à planta; `"assetVersion"` padrão 1) e um `rotationDeg` que vire a frente (+Z do modelo = para baixo
-   na imagem; 90 = frente para a esquerda, -90 = direita, 180 = para cima) para dentro do cômodo. Encoste pelo
-   fundo: centro a meia profundidade da face interna da parede. Gere de novo e confira com os modelos na captura:
+5. **Sempre já posicionados na cena**: no `props` da planta, troque `size`/`color` por `"asset": "assets/<id>"`
+   (pasta relativa à planta) e um `rotationDeg` que vire a frente (+Z do modelo = para baixo na imagem; 90 = frente
+   para a esquerda, -90 = direita, 180 = para cima) para dentro do cômodo. Encoste pelo fundo: centro a meia
+   profundidade da face interna da parede. Vários objetos podem usar o mesmo modelo (ex.: 6 cadeiras iguais = 1
+   pasta em `assets/`). Gere de novo (etapa 3) e confira com os modelos na captura:
    `SCENE_ASSETS=<pasta assets> SCENE_PLAN=<planta> npx playwright test scene-from-plan --project=chromium`.
-   O usuário importa o novo `.scene.json` numa cena nova (ou por cima, se ainda não editou à mão).
+6. **Nunca peça ao usuário para importar modelo por modelo**: a entrega é a pasta inteira (etapa 4). Antes de
+   entregar, confira que todo `"asset"` da planta tem `assets/<id>/asset.json` + `model.glb` válidos e que só há um
+   `.scene.json` na raiz da pasta.
 
 ## Etapa 6 (opcional) — Personagens, animais e monstros no Blender
 
@@ -169,16 +183,19 @@ Mesmo fluxo da etapa 5 (script `bpy` → GLB → `asset.json` → `pnpm asset va
 6. **Confira o modelo**: renderize uma imagem de prévia no próprio script (câmera isométrica, fundo neutro,
    `bpy.ops.render.render(write_still=True)` para `"$D/assets/<id>/previa.png"`), leia a imagem e ajuste até
    ficar fiel à referência e legível em tamanho pequeno.
-7. Para o usuário: **Assets 3D → Importar asset (GLB + asset.json)** e colocar pela estante de prefabs. O objeto
-   colocado já é um token: anda pelas regras, aparece no painel "Regras do mapa" e pode ser vinculado a uma ficha no
-   inspetor; **criaturas entram ocultas** (o mestre revela). Se já havia uma miniatura provisória com o mesmo nome na
-   cena, apague-a.
+7. **Na planta**: em `characters`/`creatures`, acrescente `"asset": "assets/<id>"` ao token. Ele continua com o
+   que a planta decidiu (nome, posição, para onde olha, tamanho do livro, visão, oculto, anotação) e ganha a
+   aparência do modelo. Gere de novo e entregue a pasta inteira (etapa 4). O token anda pelas regras, aparece no
+   painel "Regras do mapa" e pode ser vinculado a uma ficha no inspetor; **criaturas entram ocultas**.
+8. **Modelos avulsos** (sem cenário): entregue uma pasta `vtt/cenarios/<nome>/assets/<id>/…` **sem** `.scene.json`.
+   O mestre usa **Importar pasta do cenário** e escolhe essa pasta: todos os modelos vão de uma vez para a
+   biblioteca (Assets 3D), sem mexer na cena aberta; depois ele usa "Colocar" em cada um no painel Assets 3D.
 
 ## Não faça
 
 - Não commite `vtt/cenarios/`, imagens do usuário nem cenas geradas; não publique nada na internet.
 - Não grave direto no banco nem use endpoints de desenvolvimento para substituir cenas: o caminho é o
-  "Importar JSON" do editor, feito pelo mestre.
+  "Importar pasta do cenário" (ou "Importar JSON") do editor, feito pelo mestre.
 - Não invente regras do jogo nem dados de ficha (PV, Defesa, ataques); criaturas e personagens são só tokens.
 - Não copie personagens, monstros ou mapas de obras protegidas; nada de pessoas reais sem o pedido do próprio usuário
   sobre ele mesmo.

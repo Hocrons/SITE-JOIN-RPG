@@ -7,12 +7,14 @@
  *   pnpm --filter @vtt/server scene:plan <plan.json> <out.scene.json>
  *
  * A prop with `asset` (an asset package folder, relative to the plan) is placed as that asset's prefab, exactly as
- * the editor places an imported asset; the GM must have uploaded that asset (`assetVersion`, default 1) first.
+ * the editor places an imported asset; tokens (characters/creatures) with `asset` keep their plan data and take the
+ * model's look. The GM imports the whole folder in the editor ("Importar pasta do cenário"): every model is uploaded
+ * and the scene is pointed at the versions the server returns (`assetVersion` only matters for "Importar JSON").
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { z } from 'zod';
-import { applyEdit, instantiatePrefab, nextFloor, prefabFromAsset, regionAt, validateWorld, type PrefabV1, worldToManifest, type EditOp, type Entity, type Point2, type WorldState } from '@vtt/world-core';
+import { applyEdit, instantiatePrefab, placeAssetsInScene, nextFloor, prefabFromAsset, regionAt, validateWorld, type PrefabV1, worldToManifest, type EditOp, type Entity, type Point2, type WorldState } from '@vtt/world-core';
 import { parseSceneManifest } from '@vtt/protocol';
 import { validateAssetDir } from '../src/asset-validate.js';
 import { lampOp, mapPieceOp, openingOp, roomOp, stairsOp, wallOp, type IdFactory } from '../../client/src/editor/build-tools.js';
@@ -33,6 +35,9 @@ const token = (hiddenByDefault: boolean) =>
       rotationDeg: n.default(0),
       hidden: z.boolean().default(hiddenByDefault),
       notes: z.string().max(2000).optional(),
+      /** Asset package folder (asset.json + model.glb, category character/creature), relative to the plan file. */
+      asset: z.string().min(1).optional(),
+      assetVersion: z.number().int().positive().default(1),
     })
     .strict();
 
@@ -206,6 +211,12 @@ export function buildSceneFromPlan(input: unknown, sceneId = 'cena-importada', p
           },
           what,
         );
+        if (c.asset) {
+          // the placeholder decided name, facing, size, senses and secrecy; the model replaces only the look
+          const prefab = prefabs.get(c.asset);
+          if (!prefab) throw new Error(`${what}: asset "${c.asset}" não foi carregado.`);
+          state = placeAssetsInScene(state, [{ entityId: id, assetId: c.asset }], { [c.asset]: prefab }).state;
+        }
       });
     piece(f.characters, 'character', 'Personagem');
     piece(f.creatures, 'creature', 'Criatura');
@@ -276,7 +287,7 @@ async function loadPrefabs(plan: unknown, planDir: string): Promise<Map<string, 
   const out = new Map<string, PrefabV1>();
   const parsed = planSchema.safeParse(plan);
   if (!parsed.success) return out; // buildSceneFromPlan reports the schema errors
-  for (const p of parsed.data.floors.flatMap((f) => f.props)) {
+  for (const p of parsed.data.floors.flatMap((f) => [...f.props, ...f.characters, ...f.creatures])) {
     if (!p.asset || out.has(p.asset)) continue;
     const r = await validateAssetDir(resolve(planDir, p.asset));
     if (!r.ok) throw new Error(`Asset "${p.asset}" inválido: ${r.errors.join(' · ')}`);

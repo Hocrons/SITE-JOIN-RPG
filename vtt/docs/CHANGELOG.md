@@ -4,6 +4,11 @@ Verified changes only, grouped by milestone/date.
 
 ## Paratus — scene from an image (2026-12-06)
 
+- Editor "Importar pasta do cenário": one folder (scene + `assets/<id>/` packages) uploads every model and imports
+  the scene pointed at the server versions (`remapAssetVersions`); identical re-uploads reuse the version; a folder
+  of models only fills the library. Plan tokens (characters/creatures) accept `asset` too. Unit + e2e
+  `scene-folder.spec.ts` PASS (Firefox + Chromium).
+
 - Skill `cenario-de-imagem` (repo `.claude/skills/`): image → plan JSON → `pnpm --filter @vtt/server scene:plan`
   (editor builders, centered, hidden rooms by default) → editor "Importar JSON"; optional Blender props (GLB +
   asset.json). Unit tests + e2e `scene-from-plan.spec.ts` PASS. Blender part NOT RUN (Blender not installed).

@@ -336,6 +336,11 @@ export class SqliteWorldRepository implements WorldRepository {
   saveAssetVersion(ownerId: string, manifest: AssetManifestV1, report: AssetReport, thumb?: Uint8Array): number | undefined {
     const prev = this.db.prepare('SELECT owner_id, latest FROM assets WHERE id = ?').get(manifest.id) as { owner_id: string; latest: number } | undefined;
     if (prev && prev.owner_id !== ownerId) return undefined;
+    // Same file and same asset.json as the latest version (e.g. importing a scene folder again): reuse it.
+    if (prev) {
+      const last = this.db.prepare('SELECT manifest, sha256 FROM asset_versions WHERE asset_id = ? AND version = ?').get(manifest.id, prev.latest) as { manifest: string; sha256: string } | undefined;
+      if (last && last.sha256 === report.sha256 && last.manifest === JSON.stringify(manifest)) return prev.latest;
+    }
     const version = (prev?.latest ?? 0) + 1;
     const now = new Date().toISOString();
     this.db.exec('BEGIN');

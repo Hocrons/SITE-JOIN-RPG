@@ -1,10 +1,11 @@
 import { MapRuleFields } from './MapRuleFields';
 import { useEffect, useRef, useState } from 'react';
-import { assignRoomRegionOps, closeOpeningOps, worldToManifest, type EditOp, type Entity, type EntityPatch, type LightingPreset, type LightSource, type Vec3 } from '@vtt/world-core';
+import { assignRoomRegionOps, closeOpeningOps, remapAssetVersions, worldToManifest, type EditOp, type Entity, type EntityPatch, type LightingPreset, type LightSource, type Vec3 } from '@vtt/world-core';
 import { parseSceneManifest } from '@vtt/protocol';
 import type { EditorBackend } from '../session/types';
 import { t } from '../ui/strings';
 import { NEW_REGION, type BuildTool } from './build-tools';
+import { groupSceneFolder } from './scene-folder';
 import type { EditorTool } from './actions';
 import { editorStore, redo, undo, useEditor, useEditorHistory } from './editor-store';
 import { duplicateEntity, removeEntity } from './actions';
@@ -41,6 +42,8 @@ export function EditorToolbar(props: ToolbarProps) {
   const { canUndo, canRedo } = useEditorHistory();
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = useState('');
 
   const publish = async () => {
     const draft = editorStore.getState().draft;
@@ -89,6 +92,66 @@ export function EditorToolbar(props: ToolbarProps) {
     }
     const result = editorStore.getState().apply({ type: 'replaceWorld', state: parsed.state });
     onLog(result.ok, result.ok ? `Importado: ${file.name}` : result.message);
+  };
+
+  /** Uploads every model of the folder, then imports its scene pointed at the versions the server returned. */
+  const importFolder = async (list: File[]) => {
+    const files = list.map((file) => ({ path: file.webkitRelativePath || file.name, file, size: file.size }));
+    const folder = groupSceneFolder(files);
+    if (!folder.scene && (!folder.assets.length || folder.problems.length)) {
+      onLog(false, `${t.editor.importInvalid}: ${folder.problems.join(' · ') || 'a pasta não tem cena (.scene.json) nem modelos (assets/<id>/asset.json + model.glb).'}`);
+      return;
+    }
+    let parsed: ReturnType<typeof parseSceneManifest> | null = null;
+    if (folder.scene) {
+      try {
+        parsed = parseSceneManifest(JSON.parse(await folder.scene.file.text()));
+      } catch {
+        onLog(false, `${t.editor.importInvalid}: ${folder.scene.path} não é JSON.`);
+        return;
+      }
+    }
+    if (parsed && !parsed.ok) {
+      onLog(false, `${t.editor.importInvalid}: ${parsed.issues.slice(0, 3).map((i) => `${i.path} ${i.message}`).join(' · ')}`);
+      return;
+    }
+    setBusy(true);
+    const versions: Record<string, number> = {};
+    const failed: string[] = [...folder.problems];
+    let sent = 0;
+    try {
+      for (const [i, a] of folder.assets.entries()) {
+        setProgress(`Enviando modelos 3D: ${i + 1} de ${folder.assets.length}…`);
+        const r = await backend.uploadAsset(await a.manifest.text(), a.model, false, a.thumb ?? null);
+        if (r.ok && r.id && r.version) {
+          versions[r.id] = r.version;
+          sent++;
+        }
+        else failed.push(`${a.dir}: ${r.ok ? 'sem versão' : [r.message, ...r.errors.slice(0, 2)].join(' — ')}`);
+      }
+      // models already in the library (not in this folder) keep their latest version
+      for (const s of await backend.listAssets().catch(() => [])) if (versions[s.id] === undefined) versions[s.id] = s.version;
+    } catch (err) {
+      failed.push(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+      setProgress('');
+    }
+    if (!parsed || !folder.scene) {
+      // models only: they go to the library (Assets 3D); the open scene is untouched
+      onLog(sent > 0, `${sent} de ${folder.assets.length} modelos 3D enviados para a biblioteca (Assets 3D). A cena aberta não mudou.`);
+      for (const f of failed) onLog(false, `Modelo com problema: ${f}`);
+      return;
+    }
+    const { state, unknown } = remapAssetVersions(parsed.state, versions);
+    const result = editorStore.getState().apply({ type: 'replaceWorld', state });
+    if (!result.ok) {
+      onLog(false, result.message);
+      return;
+    }
+    onLog(true, `Pasta importada: ${folder.scene.path.split('/').pop()} · ${sent} de ${folder.assets.length} modelos 3D enviados. Confira e clique em Publicar.`);
+    for (const f of failed) onLog(false, `Modelo com problema: ${f}`);
+    if (unknown.length) onLog(false, `A cena usa modelos que não estão na pasta nem na biblioteca: ${unknown.join(', ')} (aparecem como caixa).`);
   };
 
   const exit = () => {
@@ -171,6 +234,24 @@ export function EditorToolbar(props: ToolbarProps) {
       <div className="btn-row">
         <button onClick={exportJson}>{t.editor.export}</button>
         <button onClick={() => fileRef.current?.click()}>{t.editor.import}</button>
+        <button onClick={() => folderRef.current?.click()} disabled={busy} title={t.editor.importFolderHint}>
+          {t.editor.importFolder}
+        </button>
+        <input
+          ref={(el) => {
+            folderRef.current = el;
+            el?.setAttribute('webkitdirectory', '');
+          }}
+          type="file"
+          multiple
+          hidden
+          aria-label={t.editor.importFolder}
+          onChange={(e) => {
+            const list = e.target.files ? [...e.target.files] : [];
+            e.target.value = '';
+            if (list.length) void importFolder(list);
+          }}
+        />
         <input
           ref={fileRef}
           type="file"
@@ -184,6 +265,11 @@ export function EditorToolbar(props: ToolbarProps) {
         />
         <button onClick={exit}>{t.editor.exit}</button>
       </div>
+      {progress && (
+        <p className="hint" role="status">
+          {progress}
+        </p>
+      )}
       <p className="hint">{t.editor.hint}</p>
     </section>
   );

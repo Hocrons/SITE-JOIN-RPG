@@ -73,6 +73,7 @@ describe('asset library (M4, VTT-040)', () => {
     expect(readdirSync(dir).filter((f) => f.endsWith('.glb'))).toEqual([]);
 
     expect((await upload(gm, MANIFEST)).json()).toMatchObject({ id: 'gaveteiro-antigo', version: 1 });
+    expect((await upload(gm, MANIFEST)).json()).toMatchObject({ version: 1 }); // identical re-import reuses the version
     const badThumb = await upload(gm, { ...MANIFEST, name: 'Gaveteiro v2' }, GLB, '', Buffer.from('GIF89a not a png'));
     expect(badThumb.json().errors[0]).toContain('PNG');
     expect((await upload(gm, { ...MANIFEST, name: 'Gaveteiro v2' }, GLB, '', tinyPng(256, 256))).json().version).toBe(2);

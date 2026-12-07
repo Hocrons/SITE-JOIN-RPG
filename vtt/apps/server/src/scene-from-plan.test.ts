@@ -31,4 +31,16 @@ describe('scene from a floor plan (skill cenario-de-imagem)', () => {
     p.floors[0].doors.push([50, 50]);
     expect(() => buildSceneFromPlan(p)).toThrow(/Porta 3/);
   });
+
+  it('a monster with a 3D model keeps the plan decisions (hidden, size, senses, notes)', () => {
+    const p = example();
+    p.floors[0].creatures = [{ at: [9, 1.5], name: 'Aberração', size: 'grande', sense: 'escuro', notes: 'n', asset: 'assets/aberracao' }];
+    const prefab = {
+      format: 'prefab.v1', id: 'asset-aberracao', name: 'Aberração', version: 1,
+      entities: [{ id: 'root', kind: 'character', name: 'Aberração', floorId: 'f', parentId: null, transform: { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] }, visual: { kind: 'asset', assetId: 'aberracao', version: 1, size: [2.4, 3, 2.4] }, components: { movable: {}, creature: { size: 'medio' } }, gm: { hidden: false } }],
+    };
+    const s = buildSceneFromPlan(p, 'x', new Map([['assets/aberracao', prefab as never]]));
+    const m = Object.values(s.entities).find((e) => e.name === 'Aberração')!;
+    expect(m).toMatchObject({ kind: 'character', visual: { kind: 'asset', assetId: 'aberracao' }, gm: { hidden: true, notes: 'n' }, components: { creature: { size: 'grande', sense: 'escuro' } } });
+  });
 });
