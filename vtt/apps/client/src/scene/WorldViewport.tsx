@@ -5,7 +5,7 @@ import type { ProjectedEntity, ProjectedWorld, Vec3 } from '@vtt/world-core';
 import { ENVIRONMENTS, pickShadowLights } from './lighting';
 import { applyRoomMask, updateRoomMaskUniforms } from './room-mask';
 import { captureObject, viewportCapture } from './capture';
-import { EntityNode, type SceneContext } from './EntityNode';
+import { EntityNode, type MapHit, type SceneContext } from './EntityNode';
 import { EditGizmo, GIZMO_SIZE, type GizmoSpec } from './EditGizmo';
 import { DevProbe } from './DevProbe';
 import { RulesOverlayMesh } from './RulesOverlayMesh';
@@ -34,6 +34,8 @@ export interface WorldViewportProps {
   markers?: Vec3[];
   /** Book map rules overlay (movement, range, ruler) on its floor. */
   rulesOverlay?: RulesOverlay | null;
+  /** GM map menu: right click without dragging (right-drag still pans the camera). */
+  onMapContextMenu?: (hit: MapHit, screen: { x: number; y: number }) => void;
 }
 
 const PRESETS: Record<CameraPreset, { pos: Vec3 }> = {
@@ -101,7 +103,8 @@ function RoomMaskUpdater() {
   return null;
 }
 
-export function WorldViewport({ world, view, selectedId, extraSelected, onSelect, onFloorClick, onStats, focus = null, gizmo = null, onStructureClick, buildPlane = null, markers = [], rulesOverlay = null }: WorldViewportProps) {
+export function WorldViewport({ world, view, selectedId, extraSelected, onSelect, onFloorClick, onStats, focus = null, gizmo = null, onStructureClick, buildPlane = null, markers = [], rulesOverlay = null, onMapContextMenu }: WorldViewportProps) {
+  const rightDown = useRef<{ x: number; y: number } | null>(null);
   const childrenOf = useMemo(() => {
     const map = new Map<string, ProjectedEntity[]>();
     for (const e of Object.values(world.entities)) {
@@ -118,12 +121,31 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
   const activeFloor = floors.find((f) => f.index === view.floorIndex) ?? floors[0];
 
   const shadowLights = useMemo(() => pickShadowLights(world, view.floorIndex), [world, view.floorIndex]);
-  const ctx: SceneContext = { world, childrenOf, selectedId, extraSelected, shadowLights, view, onSelect, onFloorClick, onStructureClick };
+  const mapMenu = onMapContextMenu
+    ? (hit: MapHit, ne: MouseEvent) => {
+        const d = rightDown.current;
+        rightDown.current = null;
+        if (!d || Math.hypot(ne.clientX - d.x, ne.clientY - d.y) > 5) return; // it was a pan
+        onMapContextMenu(hit, { x: ne.clientX, y: ne.clientY });
+      }
+    : undefined;
+  const ctx: SceneContext = { world, childrenOf, selectedId, extraSelected, shadowLights, view, onSelect, onFloorClick, onStructureClick, onMapContextMenu: mapMenu };
   const env = ENVIRONMENTS[world.settings.lighting ?? 'outdoor'];
   const elevation = activeFloor?.elevation ?? 0;
 
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ position: [11, 12, 11], fov: 45 }} onPointerMissed={() => onSelect(null)}>
+    <Canvas
+      shadows
+      dpr={[1, 2]}
+      camera={{ position: [11, 12, 11], fov: 45 }}
+      onPointerMissed={() => onSelect(null)}
+      onPointerDown={(e) => {
+        if (e.button === 2) rightDown.current = { x: e.clientX, y: e.clientY };
+      }}
+      onContextMenu={(e) => {
+        if (onMapContextMenu) e.preventDefault();
+      }}
+    >
       <RoomMaskUpdater />
       <CaptureBridge />
       <color attach="background" args={[env.background]} />

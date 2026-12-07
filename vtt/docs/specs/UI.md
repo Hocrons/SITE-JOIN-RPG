@@ -1,6 +1,6 @@
 # Map interface (UI-1) — spec
 
-Status: slices a–d done 2026-12-07; e (GM menus) next. Owner decisions: "dark glass" look, live GM-only token commands,
+Status: slices a–e done 2026-12-07. Owner decisions: "dark glass" look, live GM-only token commands,
 delivery in slices with screenshots. Research basis: canvas-first editors (Figma/Spline, Lucid "fixed /
 contextual / modal" UI layers), Roll20 left toolbar after its redesign research, Foundry "hide UI", Unity
 selection-driven actions menu.
@@ -21,10 +21,18 @@ selection-driven actions menu.
 - **Toasts** (`ui/shell/Toasts.tsx`): latest event for a few seconds; the full list is in "Registro".
 - **Side panel** (`ui/shell/SidePanel.tsx`, right, `react-resizable-panels`, collapsible, 300–620 px): tabs
   stay mounted (hidden when inactive) so the rules overlay keeps working.
-  - Play: Seleção · Regras · Mesa (GM: regions) · Personagem (player: inventory) · Registro.
+  - Play: Seleção · Regras · Mesa (GM, `ui/panels/TablePanel.tsx`) · Personagem (player: inventory) · Registro.
+  - **Mesa** (GM): "Na mesa" list of character tokens (`ui/table-tokens.ts`, projected state only) with filters
+    Todos/Jogadores/NPCs/Criaturas/Ocultos and per token focus, reveal/hide, remove (inline confirmation);
+    "Adicionar personagem" / creature → next floor click places it (Esc cancels). Regions: reveal to all, hide,
+    or "Revelar a…" the real players (token controllers + people online, never the GM).
   - Editor: Propriedades (inspector) · Cena (floors, outliner, layers, lighting, snap, files) · Biblioteca
     (prefabs, assets) · Registro.
   - Narrow panel (< 470 px, container query): inactive tabs show only the icon (text kept for screen readers).
+- **GM map menu** (right click without dragging, play mode; `ui/shell/MapContextMenu.tsx`, Radix dropdown at the
+  pointer; right-drag still pans): floor → add character / hidden creature / a sheet of the campaign (Paratus) /
+  measure from here; token or object → focus, reveal/hide, measure, remove (characters, confirmed).
+  Players get no menu; the server refuses `placeToken`/`removeToken` from them anyway.
 - **Ruler**: rail button; points on the floor or on a character/object (measures from where it stands).
 - **Command palette** (Ctrl+K anywhere, or "Buscar ação" in the top bar, `ui/shell/CommandPalette.tsx`, `cmdk`):
   actions from `ui/actions.ts` `buildActions` (pure; GM/editor actions only for the GM; characters from the
@@ -48,7 +56,8 @@ danger, purple for GM secrets, green for "your turn". Inter (self-hosted). Trans
 ## Tests
 
 - Unit: `ui/shell/layout-prefs.test.ts`, `ui/actions.test.ts`.
-- E2E: `ui-shell.spec.ts` (collapse/expand, focus mode, persistence, palette, player sees no GM actions).
+- E2E: `gm-table.spec.ts` (live tokens, map menu, hidden creature never reaches the player, reveal to one player),
+  `ui-shell.spec.ts` (collapse/expand, focus mode, persistence, palette, player sees no GM actions).
 - `ui-perf.spec.ts` (`UI_PERF=1`) prints the frame rate with glass on/off (2026-12-07: 22 vs 23 fps, headless).
 - E2E: tabs are opened with `openTab(page, name)` (e2e/tests/helpers.ts); `ui-screens.spec.ts` captures
   screenshots for review (`UI_SHOTS=<label>`).

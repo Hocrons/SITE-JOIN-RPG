@@ -2,6 +2,20 @@
 
 Verified changes only, grouped by milestone/date.
 
+## Map interface, GM menus (UI-1e, 2026-12-07)
+
+- Live GM-only commands `placeToken` / `removeToken` (world-core, protocol, server room path): creatures start
+  hidden and never reach players until revealed; removal drops carried items where the token stood.
+- "Mesa" tab: "Na mesa" token list with filters and focus/reveal/hide/remove; add character/creature by clicking
+  the floor; fog regions revealed to all, hidden, or to named real players (test buttons "Só A" removed).
+- Right click on the map (GM, play mode): add character/creature/campaign sheet here, measure from here; on a
+  token/object: focus, reveal/hide, measure, remove (confirmed). Ctrl+K gains "Adicionar personagem/criatura".
+- Editor tools 7/8 reuse the shared `tokenEntity` builder.
+- Tests: unit PASS (world-core 74, protocol 7, client 46, server 40), typecheck PASS, build PASS; e2e full suite
+  Firefox + Chromium 49 PASS, 3 FAIL: `builder` firefox (page reloaded because a source file was edited during
+  the run; PASS on rerun) and the other session's temporary `tmp-open.spec.ts` (×2, not part of this change).
+  `gm-table.spec.ts` PASS on both browsers.
+
 ## Map interface, command palette (UI-1d, 2026-12-07)
 
 - Ctrl+K / "Buscar ação": every map action by name (camera, walls, floors, panel tabs, focus mode, ruler, go to a

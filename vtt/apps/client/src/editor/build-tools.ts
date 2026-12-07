@@ -14,6 +14,7 @@ import {
   type Point2,
   type Vec3,
   type WorldState,
+  tokenEntity,
 } from '@vtt/world-core';
 
 export const WALL_END_SNAP_M = 0.2;
@@ -96,9 +97,7 @@ export function mapPieceOp(draft: WorldState, floorId: string, p: Point2, kind: 
   const entity: Entity =
     kind === 'terrain'
       ? { ...base, kind: 'prop', name: 'Terreno difícil', visual: { kind: 'procedural', shape: 'box', size: [3, 0.02, 3], color: '#5a3d22' }, components: { terrain: { difficult: true } }, gm: { hidden: false } }
-      : kind === 'creature'
-        ? { ...base, kind: 'character', name: 'Criatura', visual: { kind: 'procedural', shape: 'creature', size: [0.7, 2.1, 0.7], color: '#120d12' }, components: { creature: { size: 'medio' }, movable: {} }, gm: { hidden: true } }
-        : { ...base, kind: 'character', name: 'Agente', visual: { kind: 'procedural', shape: 'miniature', size: [0.5, 1.7, 0.5], color: '#3f6e8c' }, components: { container: { slots: ['inventory'], private: true }, movable: {}, creature: { size: 'medio' } }, gm: { hidden: false } };
+      : tokenEntity(draft, { id, kind, floorId, position: base.transform.position, name: kind === 'creature' ? 'Criatura' : 'Agente' });
   return { op: { type: 'addEntity', entity }, id };
 }
 

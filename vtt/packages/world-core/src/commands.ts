@@ -2,7 +2,8 @@ import { cellKey, reachable } from './map-rules.js';
 import { footprintOf, gridRulesFor, sizeOf } from './map-grid.js';
 import type { Entity, EntityId, RegionId, UserId, Vec3, Viewer, WorldState } from './model.js';
 import { isContainerClosed, isVisibleTo } from './projection.js';
-import { regionAt } from './builders.js';
+import { regionAt, tokenEntity, type TokenKind } from './builders.js';
+import { SIZES, type SizeCategory } from './map-rules.js';
 import { stairsDestination, standError, walkError } from './movement.js';
 
 export type WorldCommand =
@@ -17,7 +18,22 @@ export type WorldCommand =
   /** Turns a switchable (lamp) on/off. Any viewer who can see it (VTT-037). */
   | { type: 'toggle'; entityId: EntityId; on: boolean }
   /** GM only: combat from the site (MAP-3). Changing round or turn resets the meters spent. */
-  | { type: 'syncCombat'; active: boolean; round: number; turnRef: string | null; deslocamentoM: Record<string, number> };
+  | { type: 'syncCombat'; active: boolean; round: number; turnRef: string | null; deslocamentoM: Record<string, number> }
+  /** GM only, live (UI-1e): puts a character or creature token on the map. Creatures start hidden. */
+  | {
+      type: 'placeToken';
+      entityId: EntityId;
+      kind: TokenKind;
+      floorId: string;
+      position: Vec3;
+      name: string;
+      size?: SizeCategory;
+      hidden?: boolean;
+      externalCharacterRef?: { system: string; id: string };
+      controlledBy?: UserId[];
+    }
+  /** GM only, live (UI-1e): takes a token off the map; what it carried is dropped where it stood. */
+  | { type: 'removeToken'; entityId: EntityId };
 
 export type CommandErrorCode = 'NOT_FOUND' | 'FORBIDDEN' | 'INVALID' | 'LOCKED' | 'CONFLICT';
 
@@ -25,7 +41,7 @@ export type CommandResult =
   | { ok: true; state: WorldState; changed: EntityId[]; regionsChanged: RegionId[] }
   | { ok: false; code: CommandErrorCode; message: string };
 
-const GM_ONLY: ReadonlySet<WorldCommand['type']> = new Set(['setHidden', 'setRegionRevealed', 'setLocked', 'syncCombat']);
+const GM_ONLY: ReadonlySet<WorldCommand['type']> = new Set(['setHidden', 'setRegionRevealed', 'setLocked', 'syncCombat', 'placeToken', 'removeToken']);
 
 const fail = (code: CommandErrorCode, message: string): CommandResult => ({ ok: false, code, message });
 
@@ -243,6 +259,40 @@ export function applyCommand(state: WorldState, actor: Viewer, cmd: WorldCommand
         components: { ...target.components, lockable: { ...target.components.lockable, locked: cmd.locked } },
       };
       return { ok: true, state: withEntities(state, [updated]), changed: [updated.id], regionsChanged: [] };
+    }
+
+    case 'placeToken': {
+      if (state.entities[cmd.entityId]) return fail('CONFLICT', 'Já existe algo com este id.');
+      if (!state.floors.some((f) => f.id === cmd.floorId)) return fail('NOT_FOUND', 'Andar não encontrado.');
+      if (cmd.kind !== 'character' && cmd.kind !== 'creature') return fail('INVALID', 'Tipo inválido.');
+      if (!cmd.position.every((v) => Number.isFinite(v) && Math.abs(v) <= 10_000)) return fail('INVALID', 'Posição inválida.');
+      const name = cmd.name.trim();
+      if (!name || name.length > 80) return fail('INVALID', 'Nome inválido.');
+      if (cmd.size !== undefined && !Object.hasOwn(SIZES, cmd.size)) return fail('INVALID', 'Tamanho inválido.');
+      if ((cmd.controlledBy?.length ?? 0) > 16) return fail('INVALID', 'Jogadores demais.');
+      const token = tokenEntity(state, { ...cmd, id: cmd.entityId, name });
+      return { ok: true, state: withEntities(state, [token]), changed: [token.id], regionsChanged: [] };
+    }
+
+    case 'removeToken': {
+      const target = state.entities[cmd.entityId];
+      if (!target) return fail('NOT_FOUND', 'Entidade não encontrada.');
+      if (target.kind !== 'character' || target.parentId !== null || target.structure) return fail('INVALID', 'Só dá para remover personagens e criaturas.');
+      const [x, , z] = target.transform.position;
+      const region = regionAt(state, target.floorId, [x, z]);
+      const entities = { ...state.entities };
+      delete entities[target.id];
+      const dropped: EntityId[] = [];
+      // what it carried falls where it stood (never deleted with the token)
+      for (const e of Object.values(state.entities)) {
+        if (e.parentId !== target.id) continue;
+        const { slot: _slot, regionId: _r, ...rest } = e;
+        entities[e.id] = { ...rest, parentId: null, floorId: target.floorId, transform: { ...e.transform, position: [x, 0, z] }, ...(region ? { regionId: region } : {}) };
+        dropped.push(e.id);
+      }
+      const combat = state.combat?.spentM[target.id] !== undefined ? { ...state.combat, spentM: Object.fromEntries(Object.entries(state.combat.spentM).filter(([k]) => k !== target.id)) } : state.combat;
+      const next: WorldState = { ...state, revision: state.revision + 1, entities, ...(combat ? { combat } : {}) };
+      return { ok: true, state: next, changed: [target.id, ...dropped], regionsChanged: [] };
     }
 
     case 'setRegionRevealed': {

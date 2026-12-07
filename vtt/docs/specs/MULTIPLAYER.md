@@ -57,6 +57,14 @@ sequenceDiagram
   S-->>P: snapshot (latest projected state from DB)
 ```
 
+## Live GM token commands (UI-1e)
+
+`placeToken {entityId, kind: character|creature, floorId, position, name, size?, hidden?, externalCharacterRef?,
+controlledBy?}` and `removeToken {entityId}` are GM-only (`GM_ONLY` in world-core `commands.ts`) and run through
+the normal room path (validate → save → per-viewer projected delta). Ids are VTT-owned (`personagem-…`,
+`criatura-…`); a sheet is only an `externalCharacterRef`. Creatures start hidden, so players get no delta for them
+until revealed. `removeToken` accepts only root characters and drops what they carried where they stood.
+
 ## Data separation
 
 Ephemeral: presence, connections, dev tokens (in memory). Durable: scene state JSON + revision, users, memberships,

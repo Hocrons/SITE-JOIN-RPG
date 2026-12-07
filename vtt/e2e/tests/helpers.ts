@@ -60,6 +60,14 @@ export async function clickWorld(page: Page, point: Vec3, opts: { shift?: boolea
   await page.waitForTimeout(150);
 }
 
+/** Right click without dragging at a world point (GM map menu, UI-1e). */
+export async function rightClickWorld(page: Page, point: Vec3): Promise<void> {
+  await page.waitForFunction(() => !!(window as any).__vttProbe);
+  const p = await page.evaluate((w) => (window as any).__vttProbe.point(w), point);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.click(p.x, p.y, { button: 'right' });
+}
+
 export async function publish(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect(page.locator('.log li').first()).toContainText('Cena publicada');

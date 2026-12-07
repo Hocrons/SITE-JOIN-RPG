@@ -23,6 +23,16 @@ describe('parseClientMessage', () => {
     expect(parseClientMessage('{"v":1,"type":"command","requestId":"r","command":{"type":"move","entityId":"pc-a","position":[1e400,0,0]}}').ok).toBe(false);
     expect(ok({ v: 1, type: 'command', requestId: 'r', command: { type: 'open', entityId: 'a', extra: true } })).toBe(false);
   });
+
+  it('GM token commands (UI-1e): shape checked here, authorization in world-core', () => {
+    const place = { type: 'placeToken', entityId: 'tok-1', kind: 'creature', floorId: 'floor-0', position: [1, 0, 2], name: 'Criatura', size: 'grande' };
+    expect(ok({ v: 1, type: 'command', requestId: 'r', command: place })).toBe(true);
+    expect(ok({ v: 1, type: 'command', requestId: 'r', command: { ...place, externalCharacterRef: { system: 'paratus', id: 'p1' }, controlledBy: ['paratus-pc:p1'] } })).toBe(true);
+    expect(ok({ v: 1, type: 'command', requestId: 'r', command: { type: 'removeToken', entityId: 'pc-a' } })).toBe(true);
+    for (const bad of [{ kind: 'wall' }, { size: 'gigante' }, { name: '' }, { name: 'x'.repeat(81) }, { components: {} }, { controlledBy: Array(17).fill('u') }]) {
+      expect(ok({ v: 1, type: 'command', requestId: 'r', command: { ...place, ...bad } }), JSON.stringify(bad)).toBe(false);
+    }
+  });
 });
 
 import { createSampleHouse, worldToManifest } from '@vtt/world-core';

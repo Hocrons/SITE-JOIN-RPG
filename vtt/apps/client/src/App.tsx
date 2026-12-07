@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels';
-import { Backpack, Crosshair, Library, ListTree, Map as MapIcon, MousePointer2, PanelRightOpen, Plus, ScrollText, Search, SlidersHorizontal, Swords, Users } from 'lucide-react';
+import { Backpack, Crosshair, Library, ListTree, Map as MapIcon, MousePointer2, PanelRightOpen, Plus, ScrollText, Search, Eye, EyeOff, Ghost, Ruler, Trash, UserPlus, SlidersHorizontal, Swords, Users } from 'lucide-react';
 import type { ProjectedEntity, Vec3 } from '@vtt/world-core';
 import type { ProjectedWorld, Viewer } from '@vtt/world-core';
 import { extractPrefab, instantiatePrefab, projectWorld, regionAt, SAMPLE_USERS, updatePrefabInstances, type PrefabV1 } from '@vtt/world-core';
@@ -41,7 +41,11 @@ import { CommandPalette } from './ui/shell/CommandPalette';
 import { buildActions } from './ui/actions';
 import { initials, loadPrefs, pickTab, savePrefs, type LayoutPrefs } from './ui/shell/layout-prefs';
 import { SelectionPanel } from './ui/panels/SelectionPanel';
-import { RegionsPanel } from './ui/panels/RegionsPanel';
+import { TablePanel } from './ui/panels/TablePanel';
+import { MapContextMenu, type MenuEntry } from './ui/shell/MapContextMenu';
+import { newTokenId } from './ui/table-tokens';
+import type { MapHit } from './scene/EntityNode';
+import { PARATUS_SYSTEM, pcUserId, useSheets } from './session/paratus-sheets';
 import { LogPanel } from './ui/panels/LogPanel';
 import { InventoryPanel } from './ui/panels/InventoryPanel';
 
@@ -140,6 +144,11 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const [stats, setStats] = useState<FrameStats | null>(null);
   const [rulesOverlay, setRulesOverlay] = useState<RulesOverlay | null>(null);
   const [ruler, setRuler] = useState<RulerState>({ active: false });
+  /** GM live placement (UI-1e): the next floor click puts this token there. */
+  const [livePlace, setLivePlace] = useState<{ kind: 'character' | 'creature'; name: string; sheetId?: string; pc?: boolean } | null>(null);
+  const [mapMenu, setMapMenu] = useState<{ x: number; y: number; hit: MapHit } | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const sheets = useSheets();
   const [focus, setFocus] = useState<FocusRequest | null>(null);
 
   const selected = selectedRaw ? world.entities[selectedRaw] : undefined;
@@ -326,6 +335,81 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
     if (target) setFocus({ target, nonce: Date.now() });
   };
 
+  /** GM live token (placeToken, UI-1e). Point: floor click (world y) or menu (floor-local); only x/z are used. */
+  const placeTokenAt = (spec: { kind: 'character' | 'creature'; name: string; sheetId?: string; pc?: boolean }, floorId: string, point: Vec3) => {
+    const entityId = newTokenId(spec.kind);
+    dispatch(
+      {
+        type: 'placeToken',
+        entityId,
+        kind: spec.kind,
+        floorId,
+        position: [round(point[0]), 0, round(point[2])],
+        name: spec.name,
+        ...(spec.sheetId ? { externalCharacterRef: { system: PARATUS_SYSTEM, id: spec.sheetId }, ...(spec.pc ? { controlledBy: [pcUserId(spec.sheetId)] } : {}) } : {}),
+      },
+      t.table.placed(spec.name),
+    );
+  };
+  const rootId = (id: string) => {
+    let e = world.entities[id];
+    while (e && e.parentId !== null) e = world.entities[e.parentId];
+    return e?.id;
+  };
+  const measureFrom = (floorId: string, x: number, z: number) => setRuler({ active: true, from: [x, z], floorId });
+  const sheetsToPlace = Object.entries(sheets).filter(([sid]) => !Object.values(world.entities).some((e) => e.externalCharacterRef?.system === PARATUS_SYSTEM && e.externalCharacterRef.id === sid));
+  const mapMenuItems = (hit: MapHit): { title: string; items: MenuEntry[] } => {
+    const [x, , z] = hit.point;
+    if (!hit.entityId) {
+      const items: MenuEntry[] = [
+        { kind: 'item', id: 'add-pc', label: t.table.addHere, icon: <UserPlus size={15} />, onSelect: () => placeTokenAt({ kind: 'character', name: t.table.newCharacter }, hit.floorId, hit.point) },
+        { kind: 'item', id: 'add-creature', label: t.table.addCreatureHere, icon: <Ghost size={15} />, onSelect: () => placeTokenAt({ kind: 'creature', name: t.table.newCreature }, hit.floorId, hit.point) },
+      ];
+      if (sheetsToPlace.length)
+        items.push({
+          kind: 'sub',
+          id: 'sheets',
+          label: t.table.addSheetHere,
+          icon: <Users size={15} />,
+          items: sheetsToPlace.map(([sid, sh]) => ({
+            kind: 'item' as const,
+            id: `sheet-${sid}`,
+            label: sh.nome || sid,
+            onSelect: () => placeTokenAt({ kind: 'character', name: (sh.nome || t.table.newCharacter).slice(0, 80), sheetId: sid, pc: sh.tipo === 'pj' }, hit.floorId, hit.point),
+          })),
+        });
+      items.push({ kind: 'sep', id: 's1' }, { kind: 'item', id: 'measure', label: t.table.measure, icon: <Ruler size={15} />, onSelect: () => measureFrom(hit.floorId, x, z) });
+      return { title: t.table.mapMenu, items };
+    }
+    const id = rootId(hit.entityId);
+    const e = id ? world.entities[id] : undefined;
+    if (!e || !id) return { title: t.table.mapMenu, items: [] };
+    const hidden = !!e.gm?.hidden;
+    const items: MenuEntry[] = [
+      { kind: 'item', id: 'focus', label: t.table.focus, icon: <Crosshair size={15} />, onSelect: () => (setSelected(id), focusOn(id)) },
+      {
+        kind: 'item',
+        id: 'vis',
+        label: hidden ? t.table.reveal : t.table.hide,
+        icon: hidden ? <Eye size={15} /> : <EyeOff size={15} />,
+        onSelect: () => dispatch({ type: 'setHidden', entityId: id, hidden: !hidden }, hidden ? t.table.revealed(e.name) : t.table.hidden(e.name)),
+      },
+      { kind: 'item', id: 'measure', label: t.table.measure, icon: <Ruler size={15} />, onSelect: () => measureFrom(e.floorId, e.transform.position[0], e.transform.position[2]) },
+    ];
+    if (e.kind === 'character')
+      items.push(
+        { kind: 'sep', id: 's1' },
+        confirmRemove === id
+          ? { kind: 'item', id: 'remove-ok', label: t.table.confirmRemove(e.name), danger: true, icon: <Trash size={15} />, onSelect: () => (setConfirmRemove(null), dispatch({ type: 'removeToken', entityId: id }, t.table.removed(e.name))) }
+          : { kind: 'item', id: 'remove', label: `${t.table.remove}…`, danger: true, keepOpen: true, icon: <Trash size={15} />, onSelect: () => setConfirmRemove(id) },
+      );
+    return { title: e.name, items };
+  };
+  const openMapMenu = useCallback((hit: MapHit, at: { x: number; y: number }) => {
+    setConfirmRemove(null);
+    setMapMenu({ ...at, hit });
+  }, []);
+
   const onFloorClick = useCallback(
     (floorEntity: ProjectedEntity, point: Vec3) => {
       if (editing) {
@@ -344,6 +428,11 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
         setSelected(null);
         return;
       }
+      if (livePlace && isGm) {
+        placeTokenAt(livePlace, floorEntity.floorId, point);
+        setLivePlace(null);
+        return;
+      }
       if (ruler.active) {
         const p: [number, number] = [point[0], point[2]];
         setRuler((r) => (!r.from || r.to || r.floorId !== floorEntity.floorId ? { active: true, from: p, floorId: floorEntity.floorId } : { ...r, to: p }));
@@ -359,7 +448,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       }
       setSelected(null);
     },
-    [selected, isGm, viewer.userId, world.floors, dispatch, editing, draft, addUiLog, snapOn, ruler.active],
+    [selected, isGm, viewer.userId, world.floors, dispatch, editing, draft, addUiLog, snapOn, ruler.active, livePlace],
   );
 
   /** Ruler on: clicking a character or object measures from/to where it stands (instead of selecting it). */
@@ -387,7 +476,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
       w: guard(() => setView((v) => ({ ...v, wallMode: WALL_CYCLE[(WALL_CYCLE.indexOf(v.wallMode) + 1) % WALL_CYCLE.length]! }))),
       PageUp: guard(() => setView((v) => ({ ...v, floorIndex: Math.min(v.floorIndex + 1, floors.length - 1) }))),
       PageDown: guard(() => setView((v) => ({ ...v, floorIndex: Math.max(v.floorIndex - 1, 0) }))),
-      Escape: guard(() => (pending ? setPending(null) : tool === 'place' ? chooseTool('translate') : (setSelected(null), setExtra([])))),
+      Escape: guard(() => (livePlace ? setLivePlace(null) : pending ? setPending(null) : tool === 'place' ? chooseTool('translate') : (setSelected(null), setExtra([])))),
       f: guard(() => focusOn(selectedRaw ?? undefined)),
       '\\': guard(toggleFocus),
       g: editorOnly(() => chooseTool('translate')),
@@ -572,7 +661,25 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
     : [
         { id: 'selection', label: t.ui.tabs.selection, icon: <MousePointer2 size={15} />, content: selectionTab },
         { id: 'rules', label: t.ui.tabs.rules, icon: <Swords size={15} />, content: <MapRulesPanel world={world} viewer={viewer} character={rulesCharacter} ruler={ruler} onOverlay={setRulesOverlay} /> },
-        ...(isGm ? [{ id: 'table', label: t.ui.tabs.table, icon: <Users size={15} />, content: <RegionsPanel world={world} dispatch={dispatch} /> }] : []),
+        ...(isGm
+          ? [
+              {
+                id: 'table',
+                label: t.ui.tabs.table,
+                icon: <Users size={15} />,
+                content: (
+                  <TablePanel
+                    world={world}
+                    presence={session.presence}
+                    dispatch={dispatch}
+                    placing={livePlace?.sheetId ? null : (livePlace?.kind ?? null)}
+                    onPlace={(kind) => setLivePlace((p) => (p?.kind === kind && !p.sheetId ? null : { kind, name: kind === 'creature' ? t.table.newCreature : t.table.newCharacter }))}
+                    onFocus={(id) => goToEntity(id)}
+                  />
+                ),
+              },
+            ]
+          : []),
         ...(myCharacter
           ? [{ id: 'character', label: t.ui.tabs.character, icon: <Backpack size={15} />, count: inventory.length, content: <InventoryPanel character={myCharacter} items={inventory} onSelect={setSelected} /> }]
           : []),
@@ -619,6 +726,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
           focusSelection: () => focusOn(selectedRaw ?? undefined),
           goTo: goToEntity,
           enterEditor: () => void enterEditor(),
+          place: (kind) => setLivePlace({ kind, name: kind === 'creature' ? t.table.newCreature : t.table.newCharacter }),
           tool: chooseTool,
           undo,
           redo,
@@ -632,7 +740,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const activeTab = pickTab(prefs[tabKey], tabs.map((x) => x.id));
   const combat = !editing ? combatStatus(liveWorld, rulesCharacter, DEFAULT_DESLOCAMENTO_M) : null;
   const rulerText_ = ruler.active ? (ruler.from && ruler.to ? rulerText(ruler.from, ruler.to) : t.ui.rulerHint) : null;
-  const showToolOptions = editing ? (tool === 'place' && placing) || (BUILD_TOOLS as EditorTool[]).includes(tool) : !!rulerText_;
+  const showToolOptions = editing ? (tool === 'place' && placing) || (BUILD_TOOLS as EditorTool[]).includes(tool) : !!rulerText_ || !!livePlace;
 
   return (
     <Tooltip.Provider delayDuration={350} skipDelayDuration={150}>
@@ -648,6 +756,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
                   onSelect={!editing && ruler.active ? rulerAtEntity : selectEntity}
                   extraSelected={extraSet}
                   onFloorClick={onFloorClick}
+                  onMapContextMenu={isGm && !editing ? openMapMenu : undefined}
                   gizmo={gizmo}
                   onStructureClick={editing ? (isBuildTool ? onStructureClick : (entity) => selectEntity(entity.id)) : onPlayStructureClick}
                   buildPlane={editing && draft && isBuildTool ? { onClick: onBuildPoint } : null}
@@ -756,6 +865,8 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
                         floorRegions={floorRegions}
                       />
                     )
+                  ) : livePlace ? (
+                    <p className="hint" aria-live="polite">{t.table.placingHint(livePlace.name)}</p>
                   ) : (
                     <>
                       <strong>{t.ui.ruler}</strong>
@@ -775,6 +886,10 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
               <ViewDock floors={floors} view={view} onView={patchView} glass={prefs.glass} onGlass={(glass) => setPrefs((p) => ({ ...p, glass }))} />
               <Toasts log={log} />
               <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} actions={paletteActions} />
+              {mapMenu && (() => {
+                const m = mapMenuItems(mapMenu.hit);
+                return <MapContextMenu at={mapMenu} title={m.title} items={m.items} onClose={() => setMapMenu(null)} />;
+              })()}
               {!prefs.panelOpen && !prefs.focus && (
                 <div className="panel-open-btn glass">
                   <IconButton label={t.ui.showPanel} side="left" icon={<PanelRightOpen size={18} />} onClick={() => setPanelOpen(true)} />

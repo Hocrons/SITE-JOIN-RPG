@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { enterEditor, openAs, resetScene, select, setViewAndSettle } from './helpers';
+import { enterEditor, openAs, openTab, resetScene, rightClickWorld, select, setViewAndSettle } from './helpers';
 
 /** Screenshots for UI review (UI-1). Output: test-results/ui-<label>-<who>-<w>x<h>.png. Run with UI_SHOTS=<label>. */
 const label = process.env.UI_SHOTS;
@@ -23,6 +23,11 @@ for (const [w, h] of [
         await p.getByRole('dialog', { name: 'Buscar ação' }).getByRole('combobox').fill('revelar');
         await p.waitForTimeout(300);
         await p.screenshot({ path: `test-results/ui-${label}-gm-palette-${w}x${h}.png` });
+        await p.keyboard.press('Escape');
+        await openTab(p, 'Mesa');
+        await rightClickWorld(p, [-1.2, 0, 2.8]);
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: `test-results/ui-${label}-gm-table-${w}x${h}.png` });
         await p.keyboard.press('Escape');
         await enterEditor(p);
         await p.waitForTimeout(800);

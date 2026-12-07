@@ -28,6 +28,7 @@ const ctx = (over: Partial<ActionContext> = {}): ActionContext => ({
     focusSelection: vi.fn(),
     goTo: vi.fn(),
     enterEditor: vi.fn(),
+    place: vi.fn(),
     tool: vi.fn(),
     undo: vi.fn(),
     redo: vi.fn(),
@@ -53,7 +54,7 @@ describe('command palette actions (UI-1d)', () => {
 
   it('the GM also gets the editor and region actions; the editor swaps play actions for tools', () => {
     const gm = ctx({ isGm: true });
-    expect(labels(gm)).toEqual(expect.arrayContaining(['Editar cena', 'Revelar a todos: Cozinha']));
+    expect(labels(gm)).toEqual(expect.arrayContaining(['Editar cena', 'Revelar a todos: Cozinha', 'Adicionar personagem…']));
     expect(labels(gm)).not.toContain('Ocultar dos jogadores: Cozinha'); // already hidden
     const editor = labels(ctx({ isGm: true, editing: true }));
     expect(editor).toEqual(expect.arrayContaining(['Ferramenta: Parede', 'Desfazer']));

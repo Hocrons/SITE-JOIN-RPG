@@ -1,4 +1,4 @@
-import type { Entity, Floor, FloorId, Vec3, WorldState } from './model.js';
+import type { Entity, EntityId, Floor, FloorId, Vec3, WorldState } from './model.js';
 import { floorSlabsAt } from './movement.js';
 import type { EditOp } from './editing.js';
 
@@ -273,4 +273,47 @@ export function closeOpeningOps(state: WorldState, pieceId: string): EditOp[] | 
     structure: prev.length ? { ...structure, opening: { cut: prev.at(-1)!, ...(prev.length > 1 ? { prev: prev.slice(0, -1) } : {}) } } : structure,
   };
   return [...group.filter((e) => e.id !== ref.id).map((e) => ({ type: 'removeEntity' as const, id: e.id })), { type: 'updateEntity', id: ref.id, patch: { transform: merged.transform, visual: merged.visual!, structure: merged.structure! } }];
+}
+
+export type TokenKind = 'character' | 'creature';
+
+export interface TokenSpec {
+  id: EntityId;
+  kind: TokenKind;
+  floorId: string;
+  /** Floor-local position (m); y is ignored (tokens stand on the floor). */
+  position: Vec3;
+  name: string;
+  size?: import('./map-rules.js').SizeCategory | undefined;
+  hidden?: boolean | undefined;
+  externalCharacterRef?: { system: string; id: string } | undefined;
+  controlledBy?: string[] | undefined;
+}
+
+/**
+ * A character or creature token (shared by the editor tools and the GM's live `placeToken`, UI-1e).
+ * Creatures start hidden unless told otherwise; characters get a private inventory.
+ */
+export function tokenEntity(state: WorldState, spec: TokenSpec): Entity {
+  const regionId = regionAt(state, spec.floorId, [spec.position[0], spec.position[2]]);
+  const creature = spec.kind === 'creature';
+  const entity: Entity = {
+    id: spec.id,
+    kind: 'character',
+    name: spec.name,
+    floorId: spec.floorId,
+    parentId: null,
+    transform: { position: [spec.position[0], 0, spec.position[2]], rotation: [0, 0, 0], scale: [1, 1, 1] },
+    visual: creature
+      ? { kind: 'procedural', shape: 'creature', size: [0.7, 2.1, 0.7], color: '#120d12' }
+      : { kind: 'procedural', shape: 'miniature', size: [0.5, 1.7, 0.5], color: '#3f6e8c' },
+    components: creature
+      ? { creature: { size: spec.size ?? 'medio' }, movable: {} }
+      : { container: { slots: ['inventory'], private: true }, movable: {}, creature: { size: spec.size ?? 'medio' } },
+    gm: { hidden: spec.hidden ?? creature },
+    ...(regionId ? { regionId } : {}),
+  };
+  if (spec.externalCharacterRef) entity.externalCharacterRef = { ...spec.externalCharacterRef };
+  if (spec.controlledBy?.length) entity.controlledBy = [...spec.controlledBy];
+  return entity;
 }

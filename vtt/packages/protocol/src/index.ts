@@ -31,6 +31,21 @@ export const worldCommandSchema = z.discriminatedUnion('type', [
       deslocamentoM: z.record(z.string().max(128), z.number().min(0).max(300)),
     })
     .strict(),
+  z
+    .object({
+      type: z.literal('placeToken'),
+      entityId: id,
+      kind: z.enum(['character', 'creature']),
+      floorId: id,
+      position: vec3,
+      name: z.string().min(1).max(80),
+      size: z.enum(['minusculo', 'pequeno', 'medio', 'grande', 'enorme', 'colossal']).optional(),
+      hidden: z.boolean().optional(),
+      externalCharacterRef: z.object({ system: z.string().min(1).max(32), id }).strict().optional(),
+      controlledBy: z.array(id).max(16).optional(),
+    })
+    .strict(),
+  z.object({ type: z.literal('removeToken'), entityId: id }).strict(),
 ]);
 
 export const clientMessageSchema = z.discriminatedUnion('type', [

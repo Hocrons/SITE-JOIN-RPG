@@ -42,6 +42,7 @@ export interface ActionContext {
     focusSelection(): void;
     goTo(id: string): void;
     enterEditor(): void;
+    place(kind: 'character' | 'creature'): void;
     tool(tool: EditorTool): void;
     undo(): void;
     redo(): void;
@@ -89,6 +90,8 @@ export function buildActions(c: ActionContext): Action[] {
       add({ id: `goto-${ch.id}`, group: g.characters, label: `${t.palette.goTo}: ${ch.name}${ch.hidden ? ` (${t.palette.hidden})` : ''}`, keywords: ['personagem', 'token'], run: () => c.do.goTo(ch.id) });
     }
     if (c.isGm) {
+      add({ id: 'place-character', group: g.gm, label: `${t.table.addCharacter}…`, keywords: ['token', 'agente', 'colocar', 'novo'], run: () => c.do.place('character') });
+      add({ id: 'place-creature', group: g.gm, label: `${t.table.addCreature}…`, keywords: ['token', 'monstro', 'inimigo', 'colocar'], run: () => c.do.place('creature') });
       add({ id: 'enter-editor', group: g.gm, label: t.editor.enter, keywords: ['editor', 'construir'], run: c.do.enterEditor });
       for (const r of c.regions) {
         if (r.revealed !== 'all') add({ id: `reveal-${r.id}`, group: g.gm, label: `${t.palette.revealRegion}: ${r.name}`, keywords: ['névoa', 'região', 'cômodo'], run: () => c.do.revealRegion(r.id, 'all') });

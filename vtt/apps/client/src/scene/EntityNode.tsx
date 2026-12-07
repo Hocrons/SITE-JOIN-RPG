@@ -21,6 +21,15 @@ export interface SceneContext {
   onFloorClick: (entity: ProjectedEntity, point: Vec3) => void;
   /** Clicks on non-floor structure (walls), used by editor build tools. Point is floor-local. */
   onStructureClick?: ((entity: ProjectedEntity, point: Vec3) => void) | undefined;
+  /** Right click (without dragging) on a floor or a thing: GM map menu (UI-1e). Point is floor-local. */
+  onMapContextMenu?: ((hit: MapHit, native: MouseEvent) => void) | undefined;
+}
+
+export interface MapHit {
+  /** Thing under the pointer (root or part); null on the bare floor. */
+  entityId: string | null;
+  floorId: string;
+  point: Vec3;
 }
 
 const CLICK_DRAG_TOLERANCE_PX = 5;
@@ -100,6 +109,15 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
     }
   };
 
+  const handleRightUp = (e: ThreeEvent<PointerEvent>) => {
+    if (e.nativeEvent.button !== 2 || !ctx.onMapContextMenu) return;
+    const isFloor = entity.structure?.role === 'floor';
+    if (entity.structure && !isFloor) return; // walls: let the floor behind answer
+    e.stopPropagation();
+    const elevation = ctx.world.floors.find((f) => f.id === entity.floorId)?.elevation ?? 0;
+    ctx.onMapContextMenu({ entityId: isFloor ? null : entity.id, floorId: entity.floorId, point: [e.point.x, e.point.y - elevation, e.point.z] }, e.nativeEvent);
+  };
+
   const children = ctx.childrenOf.get(entity.id) ?? [];
   const light = entity.components.light;
   const lightOn = isLightOn(entity);
@@ -116,6 +134,7 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
         {visual && (
           <group
             onClick={handleClick}
+            onPointerUp={ctx.onMapContextMenu ? handleRightUp : undefined}
             onPointerOver={(e) => {
               if (!entity.structure) {
                 e.stopPropagation();
