@@ -16,6 +16,9 @@ export function DevProbe({ gizmoSize }: { gizmoSize: number }) {
         const rect = gl.domElement.getBoundingClientRect();
         return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
       },
+      /** Renderer and scene, for benchmark experiments (dev only). */
+      gl,
+      scene,
       camera: () => camera.position.toArray().map((n) => Math.round(n * 100) / 100),
       /** Renderer counters of the last frame + totals (benchmark VTT-061, e2e/tests/perf-bench.spec.ts). */
       perf() {

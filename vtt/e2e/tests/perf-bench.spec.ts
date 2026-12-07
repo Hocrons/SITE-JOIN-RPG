@@ -138,6 +138,12 @@ test('render benchmark of a scenario folder (VTT-061)', async ({ browser }, info
   await gm.waitForTimeout(2000); // camera transitions ease out for a while after the position looks settled
   results.isoParado = await sample(gm, 4000);
   results.isoOrbitando = await sample(gm, 6000, () => orbit(gm, 5500));
+  // PERF_EXPERIMENTS='{"name":"js run in the page (has __vttProbe.gl)"}': one extra orbit sample per experiment.
+  for (const [name, js] of Object.entries(JSON.parse(process.env.PERF_EXPERIMENTS ?? '{}') as Record<string, string>)) {
+    await gm.evaluate(js);
+    await gm.waitForTimeout(500);
+    results[`exp:${name}`] = await sample(gm, 6000, () => orbit(gm, 5500));
+  }
   await setViewAndSettle(gm, 'top');
   await gm.waitForTimeout(2000);
   results.topoParado = await sample(gm, 4000);

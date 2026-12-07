@@ -115,8 +115,17 @@ export function applyRoomMask(shader: WebGLProgramParametersWithUniforms): void 
 }
 
 // three's lights_fragment_begin with the mask applied after each point/spot light's info (kept in sync by a test).
-const ROOM_MASKED_LIGHTS = ShaderChunk.lights_fragment_begin
-  .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= vttRoomMask( pointLight.position );')
-  .replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tdirectLight.color *= vttRoomMask( spotLight.position );');
+// A light that does not reach the fragment (masked to another room, or beyond its range) skips its shadow lookup
+// and the BRDF: lights are per room, so most fragments evaluate one or two of them, not all (desktop plan phase 2).
+function maskLight(chunk: string, info: string, light: string): string {
+  const call = `${info}( ${light}, geometryPosition, directLight );`;
+  const at = chunk.indexOf(call);
+  const brdf = chunk.indexOf('RE_Direct( directLight', at);
+  if (at < 0 || brdf < 0) return chunk;
+  const masked = `${call}\n\t\tdirectLight.color *= vttRoomMask( ${light}.position );\n\t\tdirectLight.visible = directLight.visible && any( greaterThan( directLight.color, vec3( 0.0 ) ) );`;
+  return chunk.slice(0, at) + masked + chunk.slice(at + call.length, brdf) + 'if ( directLight.visible ) ' + chunk.slice(brdf);
+}
+const ROOM_MASKED_LIGHTS = maskLight(maskLight(ShaderChunk.lights_fragment_begin, 'getPointLightInfo', 'pointLight'), 'getSpotLightInfo', 'spotLight');
 
-export const roomMaskPatched = ROOM_MASKED_LIGHTS !== ShaderChunk.lights_fragment_begin && ROOM_MASKED_LIGHTS.split('vttRoomMask').length === 3;
+export const roomMaskPatched =
+  ROOM_MASKED_LIGHTS.split('vttRoomMask').length === 3 && ROOM_MASKED_LIGHTS.split('if ( directLight.visible ) RE_Direct').length === 3;
