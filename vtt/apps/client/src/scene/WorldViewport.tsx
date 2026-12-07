@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { addAfterEffect, Canvas, useFrame, useThree } from '@react-three/fiber';
 import { CameraControls } from '@react-three/drei';
 import type { ProjectedEntity, ProjectedWorld, Vec3 } from '@vtt/world-core';
 import { ENVIRONMENTS, pickShadowLights } from './lighting';
 import { applyRoomMask, updateRoomMaskUniforms } from './room-mask';
 import { consumeShadowsDirty, keepRendering, markShadowsDirty } from './frame-control';
+import { initialDprState, nextDpr } from './adaptive-resolution';
 import { captureObject, viewportCapture } from './capture';
 import { EntityNode, type MapHit, type SceneContext } from './EntityNode';
 import { EditGizmo, GIZMO_SIZE, type GizmoSpec } from './EditGizmo';
@@ -113,6 +114,26 @@ function RoomMaskUpdater() {
   return null;
 }
 
+/** Lowers/raises the canvas pixel ratio with the measured frame time (adaptive-resolution.ts). */
+function AdaptiveResolution() {
+  const setDpr = useThree((s) => s.setDpr);
+  const get = useThree((s) => s.get);
+  const max = Math.min(2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
+  const state = useRef(initialDprState(max));
+  const last = useRef(0);
+  const pending = useRef(false);
+  // After each loop tick: was another frame already requested? Then the next interval is waiting, not idling.
+  useEffect(() => addAfterEffect(() => void (pending.current = get().internal.frames > 0)), [get]);
+  useFrame(() => {
+    const now = performance.now();
+    const ms = last.current ? now - last.current : Infinity;
+    last.current = now;
+    const dpr = nextDpr(state.current, ms, pending.current, max, now);
+    if (dpr !== null) setDpr(dpr);
+  });
+  return null;
+}
+
 /** Shadow maps are redrawn only when a caster changed (`markShadowsDirty`), not on every frame. */
 function ShadowUpdater() {
   const gl = useThree((s) => s.gl);
@@ -156,7 +177,27 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
         onMapContextMenu(hit, { x: ne.clientX, y: ne.clientY });
       }
     : undefined;
-  const ctx: SceneContext = { world, childrenOf, selectedId, extraSelected, shadowLights, view, onSelect, onFloorClick, onStructureClick, onMapContextMenu: mapMenu };
+  // Callbacks change identity on every App render: keep the latest in a ref and hand stable wrappers to the scene,
+  // so `ctx` (and every memoized EntityNode) only changes when what the scene shows changes.
+  const latest = useRef({ onSelect, onFloorClick, onStructureClick, mapMenu });
+  latest.current = { onSelect, onFloorClick, onStructureClick, mapMenu };
+  const hasStructureClick = !!onStructureClick;
+  const hasMapMenu = !!mapMenu;
+  const ctx: SceneContext = useMemo(
+    () => ({
+      world,
+      childrenOf,
+      selectedId,
+      extraSelected,
+      shadowLights,
+      view,
+      onSelect: (id, additive) => latest.current.onSelect(id, additive),
+      onFloorClick: (e, p) => latest.current.onFloorClick(e, p),
+      onStructureClick: hasStructureClick ? (e, p) => latest.current.onStructureClick?.(e, p) : undefined,
+      onMapContextMenu: hasMapMenu ? (hit: MapHit, ne: MouseEvent) => latest.current.mapMenu?.(hit, ne) : undefined,
+    }),
+    [world, childrenOf, selectedId, extraSelected, shadowLights, view, hasStructureClick, hasMapMenu],
+  );
   const env = ENVIRONMENTS[world.settings.lighting ?? 'outdoor'];
   const elevation = activeFloor?.elevation ?? 0;
 
@@ -164,8 +205,10 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
     <Canvas
       frameloop="demand"
       shadows
-      dpr={[1, 2]}
+      dpr={Math.min(2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1)}
       camera={{ position: [11, 12, 11], fov: 45 }}
+      // three-mesh-bvh: nearest hit per mesh is enough for pointer events (bvh.ts)
+      raycaster={{ firstHitOnly: true } as never}
       onPointerMissed={() => onSelect(null)}
       onPointerDown={(e) => {
         if (e.button === 2) rightDown.current = { x: e.clientX, y: e.clientY };
@@ -176,6 +219,7 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
     >
       <RoomMaskUpdater />
       <ShadowUpdater />
+      <AdaptiveResolution />
       <CaptureBridge />
       <color attach="background" args={[env.background]} />
       <fog attach="fog" args={[env.background, 22, 55]} />

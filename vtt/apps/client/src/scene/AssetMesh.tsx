@@ -5,6 +5,7 @@ import type { AssetVisual } from '@vtt/world-core';
 import type { MaterialLook } from './ProceduralMesh';
 import { applyRoomMask } from './room-mask';
 import { keepRendering, markShadowsDirty } from './frame-control';
+import { queueBoundsTrees } from './bvh';
 
 /** Bearer token for GLB requests (the server authorizes each file per viewer). Set by the network session. */
 let assetToken: string | null = null;
@@ -64,6 +65,7 @@ function LoadedAsset({ visual, look }: { visual: AssetVisual; look: MaterialLook
   const built = useMemo(() => buildObject(gltf.scene, visual), [gltf.scene, visual.node, exclude]);
   useEffect(() => {
     markShadowsDirty(); // a model arrived (or changed part): redraw shadow maps once
+    queueBoundsTrees(built.obj);
     return () => {
       built.materials.forEach((m) => m.dispose());
       markShadowsDirty();

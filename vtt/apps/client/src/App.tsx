@@ -26,7 +26,8 @@ import { nextLogId, type LogEntry } from './session/types';
 import { useLocalSession } from './session/local-session';
 import { useNetworkSession } from './session/network-session';
 import type { Session } from './session/types';
-import { WorldViewport, type FocusRequest, type FrameStats } from './scene/WorldViewport';
+import { WorldViewport, type FocusRequest } from './scene/WorldViewport';
+import { publishFrameStats, useFrameStats } from './scene/frame-stats';
 import { approxWorldPosition, type CameraPreset, type ViewSettings, type WallMode } from './scene/view-settings';
 import { t } from './ui/strings';
 import { useCombatSync } from './rules/combat-sync';
@@ -141,7 +142,6 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
     reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
   }));
   const [selectedRaw, setSelected] = useState<string | null>(null);
-  const [stats, setStats] = useState<FrameStats | null>(null);
   const [rulesOverlay, setRulesOverlay] = useState<RulesOverlay | null>(null);
   const [ruler, setRuler] = useState<RulerState>({ active: false });
   /** GM live placement (UI-1e): the next floor click puts this token there. */
@@ -543,14 +543,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
   const logTab = (
     <>
       <LogPanel log={log} />
-      {import.meta.env.DEV && stats && (
-        <section>
-          <h2>{t.ui.stats}</h2>
-          <p className="hint">
-            {stats.fps} FPS · {stats.frameMs} ms · {(session.payloadBytes / 1024).toFixed(1)} KB
-          </p>
-        </section>
-      )}
+      {import.meta.env.DEV && <StatsSection payloadBytes={session.payloadBytes} />}
     </>
   );
   const tabs: PanelTab[] = editing
@@ -762,7 +755,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
                   buildPlane={editing && draft && isBuildTool ? { onClick: onBuildPoint } : null}
                   markers={pending ? [pending] : []}
                   rulesOverlay={editing ? null : rulesOverlay}
-                  onStats={setStats}
+                  onStats={import.meta.env.DEV ? publishFrameStats : undefined}
                   focus={focus}
                 />
               </main>
@@ -896,9 +889,7 @@ function TableView({ session, world: liveWorld, viewer }: { session: Session; wo
                 </div>
               )}
               {import.meta.env.DEV && (
-                <div className="overlay-stats" aria-live="off">
-                  {stats ? `${stats.fps} FPS · ${stats.frameMs} ms` : '—'}
-                </div>
+                <OverlayStats />
               )}
             </div>
           </Panel>
@@ -932,4 +923,27 @@ function round3(n: number): number {
 
 function round(n: number): number {
   return Math.round(n * 10) / 10;
+}
+
+/** Dev-only FPS readouts: subscribe to the frame-stats store so only they re-render. */
+function OverlayStats() {
+  const stats = useFrameStats();
+  return (
+    <div className="overlay-stats" aria-live="off">
+      {stats ? `${stats.fps} FPS · ${stats.frameMs} ms` : '—'}
+    </div>
+  );
+}
+
+function StatsSection({ payloadBytes }: { payloadBytes: number }) {
+  const stats = useFrameStats();
+  if (!stats) return null;
+  return (
+    <section>
+      <h2>{t.ui.stats}</h2>
+      <p className="hint">
+        {stats.fps} FPS · {stats.frameMs} ms · {(payloadBytes / 1024).toFixed(1)} KB
+      </p>
+    </section>
+  );
 }

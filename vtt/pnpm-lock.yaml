@@ -67,6 +67,9 @@ importers:
       three:
         specifier: ^0.187.0
         version: 0.187.0
+      three-mesh-bvh:
+        specifier: ^0.8.3
+        version: 0.8.3(three@0.187.0)
       tinykeys:
         specifier: ^4.0.1
         version: 4.0.1

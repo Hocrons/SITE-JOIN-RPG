@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Group, Quaternion, Vector3 } from 'three';
 import { isLightOn, type ProjectedEntity, type ProjectedWorld, type Vec3 } from '@vtt/world-core';
@@ -61,7 +61,8 @@ function lookFor(entity: ProjectedEntity, ctx: SceneContext): MaterialLook {
   return look;
 }
 
-export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: SceneContext }) {
+/** Memoized: re-renders only when its entity or the scene context changes (not on unrelated App renders). */
+export const EntityNode = memo(function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: SceneContext }) {
   const outer = useRef<Group>(null);
   const articulated = useRef<Group>(null);
   const current = useRef(0);
@@ -173,4 +174,4 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
       </group>
     </group>
   );
-}
+});

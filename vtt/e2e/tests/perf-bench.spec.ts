@@ -26,7 +26,7 @@ test.skip(!RUN, 'benchmark: rode com PERF=1');
     args.push(`--${ozone.name}=${ozone.value}`);
     env = { ...process.env, ...plan.env } as Record<string, string>;
   }
-  test.use({ launchOptions: { args, ...(env ? { env } : {}) } });
+  test.use({ launchOptions: { args, ...(env ? { env } : {}) }, deviceScaleFactor: Number(process.env.PERF_DPR ?? 1) }); // PERF_DPR=2: HiDPI screen
 }
 test.beforeEach(async ({ page }) => resetScene(page));
 
@@ -137,6 +137,7 @@ test('render benchmark of a scenario folder (VTT-061)', async ({ browser }, info
   const results: Record<string, Sample | number | string> = { label: process.env.PERF_LABEL ?? info.project.name, loadMs, modelMB: Math.round(bytes / 1048576) };
   await gm.waitForTimeout(2000); // camera transitions ease out for a while after the position looks settled
   results.isoParado = await sample(gm, 4000);
+  results.pickMs = await gm.evaluate(() => (window as any).__vttProbe.pickMs());
   results.isoOrbitando = await sample(gm, 6000, () => orbit(gm, 5500));
   // PERF_EXPERIMENTS='{"name":"js run in the page (has __vttProbe.gl)"}': one extra orbit sample per experiment.
   for (const [name, js] of Object.entries(JSON.parse(process.env.PERF_EXPERIMENTS ?? '{}') as Record<string, string>)) {

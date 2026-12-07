@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 
 /**
  * Dev-only automation helper (not rendered in production builds): projects points near an entity to page
@@ -15,6 +15,19 @@ export function DevProbe({ gizmoSize }: { gizmoSize: number }) {
         const p = new Vector3(...world).project(camera);
         const rect = gl.domElement.getBoundingClientRect();
         return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
+      },
+      /** Average ms of one pointer raycast over the whole scene (what r3f does on every pointer move), 7×7 screen grid. */
+      pickMs() {
+        const ray = new Raycaster() as Raycaster & { firstHitOnly?: boolean };
+        ray.firstHitOnly = true; // same setting as the Canvas raycaster
+        const t0 = performance.now();
+        let n = 0;
+        for (let i = 0; i < 7; i++)
+          for (let j = 0; j < 7; j++, n++) {
+            ray.setFromCamera(new Vector2(-0.9 + (i * 1.8) / 6, -0.9 + (j * 1.8) / 6), camera);
+            ray.intersectObjects(scene.children, true);
+          }
+        return Math.round(((performance.now() - t0) / n) * 100) / 100;
       },
       /** Renderer and scene, for benchmark experiments (dev only). */
       gl,
