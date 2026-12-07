@@ -6,7 +6,7 @@ import { ProceduralMesh, type MaterialLook } from './ProceduralMesh';
 import { LightNode } from './LightNode';
 import { AssetMesh } from './AssetMesh';
 import { roomBoxAt } from './room-mask';
-import { markShadowsDirty } from './frame-control';
+import { keepRendering, markShadowsDirty } from './frame-control';
 import { shouldLowerWall, WALL_STUB_HEIGHT, type ViewSettings } from './view-settings';
 
 export interface SceneContext {
@@ -100,8 +100,11 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
       const gap = targetScale - s.y;
       if (Math.abs(gap) > 1e-3) {
         s.y += gap * k;
-        markShadowsDirty();
-      } else s.y = targetScale;
+        keepRendering();
+      } else if (s.y !== targetScale) {
+        s.y = targetScale;
+        markShadowsDirty(); // shadows follow once the wall settled (orbiting flips walls often: no per-frame redraw)
+      }
       articulated.current.visible = s.y > 0.01;
     }
   });
