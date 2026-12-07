@@ -2,3 +2,8 @@ packages:
   - "packages/*"
   - "apps/*"
   - "e2e"
+
+# Install scripts: Electron downloads its binary (apps/desktop); esbuild works without its script.
+allowBuilds:
+  electron: true
+  esbuild: false

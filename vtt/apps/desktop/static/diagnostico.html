@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'" />
+<title>Diagnóstico — Mapa 3D Paratus</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; background: #0b0d12; color: #e6e1d6; margin: 24px; }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  .big { font-size: 22px; font-weight: 600; margin: 8px 0 4px; }
+  .ok { color: #7fd18b; } .warn { color: #e8b04a; } .bad { color: #e86a5a; }
+  pre { background: #141821; padding: 12px; border-radius: 6px; white-space: pre-wrap; font-size: 12px; }
+  button { background: #f0a43a; color: #111; border: 0; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; margin-right: 8px; }
+  button.sec { background: #2a2f3a; color: #e6e1d6; }
+</style>
+</head>
+<body>
+<h1>Placa de vídeo usada pelo Mapa 3D</h1>
+<div id="resumo" class="big">Verificando…</div>
+<div id="detalhe"></div>
+<p>
+  <button id="auto">Usar placa dedicada (recomendado)</button>
+  <button id="integrada" class="sec">Usar placa integrada (economia)</button>
+</p>
+<pre id="relatorio"></pre>
+<script>
+  const KIND = (r) => {
+    const s = r.toLowerCase();
+    if (/swiftshader|llvmpipe|software|softpipe/.test(s)) return ['bad', 'Sem aceleração de vídeo (software)'];
+    if (/nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|arc a\d/.test(s)) return ['ok', 'Placa dedicada'];
+    if (/intel|iris|uhd|hd graphics|radeon\(tm\) graphics|radeon graphics|vega \d+ graphics/.test(s)) return ['warn', 'Placa integrada'];
+    return ['warn', 'Placa não identificada'];
+  };
+  function webgl() {
+    const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
+    if (!gl) return null;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return ext ? { renderer: gl.getParameter(ext.UNMASKED_RENDERER_WEBGL), vendor: gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) } : { renderer: gl.getParameter(gl.RENDERER), vendor: gl.getParameter(gl.VENDOR) };
+  }
+  (async () => {
+    const w = webgl();
+    const rep = await window.mapa3d.gpuReport();
+    const [cls, label] = w ? KIND(w.renderer) : ['bad', 'WebGL 2 indisponível'];
+    const resumo = document.getElementById('resumo');
+    resumo.className = 'big ' + cls;
+    resumo.textContent = label;
+    document.getElementById('detalhe').textContent = (w ? w.renderer : '') + (rep.plan ? ' — ' + rep.plan : '');
+    document.getElementById('relatorio').textContent = JSON.stringify({ webgl: w, ...rep }, null, 2);
+    document.getElementById('auto').onclick = () => window.mapa3d.setGpu('auto');
+    document.getElementById('integrada').onclick = () => window.mapa3d.setGpu('integrada');
+    await window.mapa3d.smokeDone(w);
+  })();
+</script>
+</body>
+</html>

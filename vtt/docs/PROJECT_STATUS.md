@@ -31,6 +31,16 @@ Missing / prototype only:
 - Real mouse interaction and real-GPU performance not verified by automation (VTT-012 manual).
 
 ## Active work
+- DESK-1 desktop app (owner request 2026-12-07, players + GM, Arch/Win10/Win11, AppImage + NSIS): Electron shell
+  `apps/desktop` that opens the Paratus site on the dedicated GPU, plus a performance pass. Plan in 5 phases
+  (0 spike · 1 benchmark VTT-061 · 2 renderer · 3 asset compression · 4 full app: host mode, updates, packaging, CI ·
+  5 docs/ADR). **Phase 0 DONE on Linux** (Arch, Wayland, Iris Xe + RTX 3060 Mobile, proprietary driver):
+  automatic mode renders on the RTX (PRIME offload env + relaunch); NVIDIA offload under Wayland crashes the GPU
+  process unless the window goes through XWayland (`--ozone-platform=x11`, passed on the relaunch command line);
+  "integrada" preference renders on the Iris Xe; Electron 45's Node 24 has `node:sqlite` (host mode can run in-app).
+  Windows 10/11 path written (force_high_performance_gpu + per-exe UserGpuPreferences): **NOT RUN** (owner's PC).
+  Check: `cd apps/desktop && pnpm start -- --smoke=/tmp/gpu.png` writes `/tmp/gpu.json` (renderer + plan).
+  Next: Phase 1 benchmark (Playwright Chromium + Electron) on `cenarios/necroterio/hd`.
 - UI-1 new map interface (owner request 2026-12-07, docs/specs/UI.md). Slice 1 (UI-1a/b/c) DONE: dark-glass
   theme, tool rail, view dock, tabbed collapsible side panel, focus mode, toasts, editor reorganized. UI-1d Ctrl+K palette DONE. UI-1e GM menus DONE (live `placeToken`/`removeToken`, context menu, "Na mesa" list).
 - Paratus integration (2026-12-06): Supabase identity bridge (`/api/auth/paratus`, mesa = campaign, VTT ids
