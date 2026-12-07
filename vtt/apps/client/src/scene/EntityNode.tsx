@@ -6,6 +6,7 @@ import { ProceduralMesh, type MaterialLook } from './ProceduralMesh';
 import { LightNode } from './LightNode';
 import { AssetMesh } from './AssetMesh';
 import { roomBoxAt } from './room-mask';
+import { markShadowsDirty } from './frame-control';
 import { shouldLowerWall, WALL_STUB_HEIGHT, type ViewSettings } from './view-settings';
 
 export interface SceneContext {
@@ -76,7 +77,12 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
 
     if (openable && articulated.current) {
       const target = openable.isOpen ? openable.openAmount : 0;
-      current.current += (target - current.current) * k;
+      const gap = target - current.current;
+      // On-demand rendering: keep frames (and shadow redraws) coming only while the part is still moving.
+      if (Math.abs(gap) > 1e-4) {
+        current.current += gap * k;
+        markShadowsDirty();
+      } else current.current = target;
       tmpAxis.set(...openable.axis).normalize();
       if (openable.motion === 'hinge') {
         articulated.current.quaternion.copy(tmpQuat.setFromAxisAngle(tmpAxis, current.current));
@@ -91,7 +97,11 @@ export function EntityNode({ entity, ctx }: { entity: ProjectedEntity; ctx: Scen
       const lower = shouldLowerWall(ctx.view.wallMode, { exteriorNormal: entity.structure?.exteriorNormal, rotationY: entity.transform.rotation[1] }, [tmpPos.x, tmpPos.y, tmpPos.z], [cam.x, cam.y, cam.z]);
       const targetScale = lower ? (isLintel ? 0.001 : Math.min(1, WALL_STUB_HEIGHT / wallHeight)) : 1;
       const s = articulated.current.scale;
-      s.y += (targetScale - s.y) * k;
+      const gap = targetScale - s.y;
+      if (Math.abs(gap) > 1e-3) {
+        s.y += gap * k;
+        markShadowsDirty();
+      } else s.y = targetScale;
       articulated.current.visible = s.y > 0.01;
     }
   });

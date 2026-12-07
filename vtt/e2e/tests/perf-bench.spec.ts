@@ -135,9 +135,11 @@ test('render benchmark of a scenario folder (VTT-061)', async ({ browser }, info
   await setViewAndSettle(gm, 'iso');
   const loadMs = await waitLoaded(gm);
   const results: Record<string, Sample | number | string> = { label: process.env.PERF_LABEL ?? info.project.name, loadMs, modelMB: Math.round(bytes / 1048576) };
+  await gm.waitForTimeout(2000); // camera transitions ease out for a while after the position looks settled
   results.isoParado = await sample(gm, 4000);
   results.isoOrbitando = await sample(gm, 6000, () => orbit(gm, 5500));
   await setViewAndSettle(gm, 'top');
+  await gm.waitForTimeout(2000);
   results.topoParado = await sample(gm, 4000);
   results.totalMs = Date.now() - t0;
 

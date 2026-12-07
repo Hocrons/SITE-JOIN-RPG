@@ -1,10 +1,12 @@
-import { ShaderChunk, Vector3, Vector4, type Object3D, type WebGLProgramParametersWithUniforms } from 'three';
+import { ShaderChunk, Vector3, Vector4, type Camera, type Object3D, type WebGLProgramParametersWithUniforms } from 'three';
 import { floorSlabsAt, type ProjectedWorld, type WorldState } from '@vtt/world-core';
 
 /**
  * Per-room light masking (VTT-037b). three.js point/spot lights without shadows shine through walls; instead of paying
  * for shadow maps, every standard material is patched so a light only reaches fragments inside the oriented box of the
- * room (floor slab) it stands in. Lights are matched by position (not by three's internal light order).
+ * room (floor slab) it stands in. Lights are matched by position (not by three's internal light order), in view space:
+ * the positions are transformed once per render on the CPU (`updateRoomMaskUniforms(camera)` from
+ * `scene.onBeforeRender`, after three updated the camera), not once per fragment and light.
  */
 export const MAX_ROOM_LIGHTS = 32;
 
@@ -21,7 +23,8 @@ export interface RoomBox {
 
 const uniforms = {
   vttRoomCount: { value: 0 },
-  vttRoomLight: { value: Array.from({ length: MAX_ROOM_LIGHTS }, () => new Vector3()) },
+  /** Light positions in view space of the camera being rendered (three's light uniforms use the same space). */
+  vttRoomLightView: { value: Array.from({ length: MAX_ROOM_LIGHTS }, () => new Vector3()) },
   vttRoomBox: { value: Array.from({ length: MAX_ROOM_LIGHTS }, () => new Vector4()) },
   vttRoomExtra: { value: Array.from({ length: MAX_ROOM_LIGHTS }, () => new Vector3()) },
 };
@@ -34,14 +37,14 @@ export function registerRoomLight(light: Object3D, room: RoomBox | null): () => 
   return () => void registry.delete(light);
 }
 
-/** Copies registered lights into the shared uniforms; call once per frame before rendering. */
-export function updateRoomMaskUniforms(): void {
+/** Copies registered lights into the shared uniforms; call before each render with the camera being rendered. */
+export function updateRoomMaskUniforms(camera: Camera): void {
   let i = 0;
   for (const [light, room] of registry) {
     if (i >= MAX_ROOM_LIGHTS) break;
     if (!light.parent) continue;
     light.updateWorldMatrix(true, false);
-    uniforms.vttRoomLight.value[i]!.copy(light.getWorldPosition(tmp));
+    uniforms.vttRoomLightView.value[i]!.copy(light.getWorldPosition(tmp)).applyMatrix4(camera.matrixWorldInverse);
     uniforms.vttRoomBox.value[i]!.set(room.cx, room.cz, room.hx, room.hz);
     uniforms.vttRoomExtra.value[i]!.set(room.y0, room.y1, room.ry);
     i++;
@@ -70,15 +73,15 @@ export function roomBoxAt(world: ProjectedWorld, floorId: string, x: number, z: 
 const FRAGMENT_HEADER = /* glsl */ `
 #define VTT_MAX_ROOM_LIGHTS ${MAX_ROOM_LIGHTS}
 uniform int vttRoomCount;
-uniform vec3 vttRoomLight[VTT_MAX_ROOM_LIGHTS];
+uniform vec3 vttRoomLightView[VTT_MAX_ROOM_LIGHTS];
 uniform vec4 vttRoomBox[VTT_MAX_ROOM_LIGHTS];
 uniform vec3 vttRoomExtra[VTT_MAX_ROOM_LIGHTS];
 varying vec3 vVttWorldPos;
 float vttRoomMask(vec3 lightViewPos) {
   for (int k = 0; k < VTT_MAX_ROOM_LIGHTS; k++) {
     if (k >= vttRoomCount) break;
-    vec3 lp = (viewMatrix * vec4(vttRoomLight[k], 1.0)).xyz;
-    if (distance(lp, lightViewPos) < 0.02) {
+    vec3 dl = vttRoomLightView[k] - lightViewPos;
+    if (dot(dl, dl) < 0.0004) {
       vec4 b = vttRoomBox[k];
       vec3 e = vttRoomExtra[k];
       vec2 d = vVttWorldPos.xz - b.xy;

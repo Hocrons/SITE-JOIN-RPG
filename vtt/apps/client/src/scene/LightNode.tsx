@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Object3D, type PointLight, type SpotLight } from 'three';
 import type { LightSource } from '@vtt/world-core';
 import { registerRoomLight, type RoomBox } from './room-mask';
+import { keepRendering } from './frame-control';
 
 const RAD = Math.PI / 180;
 
@@ -49,6 +50,8 @@ export function LightNode({ id, light, on, castShadow, room }: LightNodeProps) {
     const obj = ref.current;
     if (!obj) return;
     obj.intensity = on ? light.intensity * effectFactor(light.effect, clock.elapsedTime, seed) : 0;
+    // On-demand rendering: only a lit flickering/blinking light needs continuous frames.
+    if (on && light.effect && light.effect !== 'steady') keepRendering();
   });
 
   if (spot) {

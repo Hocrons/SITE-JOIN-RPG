@@ -4,6 +4,7 @@ import { Color, Matrix4, Mesh, MeshStandardMaterial, type Material, type Object3
 import type { AssetVisual } from '@vtt/world-core';
 import type { MaterialLook } from './ProceduralMesh';
 import { applyRoomMask } from './room-mask';
+import { keepRendering, markShadowsDirty } from './frame-control';
 
 /** Bearer token for GLB requests (the server authorizes each file per viewer). Set by the network session. */
 let assetToken: string | null = null;
@@ -60,7 +61,13 @@ function LoadedAsset({ visual, look }: { visual: AssetVisual; look: MaterialLook
   });
   const exclude = (visual.exclude ?? []).join('|');
   const built = useMemo(() => buildObject(gltf.scene, visual), [gltf.scene, visual.node, exclude]);
-  useEffect(() => () => built.materials.forEach((m) => m.dispose()), [built]);
+  useEffect(() => {
+    markShadowsDirty(); // a model arrived (or changed part): redraw shadow maps once
+    return () => {
+      built.materials.forEach((m) => m.dispose());
+      markShadowsDirty();
+    };
+  }, [built]);
   useEffect(() => {
     const emissive = new Color(look.emissive);
     for (const m of built.materials) {
@@ -68,6 +75,7 @@ function LoadedAsset({ visual, look }: { visual: AssetVisual; look: MaterialLook
       m.transparent = look.opacity < 1;
       m.opacity = look.opacity;
     }
+    keepRendering(); // material edits are not React props: ask for the frame that shows them
   }, [built, look.emissive, look.opacity]);
   return <primitive object={built.obj} />;
 }

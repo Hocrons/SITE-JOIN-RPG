@@ -4,6 +4,7 @@ import { CameraControls } from '@react-three/drei';
 import type { ProjectedEntity, ProjectedWorld, Vec3 } from '@vtt/world-core';
 import { ENVIRONMENTS, pickShadowLights } from './lighting';
 import { applyRoomMask, updateRoomMaskUniforms } from './room-mask';
+import { consumeShadowsDirty, keepRendering, markShadowsDirty } from './frame-control';
 import { captureObject, viewportCapture } from './capture';
 import { EntityNode, type MapHit, type SceneContext } from './EntityNode';
 import { EditGizmo, GIZMO_SIZE, type GizmoSpec } from './EditGizmo';
@@ -97,9 +98,31 @@ function CaptureBridge() {
   return null;
 }
 
-/** Refreshes the per-room light mask uniforms before each render (VTT-037b). */
+/**
+ * Refreshes the per-room light mask uniforms before each render (VTT-037b). `scene.onBeforeRender` runs after three
+ * updated the camera being rendered (main view or a thumbnail capture), so view-space positions always match.
+ */
 function RoomMaskUpdater() {
-  useFrame(() => updateRoomMaskUniforms());
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    scene.onBeforeRender = (_r, _s, camera) => updateRoomMaskUniforms(camera);
+    return () => {
+      scene.onBeforeRender = () => {};
+    };
+  }, [scene]);
+  return null;
+}
+
+/** Shadow maps are redrawn only when a caster changed (`markShadowsDirty`), not on every frame. */
+function ShadowUpdater() {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false;
+    markShadowsDirty();
+  }, [gl]);
+  useFrame(() => {
+    if (consumeShadowsDirty()) gl.shadowMap.needsUpdate = true;
+  });
   return null;
 }
 
@@ -121,6 +144,10 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
   const activeFloor = floors.find((f) => f.index === view.floorIndex) ?? floors[0];
 
   const shadowLights = useMemo(() => pickShadowLights(world, view.floorIndex), [world, view.floorIndex]);
+  // Anything in the world, the floor shown, the roof or the shadow budget changed: shadows must be redrawn.
+  useEffect(() => markShadowsDirty(), [world, view.floorIndex, view.showRoof, shadowLights, world.settings.lighting]);
+  // View settings drive per-frame animations (wall cutaway, reduced motion): start them with a frame.
+  useEffect(() => keepRendering(), [view, selectedId, extraSelected]);
   const mapMenu = onMapContextMenu
     ? (hit: MapHit, ne: MouseEvent) => {
         const d = rightDown.current;
@@ -135,6 +162,7 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
 
   return (
     <Canvas
+      frameloop="demand"
       shadows
       dpr={[1, 2]}
       camera={{ position: [11, 12, 11], fov: 45 }}
@@ -147,6 +175,7 @@ export function WorldViewport({ world, view, selectedId, extraSelected, onSelect
       }}
     >
       <RoomMaskUpdater />
+      <ShadowUpdater />
       <CaptureBridge />
       <color attach="background" args={[env.background]} />
       <fog attach="fog" args={[env.background, 22, 55]} />

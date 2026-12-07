@@ -40,7 +40,14 @@ Missing / prototype only:
   "integrada" preference renders on the Iris Xe; Electron 45's Node 24 has `node:sqlite` (host mode can run in-app).
   Windows 10/11 path written (force_high_performance_gpu + per-exe UserGpuPreferences): **NOT RUN** (owner's PC).
   Check: `cd apps/desktop && pnpm start -- --smoke=/tmp/gpu.png` writes `/tmp/gpu.json` (renderer + plan).
-  Next: Phase 1 benchmark (Playwright Chromium + Electron) on `cenarios/necroterio/hd`.
+  Test zip for the owner: `dist-local/Mapa3D-Desktop-teste-windows.zip` (`node apps/desktop/scripts/pack-test.mjs win32 <site>`).
+  **Phase 1 DONE** (`PERF=1 [PERF_GPU=dedicada] pnpm --filter @vtt/e2e exec playwright test perf-bench --project=chromium`,
+  uncapped, necroterio/hd: 111 entities, 51 MB GLB, 322 draw calls, 1.99 M triangles, 6 programs, 132 textures).
+  Baseline rendered FPS idle/orbiting: Iris Xe 43/41 (p95 141 ms), RTX 3060 224/206.
+  **Phase 2a DONE** (render on demand + shadow maps only when casters change + room mask O(L) in view space):
+  idle 0 frames rendered (was 43–224/s), idle frame 165 calls/1.0 M tris, orbiting Iris Xe 48, RTX 289.
+  e2e Chromium 25/25 PASS; Firefox 24/25 (gm-table failed once under load, PASSES alone ×2 and without the change).
+  Next: Phase 2b (shared materials/instancing, BVH picking, React memo, adaptive dpr, GLB cache, bundle split).
 - UI-1 new map interface (owner request 2026-12-07, docs/specs/UI.md). Slice 1 (UI-1a/b/c) DONE: dark-glass
   theme, tool rail, view dock, tabbed collapsible side panel, focus mode, toasts, editor reorganized. UI-1d Ctrl+K palette DONE. UI-1e GM menus DONE (live `placeToken`/`removeToken`, context menu, "Na mesa" list).
 - Paratus integration (2026-12-06): Supabase identity bridge (`/api/auth/paratus`, mesa = campaign, VTT ids

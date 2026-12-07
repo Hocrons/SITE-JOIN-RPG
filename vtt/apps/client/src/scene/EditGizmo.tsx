@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { TransformControls } from '@react-three/drei';
+import { markShadowsDirty } from './frame-control';
 import { Box3, Object3D, Vector3 } from 'three';
 import type { Vec3 } from '@vtt/world-core';
 
@@ -55,6 +56,7 @@ export function EditGizmo({ spec }: { spec: GizmoSpec }) {
     if (active) {
       target.position.set(pivot.position.x, pivot.position.y - lift, pivot.position.z);
       target.rotation.y = pivot.rotation.y;
+      markShadowsDirty(); // the dragged object's shadow follows it (keeps frames coming while dragging)
     } else {
       pivot.position.set(target.position.x, target.position.y + lift, target.position.z);
       pivot.rotation.copy(target.rotation);
